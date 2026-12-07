@@ -696,7 +696,7 @@ try {
 	status.heater_bed.target = 40;
 	status.extruder.target = 50;
 	publish();
-	await page.getByRole('link', { name: 'Stop current job', exact: true }).waitFor();
+	await page.getByRole('link', { name: 'Restore print controls →', exact: true }).click();
 	await page.getByRole('link', { name: 'Stop current job', exact: true }).click();
 	const safetyDialog = page.getByRole('dialog');
 	await safetyDialog.getByRole('button', { name: 'Stop job', exact: true }).click();
@@ -712,7 +712,7 @@ try {
 		.waitFor();
 	await page.getByRole('link', { name: '← Return to overview', exact: true }).click();
 	assert.equal(status.print_stats.state, 'cancelled');
-	await nativePage.goto(base);
+	await nativePage.goto(base + '/recovery');
 	await nativePage.getByRole('link', { name: 'Turn off heaters', exact: true }).click();
 	await nativePage.getByRole('button', { name: 'Turn off heaters', exact: true }).click();
 	await nativePage
@@ -838,11 +838,6 @@ try {
 	await page.goto(base);
 	drop = true;
 	await page.getByRole('button', { name: 'Resume print', exact: true }).click();
-	await page.waitForFunction(() =>
-		document
-			.querySelector('[aria-label="Printer safety"]')
-			?.textContent.includes('Controls locked after an uncertain action.')
-	);
 	await page.getByRole('link', { name: 'Restore print controls →', exact: true }).first().waitFor();
 	drop = false;
 	await page.reload();
@@ -866,9 +861,7 @@ try {
 		(op) => op.method === 'printer.print.resume'
 	).length;
 	await unlock.click();
-	await page
-		.getByText('Check the printer before continuing', { exact: true })
-		.waitFor({ state: 'hidden' });
+	await page.getByRole('heading', { name: 'Print recovery is resolved' }).waitFor();
 	assert.equal(status.print_stats.state, 'paused');
 	assert.equal(
 		operations.filter((op) => op.method === 'printer.print.resume').length,
@@ -882,6 +875,41 @@ try {
 			.get().status,
 		'unknown'
 	);
+
+	// An uncertain Stop leads to recovery. The corrective stop is explicitly confirmed.
+	await page.goto(base);
+	const cancelsBefore = operations.filter((op) => op.method === 'printer.print.cancel').length;
+	drop = true;
+	await page.getByRole('button', { name: 'Stop print', exact: true }).click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Stop print', exact: true }).click();
+	const stopRecovery = page.getByRole('complementary', { name: 'Print recovery' });
+	await stopRecovery.getByText('Stop print could not be confirmed', { exact: true }).waitFor();
+	assert.equal(await stopRecovery.getByRole('link').count(), 1);
+	drop = false;
+	await stopRecovery.getByRole('link', { name: 'Restore print controls →' }).click();
+	await page.getByRole('heading', { name: 'Confirm the printer is stopped' }).waitFor();
+	assert.equal(page.url(), base + '/recovery');
+	assert.equal(await page.title(), 'Restore print controls · Perilune');
+	assert.equal(await unlock.isDisabled(), true);
+	const receipt = page.getByRole('link', { name: 'View Stop print receipt' });
+	assert.equal(await receipt.isVisible(), false);
+	await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
+	const stopCurrentJob = page.getByRole('link', { name: 'Stop current job', exact: true });
+	await stopCurrentJob.waitFor();
+	await page.screenshot({ path: '/tmp/perilune-stop-recovery-mobile.png' });
+	await page.getByText('Previous action details', { exact: true }).click();
+	await receipt.waitFor();
+	await page.getByText('Previous action details', { exact: true }).click();
+	await stopCurrentJob.click();
+	await safetyDialog.getByRole('button', { name: 'Stop job', exact: true }).click();
+	await safetyDialog.waitFor({ state: 'hidden' });
+	await unlock.click();
+	await page.getByRole('heading', { name: 'Print recovery is resolved' }).waitFor();
+	assert.equal(
+		operations.filter((op) => op.method === 'printer.print.cancel').length,
+		cancelsBefore + 1
+	);
+	assert.equal(safetyRequests.filter((path) => path === '/printer/print/cancel').length, 2);
 
 	database.close();
 	await native.close();

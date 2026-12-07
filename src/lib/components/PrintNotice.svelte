@@ -8,7 +8,7 @@
 	import WorkflowNotice from './WorkflowNotice.svelte';
 	import PrintJobActions from './PrintJobActions.svelte';
 	import CancelDialog from './CancelDialog.svelte';
-	import ActionFeedback from './ActionFeedback.svelte';
+
 	let {
 		snapshot,
 		available = true,
@@ -16,7 +16,8 @@
 		userId,
 		submitStop,
 		reconcile,
-		reviewingStop = false
+		reviewingStop = false,
+		onRecoveryPage = false
 	}: {
 		snapshot: PrinterSnapshot;
 		available?: boolean;
@@ -25,6 +26,7 @@
 		submitStop: (request: ActionRequest) => Promise<unknown>;
 		reconcile?: (id: string, accountId: string) => Promise<ActionRecord>;
 		reviewingStop?: boolean;
+		onRecoveryPage?: boolean;
 	} = $props();
 	const job = $derived(snapshot.job);
 	const active = $derived(job.state === 'printing' || job.state === 'paused');
@@ -71,6 +73,18 @@
 	);
 	const unresolved = $derived(Boolean(journalEntry));
 	const uncertainId = $derived(journalEntry?.id ?? '');
+	const recoveryReceipt = $derived(
+		snapshot.actions.find((a) => a.id === snapshot.liveRecovery?.id)
+	);
+	const needsRecovery = $derived(
+		operator &&
+			!snapshot.safety?.halted &&
+			!onRecoveryPage &&
+			Boolean(
+				snapshot.liveRecovery || receipt?.status === 'unknown' || journalEntry?.status === 'unknown'
+			)
+	);
+	const showSubmission = $derived(operator && unresolved && !priority && !onRecoveryPage);
 
 	const sameJob = $derived(
 		Boolean(
@@ -138,7 +152,26 @@
 	}
 </script>
 
-{#if active || receipt || unresolved || (operator && printActionJournal.error)}
+{#if needsRecovery}
+	<aside class="print-recovery" aria-label="Print recovery">
+		<div role="status">
+			<strong
+				>{(recoveryReceipt ?? receipt ?? journalEntry)?.label === 'Stop print'
+					? 'Stop print could not be confirmed'
+					: 'Print controls are locked'}</strong
+			>
+			<p>
+				{snapshot.liveRecovery
+					? role === 'owner'
+						? 'Check the printer and heater targets before unlocking controls.'
+						: 'Ask an owner to check the printer and unlock controls.'
+					: 'Check the submission outcome before using print controls again.'}
+			</p>
+		</div>
+		<a class="button primary" href="/recovery">Restore print controls →</a>
+	</aside>
+{/if}
+{#if !onRecoveryPage && (active || showSubmission || (operator && printActionJournal.error))}
 	<section class="print-notice" aria-label="Print status">
 		<WorkflowNotice
 			kind={filament && snapshot.filamentChange?.stage === 'review' ? 'attention' : 'progress'}
@@ -180,20 +213,22 @@
 							? 'Check the printer and review filament-change guidance before continuing.'
 							: 'Continue filament-change guidance before resuming.'}
 					</p>{/if}
-				{#if fresh && reason && operator}<p class="muted">{reason}</p>{/if}
-				{#if receipt && operator}<ActionFeedback {receipt} />{/if}
+				{#if fresh && reason && operator && !priority}<p class="muted">{reason}</p>{/if}
 				{#if checkFailure && operator}<p role="alert">{checkFailure}</p>{/if}
 				{#if printActionJournal.error && operator}<p role="alert">
 						{printActionJournal.error}
 					</p>{/if}
-				{#if unresolved && operator}<p
-						role={journalEntry?.status === 'unknown' ? 'alert' : 'status'}
-					>
+				{#if showSubmission}
+					<p role="status">
 						{journalEntry?.status === 'unknown'
-							? `${journalEntry.label} could not be confirmed. It will not be resent automatically.`
-							: `${journalEntry?.label} is awaiting confirmation. It will not be resent automatically.`}
+							? 'The command will not be resent automatically.'
+							: 'Waiting for the printer action to finish.'}
+					</p>
+					<details>
+						<summary>Submission details</summary>
 						<a href={`/actions/${uncertainId}`}>View print receipt</a>
-					</p>{/if}
+					</details>
+				{/if}
 			{/snippet}
 			{#snippet actions()}
 				{#if operator && active && !priority && !reviewingStop}<PrintJobActions
@@ -203,16 +238,12 @@
 						{userId}
 						onStop={stop}
 					/>{/if}
-				{#if operator && unresolved}<a href="/recovery">Restore print controls →</a>
-					{#if reconcile}<button
-							class="button secondary"
-							disabled={checking || !available}
-							onclick={checkReceipt}>{checking ? 'Checking…' : 'Check submission outcome'}</button
-						>{/if}
-				{:else if operator && receipt?.status === 'unknown'}<a href="/recovery"
-						>Restore print controls →</a
+				{#if showSubmission && reconcile}<button
+						class="button secondary"
+						disabled={checking || !available}
+						onclick={checkReceipt}>{checking ? 'Checking…' : 'Check submission outcome'}</button
 					>{/if}
-				{#if !active}<a href="/jobs">Job library →</a>{/if}
+				{#if !active && !needsRecovery}<a href="/jobs">Job library →</a>{/if}
 			{/snippet}
 		</WorkflowNotice>
 	</section>
@@ -231,6 +262,19 @@
 />
 
 <style>
+	.print-recovery {
+		margin: 0.75rem clamp(1rem, 3vw, 2.5rem);
+		padding: 1rem;
+		border: 1px solid var(--border);
+		border-left: 3px solid var(--danger);
+		border-radius: 0.65rem;
+		background: var(--surface);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1rem;
+	}
 	.print-notice {
 		padding: 0.75rem clamp(1rem, 3vw, 2.5rem);
 	}

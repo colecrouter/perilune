@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { safetyReason } from '#lib/domain/safety.js';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { Dialog } from 'bits-ui';
 	import { recoverLiveAction } from '../../routes/printer.remote.js';
-	let { snapshot, inline = false }: { snapshot?: PrinterSnapshot; inline?: boolean } = $props();
+	let {
+		snapshot,
+		inline = false,
+		corrections
+	}: { snapshot?: PrinterSnapshot; inline?: boolean; corrections?: Snippet } = $props();
 	const recovery = $derived(snapshot?.liveRecovery);
 	let pausedConfirmed = $state(false);
 	const pausedCandidate = $derived(
@@ -66,8 +71,8 @@
 			>Is the printer stopped?</Dialog.Title
 		><Dialog.Description>Check the printer before restoring controls.</Dialog.Description>{/if}
 	<p>
-		Inspect the printer in person or on camera. Confirm that movement has stopped and the displayed
-		heater targets are appropriate. Clearing this lock does not undo or resend the previous action.
+		Check the printer in person or on camera. Confirm that movement has stopped and the heater
+		targets are appropriate.
 	</p>
 	{#if pausedCandidate}<label class="paused-review"
 			><input type="checkbox" bind:checked={pausedConfirmed} disabled={!printerReady || busy} /> I have
@@ -82,9 +87,25 @@
 			data is retained.
 		</p>{/if}
 	{#if !ready && !pausedCandidate}<p>
-			Recovery needs a connected, idle printer. If a print is running or paused, stop it using the
-			recovery controls above, then return here. Unlocking does not stop a job or turn heaters off.
+			{#if snapshot?.connection === 'connected' && snapshot.telemetryReady && ['printing', 'paused'].includes(snapshot.job.state)}
+				The printer reports an active job. Stop it before unlocking controls.
+			{:else}
+				Waiting for a connected, idle printer before you can unlock controls.
+			{/if}
 		</p>{/if}
+	{#if inline && snapshot}
+		<p>
+			{snapshot.connection === 'connected' && snapshot.telemetryReady
+				? 'Heater targets'
+				: 'Last reported heater targets'} · Bed {snapshot.heaters.bed.target === null
+				? 'unknown'
+				: `${snapshot.heaters.bed.target}°C`}
+			· Nozzle {snapshot.heaters.nozzle.target === null
+				? 'unknown'
+				: `${snapshot.heaters.nozzle.target}°C`}
+		</p>
+	{/if}
+	{#if corrections}<div class="recovery-actions">{@render corrections()}</div>{/if}
 	{#if failure}<p role="alert">{failure}</p>{/if}
 	<div class="recovery-actions">
 		{#if !inline}<button
@@ -101,10 +122,10 @@
 
 {#if recovery}
 	<aside class="live-recovery" class:inline role="status">
-		<div>
-			<strong>Check the printer before continuing</strong>
-			{#if !inline}<p>{recovery.message}</p>{/if}
-		</div>
+		{#if !inline}<div>
+				<strong>Check the printer before continuing</strong>
+				<p>{recovery.message}</p>
+			</div>{/if}
 		{#if page.data.user?.role === 'owner'}
 			{#if inline}{@render review()}{:else}<Dialog.Root bind:open>
 					<Dialog.Trigger class="button secondary">Review recovery</Dialog.Trigger>
@@ -127,7 +148,7 @@
 {/if}
 
 <style>
-	.inline {
+	.live-recovery.inline {
 		display: block;
 		margin: 0;
 		border: 0;

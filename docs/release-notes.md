@@ -3,6 +3,8 @@
 Proposed target: **0.1.0-beta.1**. Version/tag/publication are deferred until the
 final visual and owner release review. These notes are provisional.
 
+- Recovery after an unconfirmed Stop print leads with **Restore print controls**.
+  Printer checks and corrective actions come before the optional receipt.
 - More consistent loading, retained server state through browser reconnects,
   stable live Z controls and verified workshop-dialog completion.
 - Core contrast fixes and automated accessibility/reflow/keyboard coverage.
