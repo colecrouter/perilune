@@ -91,7 +91,7 @@
 			{#if owner && !snapshot.safety?.halted}
 				<LiveActionRecovery {snapshot} inline>
 					{#snippet corrections()}
-						{#if fresh && snapshot.safety?.enabled}
+						{#if fresh && snapshot.safety?.enabled && !safetyReview}
 							{#if snapshot.job.runId && ['printing', 'paused'].includes(snapshot.job.state)}
 								<SafetyButton {snapshot} intent="stop" label="Stop current job" />
 							{/if}
