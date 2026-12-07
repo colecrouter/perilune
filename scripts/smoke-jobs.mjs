@@ -144,6 +144,7 @@ try {
 	await page.getByRole('button', { name: 'Keep reviewing', exact: true }).click();
 	const selectedHref = new URL(page.url()).pathname;
 	await page.goto(base + '/account');
+	await page.getByText('Submission details', { exact: true }).click();
 	await page
 		.getByRole('link', { name: 'View print receipt', exact: true })
 		.getAttribute('href')

@@ -19,6 +19,18 @@ relevant workflow. Dismissing a failure alert does not unlock the printer. A
 connection failure requires a fresh connection and telemetry; a calibration lock
 requires completion or explicit recovery of that calibration.
 
+## When Stop print cannot be confirmed
+
+The improved recovery layout is **unreleased**. When ordinary controls lock
+after an uncertain Stop print, select **Restore print controls**. An owner
+checks the printer and the displayed heater targets. If the job is still
+active, use **Stop current job**. Use **Turn off heaters** if the targets need
+to be cleared. These actions require their own confirmation.
+
+Once the printer is stopped and ready, select **Printer checked · unlock
+controls**. The original Stop print receipt stays available under **Previous
+action details** and in **Activity**. Unlocking never repeats the stop.
+
 ## Emergency stop
 
 Use emergency stop when the printer must stop immediately. After resolving the

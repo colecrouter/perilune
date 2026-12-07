@@ -323,6 +323,7 @@ try {
 		await second.getByRole('button', { name: 'Resume print', exact: true }).isDisabled(),
 		true
 	);
+	await second.getByText('Submission details', { exact: true }).click();
 	await second
 		.getByRole('link', { name: 'View print receipt', exact: true })
 		.getAttribute('href')
@@ -359,6 +360,7 @@ try {
 	const confirmationId = new URLSearchParams(lostConfirmation.postData()).get('id');
 	await second.unroute('**/actions');
 	await second.goto(base + '/account');
+	await second.getByText('Submission details', { exact: true }).click();
 	await second
 		.getByRole('link', { name: 'View print receipt', exact: true })
 		.getAttribute('href')

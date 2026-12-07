@@ -37,12 +37,16 @@
 	const activePrint = $derived(current && ['printing', 'paused'].includes(current.job.state));
 </script>
 
-<PrinterSafetyControls snapshot={current} /><PrinterLockNotices
+<PrinterSafetyControls
+	snapshot={current}
+	onRecoveryPage={page.url.pathname === '/recovery'}
+/><PrinterLockNotices
 	snapshot={current}
 	role={page.data.user?.role}
 	suppressFilamentChange={Boolean(activePrint)}
 />{#if current}<PrintNotice
 		snapshot={current}
+		onRecoveryPage={page.url.pathname === '/recovery'}
 		reviewingStop={page.url.pathname === '/actions' &&
 			page.url.searchParams.get('intent') === 'cancel'}
 		available={updates.available}

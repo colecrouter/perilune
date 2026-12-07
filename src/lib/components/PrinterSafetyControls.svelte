@@ -2,7 +2,10 @@
 	import { page } from '$app/state';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
 	import SafetyButton from './SafetyButton.svelte';
-	let { snapshot }: { snapshot?: PrinterSnapshot } = $props();
+	let {
+		snapshot,
+		onRecoveryPage = false
+	}: { snapshot?: PrinterSnapshot; onRecoveryPage?: boolean } = $props();
 	const owner = $derived(page.data.user?.role === 'owner');
 	const operator = $derived(owner || page.data.user?.role === 'operator');
 	const safety = $derived(snapshot?.safety);
@@ -19,35 +22,18 @@
 	<aside aria-label="Printer safety" class:locked={safety.halted}>
 		<div class="buttons">
 			<SafetyButton {snapshot} />
-			{#if owner && snapshot.liveRecovery && !safety.halted}
-				<SafetyButton
-					{snapshot}
-					intent="stop"
-					label="Stop current job"
-					disabled={!['printing', 'paused'].includes(snapshot.job.state)}
-				/>
-				{#if snapshot.zProbe?.active}<SafetyButton
-						{snapshot}
-						intent="abortProbe"
-						label="Abort manual probe"
-					/>{/if}
-				<SafetyButton {snapshot} intent="cooldown" label="Turn off heaters" />
-			{/if}
-			{#if owner && !safety.halted && safety.actions.some((a) => a.status === 'unknown' && !a.reviewedAt)}<SafetyButton
+			{#if owner && !onRecoveryPage && !safety.halted && safety.actions.some((a) => a.status === 'unknown' && !a.reviewedAt)}<SafetyButton
 					{snapshot}
 					intent="review"
 					label="Review safety"
 				/>{/if}
 		</div>
-		{#if safety.halted}<p role="alert">
+		{#if safety.halted && !onRecoveryPage}<p role="alert">
 				Emergency interlock active. Ordinary controls remain locked.
 				<a href="/recovery">Restore print controls →</a>
-			</p>{:else if snapshot.liveRecovery}<p role="status">
-				Controls locked after an uncertain action.
-				<a href="/recovery">Restore print controls →</a>
-			</p>{:else if active.some((a) => a.status === 'unknown')}<p role="status">
+			</p>{:else if !onRecoveryPage && active.some((a) => a.status === 'unknown')}<p role="status">
 				A safety outcome needs review. <a href="/recovery">Review safety outcome →</a>
-			</p>{:else if active.length}<p role="status">
+			</p>{:else if !onRecoveryPage && active.length}<p role="status">
 				Safety action in progress. <a href="/recovery">View progress →</a>
 			</p>{/if}
 	</aside>

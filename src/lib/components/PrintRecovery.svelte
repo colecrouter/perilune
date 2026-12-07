@@ -29,6 +29,12 @@
 	const entry = $derived(
 		printActionJournal.account === account ? printActionJournal.entries[0] : undefined
 	);
+	const recoveryReceipt = $derived(
+		snapshot.actions.find((a) => a.id === snapshot.liveRecovery?.id)
+	);
+	const fresh = $derived(
+		snapshot.connection === 'connected' && snapshot.klippy === 'ready' && snapshot.telemetryReady
+	);
 	const safetyReview = $derived(
 		snapshot.safety?.actions.some((a) => a.status === 'unknown' && !a.reviewedAt)
 	);
@@ -72,9 +78,6 @@
 
 <div class="page-frame serif recovery-page">
 	<h1>Restore print controls</h1>
-	<p>
-		Resolve the items below to continue printing. Checking an outcome never repeats the command.
-	</p>
 	{#if !owner && (snapshot.safety?.halted || snapshot.liveRecovery || safetyReview)}<p>
 			An owner must complete the printer checks below.
 		</p>{/if}
@@ -86,17 +89,27 @@
 					The uncertain print action also needs a printer check after emergency recovery.
 				</p>{/if}
 			{#if owner && !snapshot.safety?.halted}
-				{#if ['printing', 'paused'].includes(snapshot.job.state)}<SafetyButton
-						{snapshot}
-						intent="stop"
-						label="Stop current job"
-					/>{/if}
-				{#if snapshot.zProbe?.active}<SafetyButton
-						{snapshot}
-						intent="abortProbe"
-						label="Abort manual probe"
-					/>{/if}
-				<LiveActionRecovery {snapshot} inline />
+				<LiveActionRecovery {snapshot} inline>
+					{#snippet corrections()}
+						{#if fresh && snapshot.safety?.enabled && !safetyReview}
+							{#if snapshot.job.runId && ['printing', 'paused'].includes(snapshot.job.state)}
+								<SafetyButton {snapshot} intent="stop" label="Stop current job" />
+							{/if}
+							{#if snapshot.zProbe?.active}
+								<SafetyButton {snapshot} intent="abortProbe" label="Abort manual probe" />
+							{/if}
+							{#if snapshot.heaters.bed.target !== 0 || snapshot.heaters.nozzle.target !== 0}
+								<SafetyButton {snapshot} intent="cooldown" label="Turn off heaters" />
+							{/if}
+						{/if}
+					{/snippet}
+				</LiveActionRecovery>
+			{/if}
+			{#if recoveryReceipt}
+				<details>
+					<summary>Previous action details</summary>
+					<a href={`/actions/${recoveryReceipt.id}`}>View {recoveryReceipt.label} receipt</a>
+				</details>
 			{/if}
 		</section>{/if}
 	{#if safetyReview}<section class="panel">
@@ -119,7 +132,7 @@
 					label="Confirm printer is safe"
 				/>{/if}
 		</section>{/if}
-	{#if entry}<section class="panel">
+	{#if entry && entry.id !== snapshot.liveRecovery?.id}<section class="panel">
 			<h2>Resolve the pending print submission</h2>
 			<p>{entry.label} has not been confirmed in this browser.</p>
 			<button class="button primary" disabled={pending} onclick={reconcile}
