@@ -1,38 +1,17 @@
 import { error } from '@sveltejs/kit';
 import { Schema } from 'effect';
-import { command, query, getRequestEvent } from '$app/server';
-import { authService, requireIdentity } from '#lib/server/auth/index.js';
-export const getAccess = query(() => {
-	const identity = requireIdentity(getRequestEvent());
-	return {
-		recovery: authService!.recoveryStatus(identity.user.id),
-		resetLinks: identity.user.role === 'owner' ? authService!.ownerResetStatus(identity) : null,
-		accounts:
-			identity.user.role === 'owner'
-				? (authService!.accounts() as unknown as Array<{
-						id: string;
-						name: string;
-						email: string;
-						role: string;
-					}>)
-				: [],
-		invitations:
-			identity.user.role === 'owner'
-				? (authService!.invitations() as unknown as Array<{
-						hash: string;
-						role: string;
-						expires: number;
-						claimed: number | null;
-						email: string | null;
-						revoked: number;
-					}>)
-				: []
-	};
-});
+import { command, query } from '$app/server';
+import { OwnerAccess, Session } from '#lib/server/authority.js';
+import { Owner, Authenticated } from '#lib/server/scopes.js';
 
-const textId = Schema.toStandardSchemaV1(
-	Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128))
+export const getAccess = query(
+	Authenticated.handler(function* () {
+		return (yield* Session).access();
+	})
 );
+
+const id = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128));
+const textId = Schema.toStandardSchemaV1(id);
 function mutation<A>(run: () => A): A {
 	try {
 		return run();
@@ -41,57 +20,60 @@ function mutation<A>(run: () => A): A {
 		error(400, cause instanceof Error ? cause.message : 'Account action failed.');
 	}
 }
+const invitation = Schema.Struct({
+	role: Schema.Literals(['owner', 'operator', 'viewer']),
+	email: Schema.optional(Schema.String.check(Schema.isMaxLength(254)))
+});
 export const inviteAccount = command(
-	Schema.toStandardSchemaV1(
-		Schema.Struct({
-			role: Schema.Literals(['owner', 'operator', 'viewer']),
-			email: Schema.optional(Schema.String.check(Schema.isMaxLength(254)))
-		})
-	),
-	(input) => {
-		const identity = requireIdentity(getRequestEvent(), 'owner');
-		return mutation(() => ({
-			url: authService!.invite(identity.user.id, input.role, input.email)
-		}));
-	}
+	Schema.toStandardSchemaV1(invitation),
+	Owner.handler(function* ({ role, email }: typeof invitation.Type) {
+		const owner = yield* OwnerAccess;
+		return mutation(() => ({ url: owner.invite(role, email) }));
+	})
 );
-export const revokeAccount = command(textId, (id) => {
-	const identity = requireIdentity(getRequestEvent(), 'owner');
-	mutation(() => authService!.revokeAccount(identity.user.id, id));
-});
-export const revokeInvitation = command(textId, (hash) => {
-	const identity = requireIdentity(getRequestEvent(), 'owner');
-	mutation(() => authService!.revokeInvite(identity.user.id, hash));
-});
-export const requestRecoveryVerification = command(() => {
-	const identity = requireIdentity(getRequestEvent());
-	mutation(() => authService!.requestVerification(identity.user.id));
-	return {
-		message: 'Verification email queued. Open the link and confirm the address within 30 minutes.'
-	};
-});
-export const sendTestEmail = command(() => {
-	const identity = requireIdentity(getRequestEvent(), 'owner');
-	mutation(() => authService!.testMail(identity.user.id));
-	return {
-		message:
-			'Test email queued. Acceptance status appears below; inbox delivery depends on your mail server.'
-	};
-});
-
+export const revokeAccount = command(
+	textId,
+	Owner.handler(function* (target: string) {
+		const owner = yield* OwnerAccess;
+		mutation(() => owner.revokeAccount(target));
+	})
+);
+export const revokeInvitation = command(
+	textId,
+	Owner.handler(function* (hash: string) {
+		const owner = yield* OwnerAccess;
+		mutation(() => owner.revokeInvite(hash));
+	})
+);
+export const requestRecoveryVerification = command(
+	Authenticated.handler(function* () {
+		mutation((yield* Session).requestVerification);
+		return {
+			message: 'Verification email queued. Open the link and confirm the address within 30 minutes.'
+		};
+	})
+);
+export const sendTestEmail = command(
+	Owner.handler(function* () {
+		mutation((yield* OwnerAccess).testMail);
+		return {
+			message:
+				'Test email queued. Acceptance status appears below; inbox delivery depends on your mail server.'
+		};
+	})
+);
+const reset = Schema.Struct({ target: id, confirmed: Schema.Literal(true) });
 export const createOwnerReset = command(
-	Schema.toStandardSchemaV1(
-		Schema.Struct({
-			target: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(128)),
-			confirmed: Schema.Literal(true)
-		})
-	),
-	(input) => {
-		const identity = requireIdentity(getRequestEvent(), 'owner');
-		return mutation(() => authService!.createOwnerReset(identity, input.target, input.confirmed));
-	}
+	Schema.toStandardSchemaV1(reset),
+	Owner.handler(function* ({ target, confirmed }: typeof reset.Type) {
+		const owner = yield* OwnerAccess;
+		return mutation(() => owner.createReset(target, confirmed));
+	})
 );
-export const revokeOwnerReset = command(textId, (id) => {
-	const identity = requireIdentity(getRequestEvent(), 'owner');
-	mutation(() => authService!.revokeOwnerReset(identity, id));
-});
+export const revokeOwnerReset = command(
+	textId,
+	Owner.handler(function* (target: string) {
+		const owner = yield* OwnerAccess;
+		mutation(() => owner.revokeReset(target));
+	})
+);

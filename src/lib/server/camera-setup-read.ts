@@ -1,25 +1,17 @@
-import { SubscriptionRef } from 'effect';
+import { Effect } from 'effect';
 import { CameraSetupService } from './camera-setup-service.js';
-import { CameraService } from './camera.js';
-import { discoverCameraInputs, cameraCandidateSummary } from './camera-input.js';
-import { MoonrakerService } from './moonraker.js';
-import { runtime } from './runtime.js';
+import { cameraCandidateSummary } from './camera-input.js';
+import { CameraDiscovery, Observation } from './capabilities.js';
+import { Session } from './authority.js';
 
-export async function cameraCandidates() {
-	if (!process.env.PERILUNE_MOONRAKER_URL) return [];
-	const moonraker = await runtime.runPromise(MoonrakerService);
-	const snapshot = await runtime.runPromise(SubscriptionRef.get(moonraker.state));
-	return discoverCameraInputs(snapshot.webcams, process.env.PERILUNE_PRINTER_WEB_ORIGIN);
-}
+export const cameraCandidates = Effect.flatten(CameraDiscovery);
 
-/** Finite local reads only: opening settings never probes a source or companion. */
-export async function cameraSetupSnapshot() {
-	const service = await runtime.runPromise(CameraSetupService);
-	const camera = await runtime.runPromise(CameraService);
-	const [status, current, candidates] = await Promise.all([
-		runtime.runPromise(service.status),
-		runtime.runPromise(SubscriptionRef.get(camera.state)),
-		cameraCandidates()
-	]);
-	return { status, current, candidates: candidates.map(cameraCandidateSummary) };
-}
+/** Finite local reads only. Opening settings never probes a source or companion. */
+export const cameraSetupSnapshot = () =>
+	Effect.gen(function* () {
+		const status = yield* (yield* CameraSetupService).status;
+		const current = yield* (yield* Observation).camera;
+		const candidates = yield* cameraCandidates;
+		(yield* Session).check();
+		return { status, current, candidates: candidates.map(cameraCandidateSummary) };
+	});

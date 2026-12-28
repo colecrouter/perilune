@@ -1,3 +1,9 @@
+import { CurrentTransformer } from 'effect/sql/Statement';
+import { SqlClient } from 'effect/sql/SqlClient';
+import { authority, slicerKeyCheck } from './authority.js';
+import { fixture, login, password } from './auth/test-fixture.js';
+import { manageJobs, uploads } from './capabilities.js';
+import { duringSession } from './job-operation.js';
 import { jobOwner } from './job-attribution.js';
 import { createServer } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -27,7 +33,8 @@ async function create(
 	filename = ':memory:',
 	url = '',
 	checkUser: (id: string, epoch: number) => boolean = (_id: string, epoch: number) => epoch === 0,
-	liveFiles = false
+	liveFiles = false,
+	checkSlicerKey: JobsConfig['Service']['checkSlicerKey'] = () => true
 ) {
 	const printer = makePrinterService(url ? 'moonraker' : 'simulator').pipe(
 		Layer.provideMerge(ActionStoreLive)
@@ -35,7 +42,9 @@ async function create(
 	const layer = JobServiceLive.pipe(
 		Layer.provideMerge(printer),
 		Layer.provideMerge(SqliteClient.layer({ filename })),
-		Layer.provide(Layer.succeed(JobsConfig, { moonrakerUrl: url, checkUser, liveFiles }))
+		Layer.provide(
+			Layer.succeed(JobsConfig, { moonrakerUrl: url, checkUser, checkSlicerKey, liveFiles })
+		)
 	);
 	const runtime = ManagedRuntime.make(layer);
 	cleanup.push(() => runtime.dispose());
@@ -54,12 +63,20 @@ it('deduplicates uploads, refuses overwrites and persists the library across res
 	cleanup.push(() => rm(directory, { recursive: true, force: true }));
 	const filename = join(directory, 'jobs.sqlite');
 	const first = await create(filename);
-	const file = await first.runtime.runPromise(first.jobs.upload('bracket.gcode', bytes));
-	const duplicate = await first.runtime.runPromise(first.jobs.upload('bracket.gcode', bytes));
+	const file = await first.runtime.runPromise(
+		first.jobs.upload('bracket.gcode', bytes, Effect.succeed(true))
+	);
+	const duplicate = await first.runtime.runPromise(
+		first.jobs.upload('bracket.gcode', bytes, Effect.succeed(true))
+	);
 	expect(duplicate.id).toBe(file.id);
 	await expect(
 		first.runtime.runPromise(
-			first.jobs.upload('bracket.gcode', new TextEncoder().encode('G28\nG1 X20'))
+			first.jobs.upload(
+				'bracket.gcode',
+				new TextEncoder().encode('G28\nG1 X20'),
+				Effect.succeed(true)
+			)
 		)
 	).rejects.toThrow('different file');
 	await first.runtime.runPromise(
@@ -126,7 +143,7 @@ it('rechecks authorization after waiting for the catalog lock and bounds admissi
 });
 it('starts a shared simulated print once, protects its file, and records cancellation', async () => {
 	const { runtime, jobs, printer, snapshot, catalog } = await create();
-	const file = await runtime.runPromise(jobs.upload('next.gcode', bytes));
+	const file = await runtime.runPromise(jobs.upload('next.gcode', bytes, Effect.succeed(true)));
 	await runtime.runPromise(
 		printer.submit({
 			id: randomUUID(),
@@ -149,7 +166,9 @@ it('starts a shared simulated print once, protects its file, and records cancell
 	await expect.poll(async () => (await snapshot()).job.filename).toBe('next.gcode');
 	expect((await snapshot()).job.runId).toBe(request.id);
 	expect(await runtime.runPromise(jobOwner(request.id))).toBe('initiator');
-	await expect(runtime.runPromise(jobs.remove(file.id))).rejects.toThrow('active');
+	await expect(runtime.runPromise(jobs.remove(file.id, Effect.succeed(true)))).rejects.toThrow(
+		'active'
+	);
 	await expect.poll(async () => (await snapshot()).job.progress).toBeGreaterThan(0);
 	await runtime.runPromise(
 		printer.submit({
@@ -160,20 +179,48 @@ it('starts a shared simulated print once, protects its file, and records cancell
 	await expect
 		.poll(async () => (await catalog()).runs.find((run) => run.id === request.id)?.state)
 		.toBe('cancelled');
-	await runtime.runPromise(jobs.remove(file.id));
+	await runtime.runPromise(jobs.remove(file.id, Effect.succeed(true)));
 	expect((await catalog()).files).toHaveLength(0);
 	expect((await catalog()).runs.some((run) => run.id === request.id)).toBe(true);
+});
+it('keeps a simulator file reserved between start validation and durable admission', async () => {
+	const { runtime, jobs, printer, snapshot, catalog } = await create();
+	const file = await runtime.runPromise(jobs.upload('race.gcode', bytes, Effect.succeed(true)));
+	await runtime.runPromise(
+		printer.submit({
+			id: randomUUID(),
+			command: { type: 'cancel', coolBed: false, coolNozzle: false }
+		})
+	);
+	await expect.poll(async () => (await snapshot()).job.state).toBe('cancelled');
+	const id = randomUUID();
+	const write = pauseSql('INSERT INTO actions');
+	const start = runtime.runPromise(
+		printer.submit({ id, command: { type: 'start', fileId: file.id } }).pipe(write.intercept)
+	);
+	await write.entered;
+	const removing = runtime.runPromise(Effect.result(jobs.remove(file.id, Effect.succeed(true))));
+	// Give removal a turn while the start has checked the file but has no receipt yet.
+	await new Promise<void>((resolve) => setImmediate(resolve));
+	write.resume();
+	await start;
+	expect(await removing).toMatchObject({
+		_tag: 'Failure',
+		failure: { message: expect.stringContaining('active or pending print') }
+	});
+	await expect.poll(async () => (await snapshot()).job.runId).toBe(id);
+	expect((await catalog()).files).toContainEqual(file);
 });
 it('expires/revokes scoped keys and invalidates keys when the owner is recovered', async () => {
 	let active = true;
 	const { runtime, jobs } = await create(':memory:', '', (_id, epoch) => active && epoch === 0);
 	const { token, key } = await runtime.runPromise(jobs.issueKey('owner', 0, 'Orca'));
-	expect(await runtime.runPromise(jobs.validateKey(token))).toBe(true);
+	expect(await runtime.runPromise(jobs.authenticateKey(token))).not.toBeNull();
 	active = false;
-	expect(await runtime.runPromise(jobs.validateKey(token))).toBe(false);
+	expect(await runtime.runPromise(jobs.authenticateKey(token))).toBeNull();
 	active = true;
 	await runtime.runPromise(jobs.revokeKey('owner', key.id));
-	expect(await runtime.runPromise(jobs.validateKey(token))).toBe(false);
+	expect(await runtime.runPromise(jobs.authenticateKey(token))).toBeNull();
 	await expect(runtime.runPromise(jobs.issueKey('owner', 1, 'old epoch'))).rejects.toThrow(
 		'active operator'
 	);
@@ -258,8 +305,12 @@ it('reads live files and sanitized metadata without exposing upstream URLs or al
 		manualInterventions: { filamentChanges: 2, pauses: 1 }
 	});
 	expect(JSON.stringify(file)).not.toContain('private');
-	await expect(runtime.runPromise(jobs.upload('test.gcode', bytes))).rejects.toThrow('Live');
-	await expect(runtime.runPromise(jobs.remove(file.id))).rejects.toThrow('read-only');
+	await expect(
+		runtime.runPromise(jobs.upload('test.gcode', bytes, Effect.succeed(true)))
+	).rejects.toThrow('Live');
+	await expect(runtime.runPromise(jobs.remove(file.id, Effect.succeed(true)))).rejects.toThrow(
+		'read-only'
+	);
 });
 
 it('publishes a committed upload even if its caller aborts immediately before publication', async () => {
@@ -282,11 +333,15 @@ it('publishes a committed upload even if its caller aborts immediately before pu
 		return update(ref as Parameters<typeof update>[0], change as Parameters<typeof update>[1]);
 	}) as typeof update);
 	await runtime
-		.runPromise(jobs.upload('committed.gcode', bytes), { signal: controller.signal })
+		.runPromise(jobs.upload('committed.gcode', bytes, Effect.succeed(true)), {
+			signal: controller.signal
+		})
 		.catch(() => {});
 	vi.restoreAllMocks();
 	expect((await catalog()).files.map((file) => file.name)).toEqual(['committed.gcode']);
-	const retry = await runtime.runPromise(jobs.upload('committed.gcode', bytes));
+	const retry = await runtime.runPromise(
+		jobs.upload('committed.gcode', bytes, Effect.succeed(true))
+	);
 	expect((await catalog()).files[0]?.id).toBe(retry.id);
 });
 it('bounds queued live inspections, cancels abandoned upstream reads, and splits disconnected sessions', async () => {
@@ -440,9 +495,11 @@ it('uploads live content once, verifies bytes, blocks active jobs and removes on
 			motion: { ...s.motion, busy: false, calibration: false }
 		}))
 	);
-	const file = await runtime.runPromise(jobs.upload('part.gcode', bytes));
+	const file = await runtime.runPromise(jobs.upload('part.gcode', bytes, Effect.succeed(true)));
 	expect(file.name).toMatch(/^part--[a-f0-9]{64}\.gcode$/);
-	expect((await runtime.runPromise(jobs.upload('part.gcode', bytes))).id).toBe(file.id);
+	expect(
+		(await runtime.runPromise(jobs.upload('part.gcode', bytes, Effect.succeed(true)))).id
+	).toBe(file.id);
 	expect(uploads).toBe(1);
 	await expect(
 		runtime.runPromise(jobs.upload('blocked.gcode', bytes, Effect.succeed(false)))
@@ -453,7 +510,9 @@ it('uploads live content once, verifies bytes, blocks active jobs and removes on
 			job: { ...s.job, state: 'printing' as const }
 		}))
 	);
-	await expect(runtime.runPromise(jobs.remove(file.id))).rejects.toThrow('current print');
+	await expect(runtime.runPromise(jobs.remove(file.id, Effect.succeed(true)))).rejects.toThrow(
+		'current print'
+	);
 	expect(deletes).toBe(0);
 	await runtime.runPromise(
 		SubscriptionRef.update(printer.state, (s) => ({
@@ -461,15 +520,17 @@ it('uploads live content once, verifies bytes, blocks active jobs and removes on
 			job: { ...s.job, state: 'standby' as const }
 		}))
 	);
-	await runtime.runPromise(jobs.remove(file.id));
+	await runtime.runPromise(jobs.remove(file.id, Effect.succeed(true)));
 	expect(deletes).toBe(1);
 	expect((await catalog()).files).toHaveLength(0);
-	await expect(runtime.runPromise(jobs.upload('part.gcode', bytes))).rejects.toThrow(
-		'not replayed'
-	);
+	await expect(
+		runtime.runPromise(jobs.upload('part.gcode', bytes, Effect.succeed(true)))
+	).rejects.toThrow('not replayed');
 	expect(uploads).toBe(1);
 	for (const name of ['part?.gcode', 'part%.gcode', 'part#.gcode']) {
-		await expect(runtime.runPromise(jobs.upload(name, bytes))).rejects.toThrow('filename');
+		await expect(
+			runtime.runPromise(jobs.upload(name, bytes, Effect.succeed(true)))
+		).rejects.toThrow('filename');
 	}
 	const ready = () =>
 		runtime.runPromise(
@@ -487,23 +548,29 @@ it('uploads live content once, verifies bytes, blocks active jobs and removes on
 			}))
 		);
 	};
-	await expect(runtime.runPromise(jobs.upload('state-change.gcode', bytes))).rejects.toThrow(
-		'current print'
-	);
+	await expect(
+		runtime.runPromise(jobs.upload('state-change.gcode', bytes, Effect.succeed(true)))
+	).rejects.toThrow('current print');
 	expect(uploads).toBe(1);
 	await ready();
 	dropUpload = true;
-	await expect(runtime.runPromise(jobs.upload('lost-ack.gcode', bytes))).rejects.toThrow(
-		'uncertain'
-	);
+	await expect(
+		runtime.runPromise(jobs.upload('lost-ack.gcode', bytes, Effect.succeed(true)))
+	).rejects.toThrow('uncertain');
 	expect(uploads).toBe(2);
 	dropUpload = false;
-	const recovered = await runtime.runPromise(jobs.upload('lost-ack.gcode', bytes));
+	const recovered = await runtime.runPromise(
+		jobs.upload('lost-ack.gcode', bytes, Effect.succeed(true))
+	);
 	expect(uploads).toBe(2);
 	dropDelete = true;
-	await expect(runtime.runPromise(jobs.remove(recovered.id))).rejects.toThrow('uncertain');
+	await expect(runtime.runPromise(jobs.remove(recovered.id, Effect.succeed(true)))).rejects.toThrow(
+		'uncertain'
+	);
 	expect(deletes).toBe(2);
-	await expect(runtime.runPromise(jobs.remove(recovered.id))).rejects.toThrow('not be replayed');
+	await expect(runtime.runPromise(jobs.remove(recovered.id, Effect.succeed(true)))).rejects.toThrow(
+		'not be replayed'
+	);
 	expect(deletes).toBe(2);
 	await runtime.dispose();
 	const restarted = await create(database, url, () => true, true);
@@ -519,9 +586,9 @@ it('uploads live content once, verifies bytes, blocks active jobs and removes on
 			motion: { ...s.motion, busy: false, calibration: false }
 		}))
 	);
-	await expect(restarted.runtime.runPromise(restarted.jobs.remove(recovered.id))).rejects.toThrow(
-		'not be replayed'
-	);
+	await expect(
+		restarted.runtime.runPromise(restarted.jobs.remove(recovered.id, Effect.succeed(true)))
+	).rejects.toThrow('not be replayed');
 	expect(deletes).toBe(2);
 });
 
@@ -532,21 +599,21 @@ it('defaults keys to no expiration, records use, and enforces optional expiry an
 	expect(permanent.key.expires).toBe(0);
 	expect(permanent.key.lastUsed).toBeNull();
 	expect(expiring.key.expires).toBeGreaterThan(Date.now());
-	await runtime.runPromise(jobs.validateKey(permanent.token));
+	await runtime.runPromise(jobs.authenticateKey(permanent.token));
 	expect(
 		(await runtime.runPromise(jobs.keys('owner'))).find((key) => key.id === permanent.key.id)
 			?.lastUsed
 	).toBeGreaterThan(0);
 	expect(await runtime.runPromise(jobs.keys('other'))).toEqual([]);
 	await runtime.runPromise(jobs.revokeKey('other', permanent.key.id));
-	expect(await runtime.runPromise(jobs.validateKey(permanent.token))).toBe(true);
+	expect(await runtime.runPromise(jobs.authenticateKey(permanent.token))).not.toBeNull();
 	await expect(runtime.runPromise(jobs.issueKey('owner', 0, 'Invalid', false, -1))).rejects.toThrow(
 		'expiry'
 	);
 	const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 2 * 86400_000);
 	try {
-		expect(await runtime.runPromise(jobs.validateKey(expiring.token))).toBe(false);
-		expect(await runtime.runPromise(jobs.validateKey(permanent.token))).toBe(true);
+		expect(await runtime.runPromise(jobs.authenticateKey(expiring.token))).toBeNull();
+		expect(await runtime.runPromise(jobs.authenticateKey(permanent.token))).not.toBeNull();
 	} finally {
 		clock.mockRestore();
 	}
@@ -641,4 +708,222 @@ it('retries unknown live intervention scans after a cooldown, skips oversized fi
 	controller.abort();
 	await pending;
 	await expect.poll(() => closed).toBe(true);
+});
+
+async function fileTransfers() {
+	const dispatched = Promise.withResolvers<void>();
+	const closed = Promise.withResolvers<void>();
+	let requests = 0;
+	const upstream = createServer((request, response) => {
+		if (request.url?.startsWith('/server/files/list')) return response.end('{"result":[]}');
+		if (request.url === '/server/files/upload') {
+			request.resume();
+			requests++;
+			response.once('close', () => closed.resolve());
+			dispatched.resolve();
+			return; // Deliberately withhold the acknowledgement until cancellation.
+		}
+		response.writeHead(404).end();
+	});
+	await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+	cleanup.push(async () => {
+		upstream.closeAllConnections();
+		await new Promise<void>((resolve) => upstream.close(() => resolve()));
+	});
+	const f = fixture();
+	cleanup.push(async () => f.close());
+	f.setup();
+	const email = 'uploader@example.test';
+	await f.service.enroll({ token: 'setup-fixture', name: 'Uploader', email, password });
+	const { runtime, jobs, printer, catalog } = await create(
+		f.filename,
+		`ws://127.0.0.1:${(upstream.address() as { port: number }).port}/websocket`,
+		() => true,
+		true,
+		slicerKeyCheck(f.service)
+	);
+	await expect.poll(async () => (await catalog()).available).toBe(true);
+	await runtime.runPromise(
+		SubscriptionRef.update(printer.state, (state) => ({
+			...state,
+			liveControls: true,
+			connection: 'connected' as const,
+			klippy: 'ready' as const,
+			storage: 'healthy' as const,
+			telemetryReady: true,
+			job: { ...state.job, state: 'standby' as const },
+			motion: { ...state.motion, busy: false, calibration: false }
+		}))
+	);
+	const sql = await runtime.runPromise(SqlClient);
+	const journal = () => runtime.runPromise(sql`SELECT status FROM file_mutations`);
+	return {
+		f,
+		email,
+		runtime,
+		jobs,
+		printer,
+		journal,
+		requests: () => requests,
+		dispatched,
+		closed
+	};
+}
+
+function pauseSql(text: string) {
+	const entered = Promise.withResolvers<void>();
+	const resume = Promise.withResolvers<void>();
+	return {
+		entered: entered.promise,
+		resume: resume.resolve,
+		intercept: Effect.provideService(CurrentTransformer, (statement) => {
+			if (!statement.compile()[0].includes(text)) return Effect.succeed(statement);
+			entered.resolve();
+			return Effect.promise(() => resume.promise).pipe(Effect.as(statement));
+		})
+	};
+}
+
+it('revalidates upload-only slicer authority after recording use and at file dispatch', async () => {
+	const { runtime, jobs, f, email, requests, journal, printer } = await fileTransfers();
+	const { user } = await login(f.service, email);
+	const issue = () => runtime.runPromise(jobs.issueKey(user.id, user.authVersion, 'Upload only'));
+	const first = await issue();
+	const use = pauseSql('UPDATE slicer_keys SET last_used');
+	const authenticating = runtime.runPromise(jobs.authenticateKey(first.token).pipe(use.intercept));
+	await use.entered;
+	await runtime.runPromise(jobs.revokeKey(user.id, first.key.id));
+	use.resume();
+	expect(await authenticating).toBeNull();
+
+	for (const change of ['revoked', 'expired', 'busy']) {
+		const { token, key } = await issue();
+		const grant = await runtime.runPromise(jobs.authenticateKey(token));
+		expect(grant?.upload()).toBe(true);
+		expect(grant?.print).toBeUndefined();
+		const journalWrite = pauseSql('INSERT INTO file_mutations');
+		const pending = runtime.runPromise(
+			jobs.upload('part.gcode', bytes, Effect.sync(grant!.upload)).pipe(journalWrite.intercept)
+		);
+		await journalWrite.entered;
+		if (change === 'revoked') await runtime.runPromise(jobs.revokeKey(user.id, key.id));
+		if (change === 'expired')
+			f.service.db.prepare('UPDATE slicer_keys SET expires=1 WHERE id=?').run(key.id);
+		if (change === 'busy')
+			await runtime.runPromise(
+				SubscriptionRef.update(printer.state, (s) => ({
+					...s,
+					job: { ...s.job, state: 'printing' as const }
+				}))
+			);
+		journalWrite.resume();
+		await expect(pending).rejects.toThrow(
+			change === 'busy' ? 'current print' : 'authorization ended'
+		);
+		expect(requests()).toBe(0);
+		expect(await journal()).toEqual([]);
+	}
+});
+
+it('cancels a revoked upload before or after dispatch and never replays an uncertain transfer', async () => {
+	const { runtime, f, email, requests, journal, dispatched, closed } = await fileTransfers();
+	const access = authority(f.service);
+	const upload = duringSession(
+		Effect.flatMap(uploads, (transfer) => transfer.upload('part.gcode', bytes))
+	);
+	const revoke = (id: string) => f.service.db.prepare('DELETE FROM session WHERE id=?').run(id);
+
+	// Stop at the actual SQL statement. Exercise both explicit logout and the
+	// window when the database changed but the next watcher sweep has not run.
+	for (const sweep of [false, true]) {
+		const identity = await login(f.service, email);
+		const barrier = pauseSql('INSERT INTO file_mutations');
+		const pending = runtime.runPromise(
+			upload.pipe(Effect.provide(access.operator({ locals: { identity } })), barrier.intercept)
+		);
+		await barrier.entered;
+		revoke(identity.session.id);
+		if (sweep) f.service.sweep();
+		barrier.resume();
+		if (sweep) await expect(pending).rejects.toMatchObject({ status: 401 });
+		else await expect(pending).rejects.toThrow('authorization ended');
+		expect(requests()).toBe(0);
+		expect(await journal()).toEqual([]);
+	}
+
+	const identity = await login(f.service, email);
+	const pending = runtime.runPromise(
+		upload.pipe(Effect.provide(access.operator({ locals: { identity } })))
+	);
+	await dispatched.promise;
+	revoke(identity.session.id);
+	f.service.sweep();
+	await expect(pending).rejects.toMatchObject({ status: 401 });
+	await closed.promise;
+	expect(await journal()).toEqual([{ status: 'unknown' }]);
+	const replacement = await login(f.service, email);
+	await expect(
+		runtime.runPromise(
+			upload.pipe(Effect.provide(access.operator({ locals: { identity: replacement } })))
+		)
+	).rejects.toThrow('not replayed');
+	expect(requests()).toBe(1);
+});
+
+it('rolls back simulator uploads and removals when authority ends while waiting for SQLite', async () => {
+	const f = fixture();
+	cleanup.push(async () => f.close());
+	f.setup();
+	const email = 'library@example.test';
+	await f.service.enroll({ token: 'setup-fixture', name: 'Library', email, password });
+	const identity = await login(f.service, email);
+	const { runtime, jobs, catalog } = await create(
+		f.filename,
+		'',
+		() => true,
+		false,
+		slicerKeyCheck(f.service)
+	);
+	const { user } = identity;
+	const { token, key } = await runtime.runPromise(
+		jobs.issueKey(user.id, user.authVersion, 'Upload', false, 1)
+	);
+	const grant = await runtime.runPromise(jobs.authenticateKey(token));
+	const insert = pauseSql('INSERT INTO job_files');
+	const pending = runtime.runPromise(
+		jobs.upload('expired.gcode', bytes, Effect.sync(grant!.upload)).pipe(insert.intercept)
+	);
+	await insert.entered;
+	const clock = vi.spyOn(Date, 'now').mockReturnValue(key.expires + 1);
+	try {
+		insert.resume();
+		await expect(pending).rejects.toThrow('authorization ended');
+	} finally {
+		clock.mockRestore();
+	}
+	const sql = await runtime.runPromise(SqlClient);
+	const stored = () => runtime.runPromise(sql`SELECT name FROM job_files`);
+	expect(await stored()).toEqual([]);
+	expect((await catalog()).files).toEqual([]);
+
+	const file = await runtime.runPromise(jobs.upload('kept.gcode', bytes, Effect.succeed(true)));
+	const deleting = pauseSql('DELETE FROM job_files');
+	const request = runtime.runPromise(
+		duringSession(Effect.flatMap(manageJobs, (service) => service.remove(file.id))).pipe(
+			Effect.provide(authority(f.service).operator({ locals: { identity } })),
+			deleting.intercept
+		)
+	);
+	await deleting.entered;
+	// Expire the session without taking SQLite's writer lock a second time.
+	const expired = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 100 * 86400_000);
+	try {
+		f.service.sweep();
+		deleting.resume();
+		await expect(request).rejects.toMatchObject({ status: 401 });
+	} finally {
+		expired.mockRestore();
+	}
+	expect(await stored()).toEqual([{ name: file.name }]);
+	expect((await catalog()).files.map((entry) => entry.id)).toEqual([file.id]);
 });

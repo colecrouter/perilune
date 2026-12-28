@@ -36,6 +36,14 @@ test('shows persistent workflow recovery and updates without a dismiss or unsafe
 	await expect
 		.element(screen.getByText('Bed-mesh calibration in progress', { exact: true }))
 		.toBeVisible();
+	await screen.rerender({ pathname: '/calibration/mesh' });
+	await expect
+		.element(screen.getByRole('region', { name: 'Printer workflow status' }))
+		.not.toBeInTheDocument();
+	await screen.rerender({ snapshot });
+	await expect
+		.element(screen.getByText('Bed-mesh recovery needs attention', { exact: true }))
+		.toBeVisible();
 	await screen.rerender({ snapshot: initialSnapshot() });
 	await expect
 		.element(screen.getByRole('region', { name: 'Printer workflow status' }))
@@ -90,10 +98,14 @@ test('mesh progress follows reported samples, survives stale telemetry and becom
 	await expect
 		.element(screen.getByText('Mapping the bed · 7 of 25 samples reported', { exact: true }))
 		.toBeVisible();
-	await screen.rerender({ snapshot: { ...snapshot, telemetryReady: false } });
+	await screen.rerender({
+		pathname: '/calibration/mesh',
+		snapshot: { ...snapshot, telemetryReady: false }
+	});
 	await expect.element(screen.getByText(/Showing the last reported workflow state/)).toBeVisible();
 	await expect.element(screen.getByRole('progressbar')).toHaveAttribute('value', '7');
 	await screen.rerender({
+		pathname: '/',
 		snapshot: {
 			...snapshot,
 			meshProbe: {
@@ -146,6 +158,6 @@ test('live workflows without measured progress do not invent percentages', async
 			}
 		}
 	});
-	await expect.element(screen.getByText(/Waiting for the printer’s acknowledgement/)).toBeVisible();
+	await expect.element(screen.getByText(/Wait for filament movement to finish/)).toBeVisible();
 	await expect.element(screen.getByRole('progressbar')).not.toBeInTheDocument();
 });

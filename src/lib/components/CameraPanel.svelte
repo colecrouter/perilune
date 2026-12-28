@@ -198,7 +198,7 @@
 	}
 </script>
 
-<section class="panel camera-panel">
+<section class="panel camera-panel" class:unconfigured={!camera.configured}>
 	<div class="section-header">
 		<h2>Camera</h2>
 		<span class="tag"
@@ -312,6 +312,26 @@
 </section>
 
 <style>
+	.unconfigured {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.25rem 0.8rem;
+		padding-block: 0.6rem;
+	}
+	.unconfigured .section-header {
+		padding-bottom: 0;
+		margin: 0;
+	}
+	.unconfigured .tag {
+		display: none;
+	}
+	.unconfigured .camera-setup-link {
+		margin: 0 0 0 auto;
+		display: flex;
+		align-items: center;
+		min-height: 44px;
+	}
 	.camera-quality {
 		display: flex;
 		align-items: center;

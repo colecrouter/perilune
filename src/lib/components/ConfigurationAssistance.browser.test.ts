@@ -92,13 +92,11 @@ test('shows actionable problems, clears old diagnostics and navigates using the 
 	expect(onNavigate).toHaveBeenCalledWith(expect.objectContaining({ path: 'macros.cfg', line: 1 }));
 	await screen.rerender({ value: value.replace('params.X\n', 'params.X}\n') });
 	await expect
-		.element(screen.getByText('Problems in this file (0)', { exact: true }))
+		.element(screen.getByText('Editor checks · 0 findings', { exact: true }))
 		.toBeVisible();
-	await screen.getByText('Problems in this file (0)', { exact: true }).click();
+	await screen.getByText('Editor checks · 0 findings', { exact: true }).click();
 	await expect
-		.element(
-			screen.getByText('No problems found by the supported checks. Klipper remains authoritative.')
-		)
+		.element(screen.getByText('These checks cover syntax. Only Klipper can verify startup.'))
 		.toBeVisible();
 });
 test('supports macro completion and closes suggestions when made read-only', async () => {
@@ -143,7 +141,7 @@ test('displays and navigates diagnostics for CRLF drafts', async () => {
 	expect(view.state.selection.main.head).toBe(value.replace(/\r\n/g, '\n').indexOf('{params'));
 	await screen.rerender({ value: value.replace('params.X\r\n', 'params.X}\r\n') });
 	await expect
-		.element(screen.getByText('Problems in this file (0)', { exact: true }))
+		.element(screen.getByText('Editor checks · 0 findings', { exact: true }))
 		.toBeVisible();
 });
 test('analyses a near-limit template without unbounded diagnostics', async () => {

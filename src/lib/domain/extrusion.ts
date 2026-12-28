@@ -1,3 +1,4 @@
+import { actionPending } from './pending-action.js';
 import { filamentChangeActive } from './filament-change.js';
 import { safetyReason } from './safety.js';
 import { Schema } from 'effect';
@@ -115,8 +116,7 @@ export function extrusionReason(state: PrinterSnapshot, pending = true): string 
 	)
 		return 'Another calibration owns the printer.';
 	if (state.motion.busy !== false) return 'The printer is busy or its readiness is unknown.';
-	if (pending && state.actions.some((a) => ['queued', 'sending'].includes(a.status)))
-		return 'Wait for the pending action.';
+	if (pending && actionPending(state)) return 'Wait for the pending action.';
 	if (
 		state.mode === 'moonraker' &&
 		(!state.filament?.canExtrude ||

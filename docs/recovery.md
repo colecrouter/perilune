@@ -1,8 +1,5 @@
 # Locks, failures and recovery
 
-> Release status: alpha.2 changes are **unreleased until** the matching
-> `v0.1.0-alpha.2` release is published. Use the alpha.1 guides for alpha.1 installs.
-
 Available since **0.1.0-alpha.1**. Mesh recovery and failure-alert resolution were
 corrected in **0.1.0-alpha.2**.
 
@@ -32,6 +29,9 @@ controls**. The original Stop print receipt stays available under **Previous
 action details** and in **Activity**. Unlocking never repeats the stop.
 
 ## Emergency stop
+
+After installing the next release, reload every open tab before relying on its
+emergency stop (**unreleased**). A tab from the previous version cannot submit it.
 
 Use emergency stop when the printer must stop immediately. After resolving the
 physical hazard, follow **Recover from emergency stop** to inspect the printer
@@ -65,5 +65,14 @@ on the server, across pages and devices. New failures still appear. If that
 acknowledgement fails, the alert remains and offers retry; it is never hidden by a
 browser-storage read after initial page rendering.
 
-For configuration-write recovery, use the exact reviewed snapshot flow in
-[Configuration](configuration.md#reviewed-application-and-recovery-opt-in).
+## When Klipper cannot start after a configuration change (unreleased)
+
+Owners can select **Open configuration recovery** to see the error. If the
+outcome is unknown, use **Check printer and saved settings** first. When
+a restore is available, review the file, confirm the restart and select
+**Revert changes and restart**. Wait for **Configuration restored** before
+continuing. If you completed the repair independently, use **Check printer
+and saved settings**, **Review current file** and **Finish recovery**. This
+records an owner review without another write or restart.
+[Configuration recovery](configuration.md#recovering-from-a-failed-startup-unreleased)
+covers diagnostics, snapshot exports and external edits.

@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { isHttpError } from '@sveltejs/kit';
 	import { getIntegrations } from '../../routes/account/integrations.remote.js';
-	import { pairBrowser } from '../../routes/pairing.remote.js';
+	import { pairBrowser, reviewPairing } from '../../routes/pairing.remote.js';
 	import MoonMark from './MoonMark.svelte';
 	import Starfield from './Starfield.svelte';
 	let { approve = false, signedIn = false }: { approve?: boolean; signedIn?: boolean } = $props();
@@ -41,7 +41,11 @@
 		operation: 'start' | 'cancel' | 'poll' | 'inspect' | 'approve',
 		body: Record<string, unknown>
 	) {
-		return (await pairBrowser({ operation, ...body })) as {
+		return (
+			operation === 'approve' || operation === 'inspect'
+				? await reviewPairing({ operation, ...body, code: String(body.code ?? '') })
+				: await pairBrowser({ operation, ...body })
+		) as {
 			code: string;
 			token: string;
 			expires: number;

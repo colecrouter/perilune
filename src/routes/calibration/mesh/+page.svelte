@@ -25,6 +25,7 @@
 	async function submit(command: PrinterCommand, id?: string) {
 		return (
 			await submitAction({
+				accountId: data.user!.id,
 				id:
 					id ??
 					(command.type === 'meshProbeBegin' || command.type === 'meshProbeProfile'

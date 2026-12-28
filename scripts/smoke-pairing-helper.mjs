@@ -1,4 +1,4 @@
-import { appRequest } from './smoke-remote-helper.mjs';
+import { remoteQuery, remoteCommand } from './smoke-remote-helper.mjs';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -6,12 +6,12 @@ import { chromium } from 'playwright';
 
 export async function testPairing(owner, base, directory, filename) {
 	const approver = await owner.newPage();
-	const keyResponse = await appRequest(owner.request, 'POST', `${base}/api/jobs/key`, {
-		headers: { Origin: base },
-		data: { name: 'Pairing integration' }
+	const keyResponse = await remoteCommand(owner.request, base, 'integrations', 'createSlicerKey', {
+		canPrint: false,
+		name: 'Pairing integration'
 	});
-	assert.equal(keyResponse.status(), 200);
-	const integration = await keyResponse.json();
+	assert.equal(keyResponse.status, 200);
+	const integration = keyResponse.value;
 	let device = await chromium.launchPersistentContext(join(directory, 'paired-browser'), {
 		headless: true,
 		serviceWorkers: 'block',
@@ -55,11 +55,11 @@ export async function testPairing(owner, base, directory, filename) {
 		await page.screenshot({ path: 'test-results/pairing-mobile.png', fullPage: true });
 		// Poll traffic and approval share an address. Waiting devices must not lock approval out.
 		for (let i = 0; i < 45; i++) {
-			const response = await appRequest(device.request, 'POST', `${base}/api/pairing/poll`, {
-				headers: { Origin: base },
-				data: { token: 'A'.repeat(43) }
+			const response = await remoteCommand(device.request, base, 'pairing', 'pairBrowser', {
+				operation: 'poll',
+				token: 'A'.repeat(43)
 			});
-			assert.equal(response.status(), 400);
+			assert.equal(response.status, 400);
 		}
 		await approver.goto(`${base}/pair`);
 		await approver.getByLabel('Pairing code').fill(code);
@@ -82,28 +82,23 @@ export async function testPairing(owner, base, directory, filename) {
 		page = await device.newPage();
 		await page.goto(base);
 		await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
-		const browsers = (
-			await (await appRequest(owner.request, 'GET', `${base}/api/account/browsers`)).json()
-		).browsers;
+		const browsers = (await remoteQuery(owner.request, base, 'integrations', 'getIntegrations'))
+			.value.browsers;
 		assert.equal(browsers.length, 1);
 		assert.equal(browsers[0].integrationId, integration.key.id);
 		assert.equal(browsers[0].current, false);
-		const deviceBrowsers = await (
-			await appRequest(device.request, 'GET', base + '/api/account/browsers')
-		).json();
+		const deviceBrowsers = (
+			await remoteQuery(device.request, base, 'integrations', 'getIntegrations')
+		).value;
 		assert.equal(deviceBrowsers.browsers[0].current, true);
 		// Direct documents include private summaries, never the one-time slicer credential.
-		const integrationDocument = await appRequest(
-			owner.request,
-			'GET',
-			base + '/account?section=integrations'
-		);
+		const integrationDocument = await owner.request.get(base + '/account?section=integrations');
 		const integrationHtml = await integrationDocument.text();
 		assert.equal(integrationDocument.status(), 200);
 		assert.ok(integrationHtml.includes('Pairing integration'));
 		assert.ok(integrationHtml.includes('My browser'));
 		assert.ok(!integrationHtml.includes(integration.token));
-		const approvalHtml = await (await appRequest(owner.request, 'GET', base + '/pair')).text();
+		const approvalHtml = await (await owner.request.get(base + '/pair')).text();
 		assert.ok(approvalHtml.includes('Pairing integration'));
 		assert.ok(!approvalHtml.includes(integration.token));
 
@@ -117,9 +112,9 @@ export async function testPairing(owner, base, directory, filename) {
 		} finally {
 			db.close();
 		}
-		const renewed = await appRequest(device.request, 'GET', `${base}/api/account/browsers`);
-		assert.equal(renewed.status(), 200);
-		assert.equal(renewed.headers()['set-cookie'], undefined);
+		const renewed = await remoteQuery(device.request, base, 'integrations', 'getIntegrations');
+		assert.equal(renewed.status, 200);
+		assert.equal(renewed.headers['set-cookie'], undefined);
 		const expiryDb = new DatabaseSync(filename);
 		try {
 			assert.ok(
@@ -131,13 +126,16 @@ export async function testPairing(owner, base, directory, filename) {
 		} finally {
 			expiryDb.close();
 		}
-		const revoked = await appRequest(owner.request, 'POST', `${base}/api/account/revoke-browser`, {
-			headers: { Origin: base },
-			data: { id: browsers[0].id }
-		});
-		assert.equal(revoked.status(), 200);
+		const revoked = await remoteCommand(
+			owner.request,
+			base,
+			'integrations',
+			'revokePairedBrowser',
+			browsers[0].id
+		);
+		assert.equal(revoked.status, 200);
 		assert.equal(
-			(await appRequest(device.request, 'GET', `${base}/api/account/browsers`)).status(),
+			(await remoteQuery(device.request, base, 'integrations', 'getIntegrations')).status,
 			401
 		);
 		// Isolate cookie replacement from the Overview's background requests.
@@ -148,15 +146,17 @@ export async function testPairing(owner, base, directory, filename) {
 			headless: true,
 			serviceWorkers: 'block'
 		});
-		const secondGrant = await (
-			await appRequest(device.request, 'POST', `${base}/api/pairing/start`, {
-				headers: { Origin: base },
-				data: { name: 'Linked browser' }
+		const secondGrant = (
+			await remoteCommand(device.request, base, 'pairing', 'pairBrowser', {
+				operation: 'start',
+				name: 'Linked browser'
 			})
-		).json();
-		await appRequest(owner.request, 'POST', `${base}/api/pairing/approve`, {
-			headers: { Origin: base },
-			data: { code: secondGrant.code, approve: true, integrationId: integration.key.id }
+		).value;
+		await remoteCommand(owner.request, base, 'pairing', 'reviewPairing', {
+			operation: 'approve',
+			code: secondGrant.code,
+			approve: true,
+			integrationId: integration.key.id
 		});
 		await device.addCookies(await owner.cookies());
 		const oldCookie = (await device.cookies()).find((cookie) =>
@@ -172,22 +172,25 @@ export async function testPairing(owner, base, directory, filename) {
 		} finally {
 			ageDb.close();
 		}
-		const redeemed = await appRequest(device.request, 'POST', `${base}/api/pairing/poll`, {
-			headers: { Origin: base },
-			data: { token: secondGrant.token }
+		const redeemed = await remoteCommand(device.request, base, 'pairing', 'pairBrowser', {
+			operation: 'poll',
+			token: secondGrant.token
 		});
-		assert.equal(redeemed.status(), 200);
+		assert.equal(redeemed.status, 200);
 		const redeemedCookie = (await device.cookies()).find((cookie) =>
 			cookie.name.endsWith('.session_token')
 		);
 		assert.notEqual(redeemedCookie.value, oldCookie.value);
 		assert.equal(
 			(
-				await appRequest(owner.request, 'POST', `${base}/api/account/disconnect-integration`, {
-					headers: { Origin: base },
-					data: { id: integration.key.id }
-				})
-			).status(),
+				await remoteCommand(
+					owner.request,
+					base,
+					'integrations',
+					'disconnectSlicer',
+					integration.key.id
+				)
+			).status,
 			200
 		);
 		assert.equal(
@@ -195,7 +198,7 @@ export async function testPairing(owner, base, directory, filename) {
 			redeemedCookie.value
 		);
 		assert.equal(
-			(await appRequest(device.request, 'GET', `${base}/api/account/browsers`)).status(),
+			(await remoteQuery(device.request, base, 'integrations', 'getIntegrations')).status,
 			401
 		);
 		assert.equal(
@@ -203,36 +206,41 @@ export async function testPairing(owner, base, directory, filename) {
 			401
 		);
 		// A pending code can be cancelled durably.
-		const start = await appRequest(device.request, 'POST', `${base}/api/pairing/start`, {
-			headers: { Origin: base },
-			data: { name: 'Cancelled browser' }
+		const start = await remoteCommand(device.request, base, 'pairing', 'pairBrowser', {
+			operation: 'start',
+			name: 'Cancelled browser'
 		});
-		const grant = await start.json();
+		const grant = start.value;
 		assert.equal(
 			(
-				await appRequest(device.request, 'POST', `${base}/api/pairing/cancel`, {
-					headers: { Origin: base },
-					data: { token: grant.token }
+				await remoteCommand(device.request, base, 'pairing', 'pairBrowser', {
+					operation: 'cancel',
+					token: grant.token
 				})
-			).status(),
+			).status,
 			200
 		);
 		assert.equal(
 			(
-				await appRequest(owner.request, 'POST', `${base}/api/pairing/approve`, {
-					headers: { Origin: base },
-					data: { code: grant.code, approve: true }
+				await remoteCommand(owner.request, base, 'pairing', 'reviewPairing', {
+					operation: 'approve',
+					code: grant.code,
+					approve: true
 				})
-			).status(),
+			).status,
 			400
 		);
 		assert.equal(
 			(
-				await appRequest(device.request, 'POST', `${base}/api/pairing/start`, {
-					headers: { Origin: 'https://example.invalid' },
-					data: { name: 'Blocked' }
-				})
-			).status(),
+				await remoteCommand(
+					device.request,
+					base,
+					'pairing',
+					'pairBrowser',
+					{ operation: 'start', name: 'Blocked' },
+					{ headers: { Origin: 'https://example.invalid' } }
+				)
+			).status,
 			403
 		);
 		console.log(

@@ -1,4 +1,6 @@
 vi.mock('../../routes/configuration/configuration.remote.js', () => ({
+	acceptExternalConfiguration: vi.fn(),
+	getConfigurationDocument: vi.fn(),
 	getConfigurationRecovery: () =>
 		Object.assign(
 			fetch('/recovery').then((r) => r.json()),
@@ -95,7 +97,7 @@ test.each(['save', 'discard'] as const)(
 		const screen = await render(PendingSettingsDialog, { open: true, mode, onComplete });
 		await expect.element(screen.getByText('[bltouch] z_offset')).toBeVisible();
 		await expect
-			.element(screen.getByRole('heading', { name: 'Configuration startup verified' }))
+			.element(screen.getByRole('heading', { name: 'Configuration applied' }))
 			.not.toBeInTheDocument();
 		await screen.getByRole('checkbox').click();
 		await screen
@@ -109,7 +111,7 @@ test.each(['save', 'discard'] as const)(
 		await expect
 			.element(
 				screen.getByRole('heading', {
-					name: mode === 'save' ? 'Applying configuration' : 'Discarding pending settings'
+					name: 'Restarting Klipper'
 				}),
 				{ timeout: 5000 }
 			)
@@ -139,10 +141,16 @@ test('unknown operation keeps the dialog and recovery controls open', async () =
 	await screen.getByRole('checkbox').click();
 	await screen.getByRole('button', { name: 'Save settings & restart' }).click();
 	await expect
-		.element(screen.getByRole('heading', { name: 'Configuration needs attention' }), {
+		.element(screen.getByRole('heading', { name: 'Configuration outcome unknown' }), {
 			timeout: 5000
 		})
 		.toBeVisible();
 	expect(onComplete).not.toHaveBeenCalled();
 	await expect.element(screen.getByRole('dialog')).toBeVisible();
+	await expect
+		.element(screen.getByRole('button', { name: 'Save settings & restart' }))
+		.not.toBeInTheDocument();
+	await expect
+		.element(screen.getByRole('button', { name: 'Check printer and saved settings' }))
+		.toBeVisible();
 });

@@ -2,6 +2,7 @@
 	import { Dialog } from 'bits-ui';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
 	import ActionForm from './ActionForm.svelte';
+	import { emergencyStop } from '../../routes/safety/safety.remote.js';
 	import SafetyConfirmation from './SafetyConfirmation.svelte';
 	let {
 		snapshot,
@@ -17,9 +18,9 @@
 
 {#if intent === 'emergency'}
 	<ActionForm
-		action="/safety"
+		form={emergencyStop}
 		receiptBase="/safety"
-		fields={{ intent: 'emergency', confirmed: 'true' }}
+		fields={{ confirmed: 'true' }}
 		receipts={snapshot.safety?.actions}
 	>
 		{#snippet children({ pending, uncertain })}<button

@@ -1,12 +1,8 @@
 import { Schema } from 'effect';
+import { formField, type FormFields } from './form-fields.js';
 import { ActionRequest, type PrinterCommand } from './printer.js';
-export function parseActionForm(data: FormData): ActionRequest {
-	const field = (name: string) => {
-		const values = data.getAll(name);
-		if (values.length !== 1 || typeof values[0] !== 'string')
-			throw new Error(`Missing or repeated ${name}.`);
-		return values[0];
-	};
+export function parseActionForm(data: FormFields): ActionRequest {
+	const field = formField(data);
 	const boolean = (name: string) => {
 		const value = field(name);
 		if (!['true', 'false'].includes(value)) throw new Error('Invalid choice.');

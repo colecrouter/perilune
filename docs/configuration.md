@@ -1,6 +1,7 @@
 # Configuration workspace
 
-Available since **0.1.0-alpha.1**. This guide describes **0.1.0-alpha.2**.
+Available since **0.1.0-alpha.1**. This guide describes **0.1.0-alpha.2**
+plus the **unreleased** recovery workflow below.
 
 ![Configuration workspace with synthetic data](images/configuration.png)
 
@@ -88,6 +89,7 @@ Each file keeps its own draft while switching files in this tab. Failed file
 navigation, refresh errors, and changed saved revisions do not replace drafts.
 Leaving the workspace or closing/reloading the tab prompts while drafts remain.
 Drafts are not persisted in browser storage; export or save before leaving.
+In **Raw source**, the save details and draft actions follow the editor.
 
 **Review changes…** compares the draft with its opened revision. The bounded
 preview shows the changed region (up to 200 lines per side), including unchanged
@@ -145,20 +147,100 @@ observed Klipper startup/disconnection transition followed by ready, and verifie
 that disk bytes still match. Very fast/unobserved restarts, timeouts or lost
 acknowledgements remain unknown. Commands are never automatically replayed.
 
-Recovery is owner-only and remains visible even if opening a configuration file
-fails. An attention banner links to it from other app pages. Startup diagnostics,
-snapshots and operation state survive page and backend restarts. The latest 20
-operations are retained; snapshots are bound to the configured printer connection.
-**Export previous file** works without Moonraker access.
+### Recovering from a failed startup (unreleased)
 
-**Revert changes and restart** restores only the latest operation's previous file,
-after checking current bytes still match the operation. It refuses external edits.
-Unknown outcomes first require **Check saved bytes and printer state**, which reads
-without uploading or restarting. Checks never turn an unverified restart into
-verified success. A failed restore can be explicitly retried after its outcome is
-checked; a successful restore cannot be reversed by clicking the button again.
-If both snapshots differ from the current file, export and compare manually.
-Recovery requires Perilune and its database; uploads/restarts also require Moonraker.
+After **Apply and restart Klipper**, the Configuration page brings the result
+into view. If you leave the page, select **Open configuration recovery** from
+Overview or another workspace. Only owners can access this information, even
+when opening the configuration file itself fails.
+
+A disconnect, a different file or a change to the reviewed draft clears your
+restart confirmation. Recheck the proposed source before confirming again.
+Your editor draft survives the interruption.
+
+![A synthetic Klipper startup error with a restore confirmation and collapsed diagnostic](images/configuration-recovery.png)
+
+- **Restarting Klipper** means Perilune is waiting for the printer to reconnect.
+  Leave the printer idle and wait for the result.
+- **Configuration change wasn’t sent** or **Restore wasn’t sent** means the
+  operation stopped before dispatch. Read the reason and review a fresh request
+  when you’re ready. A failed attempt to restore an unresolved configuration
+  still leaves the original recovery in place.
+- **Klipper couldn’t start** shows the first line of the problem. Open **Full
+  Klipper diagnostic** for the complete report. In the example above, Klipper
+  rejected the option `bad` in the `[printer]` section. Select the filename to
+  inspect it in the editor. **Raw source** includes unrecognized options.
+  **Editor checks** can show zero findings for valid syntax that Klipper
+  rejects. Select **Review startup error** beside those checks to return to
+  the report. The link appears for the affected saved file and disappears
+  when you edit the draft or switch files.
+- **Configuration outcome unknown** means the operation may have taken effect.
+  Select **Check printer and saved settings**. This reads the file and printer
+  state without uploading or restarting. A check cannot prove a past restart
+  succeeded. If the current file differs from both snapshots, export the copies
+  and compare them before making another change.
+- **Recovery status unavailable** means Perilune cannot retrieve the latest
+  result. Keep your draft and reconnect. **Refresh recovery status** shows
+  when it is checking and tells you if the result is still unavailable. The
+  refresh only reads status.
+
+To undo a verified change, confirm the restore and select **Revert changes
+and restart**. Unsaved calibration changes may be lost. Perilune checks that
+the saved file still matches the latest operation and refuses to overwrite
+external edits. A failed restore requires fresh confirmation before retrying.
+A confirmation clears when you close **Saved files & recovery** or move to
+the editor or another part of the page.
+A successful restore cannot be reversed by repeating the same action.
+
+**Configuration restored** means Klipper started with the restored file.
+The editor refreshes clean files after confirmed writes, including writes
+that cause a startup error. New draft edits are kept. If there is a conflict,
+compare the current saved file before making more changes. Select **Back
+to Overview** to check the printer.
+
+#### If you fixed the file outside Perilune
+
+1. Choose **Check printer and saved settings**. Resolve any remaining Klipper
+   error before continuing. This path also works if you restored the exact
+   previous file or independently restarted Klipper with the submitted file.
+   Matching either copy keeps the controls on hold until you finish the
+   review or complete an available restore. The hold survives a reload,
+   a server restart and an upgrade from **0.1.0-alpha.2**.
+2. Choose **Review current file**. Read the complete saved file and verify
+   the repair on the printer. Keep the printer idle and avoid edits or commands
+   from other clients during this check.
+3. Confirm your review and choose **Finish recovery**. Perilune checks the
+   file revision and verifies Klipper is ready, heaters are off and no print,
+   probe or pending calibration settings need attention. If the file changes
+   or the checks expire, read the file again before confirming.
+
+**External repair reviewed** records your review and releases the configuration
+hold. Perilune sends no file write, motion or restart. The original restart
+remains unverified. Other safety locks still apply. Export unsaved editor
+drafts before leaving the page if you need to keep them.
+
+#### Keeping the recovery copies
+
+Open **Saved files & recovery** to export snapshots, even if Moonraker is
+offline. The names identify the operation that produced the copies.
+
+- After applying an edit, **Export previous file** downloads the recovery
+  copy (`configuration-before.cfg`). **Export reviewed file** downloads the
+  proposed version (`configuration-after.cfg`), even if Klipper rejected it.
+- During recovery, **Export pre-restore file** downloads the version from
+  before the restore attempt (`configuration-pre-restore.cfg`). In the
+  example above, that file still contains the rejected `bad` option.
+- **Export restore target** downloads the intended replacement
+  (`configuration-restore-target.cfg`) while the outcome is uncertain or
+  startup failed. Once startup succeeds, **Export restored file** downloads
+  the verified replacement (`configuration-restored.cfg`).
+
+Perilune keeps the latest 20 operations, including snapshots and diagnostics,
+across page and backend restarts. Uploads and restarts require a connection
+to Moonraker.
+
+For calibration changes waiting in Klipper, expand **Staged calibration
+settings** and choose **Review pending settings**.
 
 ## Calibration proposals
 

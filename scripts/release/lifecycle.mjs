@@ -2,16 +2,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
-import { request } from 'playwright';
+import { chromium, request } from 'playwright';
 import { version } from './version.mjs';
-const require = createRequire(import.meta.url);
-const { stringify } = await import(
-	pathToFileURL(
-		require.resolve('devalue', { paths: [require.resolve('@sveltejs/kit/package.json')] })
-	).href
-);
 const [previousImage, image] = process.argv.slice(2);
 if (!previousImage || !image) throw Error('Usage: lifecycle.mjs PREVIOUS_IMAGE CANDIDATE_IMAGE');
 const prefix = `perilune-release-${process.pid}`;
@@ -74,40 +66,35 @@ const sql = (statement) =>
 		'-e',
 		`import {DatabaseSync} from 'node:sqlite';const db=new DatabaseSync(process.env.PERILUNE_DATABASE);console.log(JSON.stringify(db.prepare(${JSON.stringify(statement)}).all()));db.close();`
 	);
-const signIn = async () => {
-	const r = await context.post('/api/auth/sign-in/email', {
-		data: { email: 'release@example.test', password: 'release-fixture-password' }
-	});
-	assert.equal(r.status(), 200, await r.text());
-};
-const enroll = async () => {
-	const token = docker('exec', container, 'node', 'scripts/auth.mjs', 'setup').split('\n').at(-1);
-	const hash = docker(
-		'exec',
-		container,
-		'node',
-		'--input-type=module',
-		'-e',
-		`import{readdirSync,readFileSync}from'node:fs';for(const f of readdirSync('/app/build/server/chunks')){if(!f.endsWith('.js'))continue;const m=readFileSync('/app/build/server/chunks/'+f,'utf8').match(/init_remote_functions\\([^,]+,\\s*"src\\/routes\\/access.remote.ts",\\s*"([^"]+)"/);if(m){console.log(m[1]);break;}}`
-	);
-	assert.ok(/^[a-zA-Z0-9_-]+$/.test(hash), 'Enrollment remote metadata exists');
-	const enrollment = await context.post(`/_app/remote/${hash}/accountEntry`, {
-		headers: { 'x-sveltekit-pathname': '/setup' },
-		data: {
-			payload: Buffer.from(
-				stringify({
-					operation: 'enroll',
-					token,
-					name: 'Release fixture',
-					email: 'release@example.test',
-					password: 'release-fixture-password'
-				})
-			).toString('base64url'),
-			refreshes: []
+// Each image supplies its own Kit client. Exercise a fresh browser session after
+// every install, upgrade and restore without inspecting a compiled remote ID.
+const browser = await chromium.launch({ headless: true });
+const signIn = async ({ enroll = false } = {}) => {
+	const page = await browser.newPage({ baseURL: base, serviceWorkers: 'block' });
+	const email = 'release@example.test';
+	const password = 'release-fixture-password';
+	try {
+		if (enroll) {
+			const token = docker('exec', container, 'node', 'scripts/auth.mjs', 'setup')
+				.split('\n')
+				.at(-1);
+			await page.goto('/setup');
+			await page.getByLabel('Setup token').fill(token);
+			await page.getByLabel('Your name').fill('Release fixture');
+			await page.getByLabel('Email', { exact: true }).fill(email);
+			await page.getByLabel('Password', { exact: true }).fill(password);
+			await page.getByRole('button', { name: 'Create account' }).click();
+		} else {
+			await page.goto('/login');
 		}
-	});
-	assert.equal((await enrollment.json()).type, 'result');
-	await signIn();
+		await page.getByRole('heading', { name: 'Welcome back' }).waitFor();
+		await page.getByLabel('Email', { exact: true }).fill(email);
+		await page.getByLabel('Password', { exact: true }).fill(password);
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await page.getByRole('heading', { name: 'Overview', exact: true }).waitFor();
+	} finally {
+		await page.close();
+	}
 };
 const fixtureSnapshot = () => ({
 	preferences: JSON.parse(sql('SELECT owner,value FROM user_preferences ORDER BY owner')),
@@ -139,11 +126,11 @@ try {
 	);
 	// Verify owner enrollment and backup on a fresh candidate, independently of upgrade.
 	await start(image, volumes[4], volumes[5]);
-	await enroll();
+	await signIn({ enroll: true });
 	docker('exec', container, 'node', 'scripts/backup.mjs', '/app/backups/fresh-install');
 	stop();
 	await start(previousImage, volumes[0]);
-	await enroll();
+	await signIn({ enroll: true });
 
 	sql('CREATE TABLE release_acceptance(value TEXT)');
 	sql("INSERT INTO release_acceptance VALUES ('before-upgrade')");
@@ -249,7 +236,6 @@ try {
 	} catch {}
 	throw cause;
 } finally {
-	await context.dispose();
 	try {
 		stop();
 	} catch {}
@@ -258,4 +244,5 @@ try {
 			docker('volume', 'rm', volume);
 		} catch {}
 	}
+	await Promise.all([context.dispose(), browser.close()]);
 }

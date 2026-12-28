@@ -7,23 +7,24 @@ paragraphs into basic forms. Failed and uncertain receipts remain actionable.
 
 ## Shared conventions
 
-- Persistent workflow notices have a fixed frame at desktop and phone widths.
-  Details scroll within that frame, with keyboard access; action links stay in
-  their own row/column. This does not hide safety or recovery messages.
+- Size the print summary to the job and the available actions. Show one summary
+  per page. Let long errors wrap and keep recovery actions visible. A workshop
+  can omit its own progress banner when it already shows the same healthy run.
+  Keep interruptions, safety conditions and other workflows visible.
 - Local readiness and configuration feedback use a reserved, visually distinct
   scrolling region. Empty regions contain no live announcement. Long messages
   remain readable without changing the controls' positions.
 - Loading review content uses a shared skeleton inside a reserved review body.
   Unknown values are placeholders, never fabricated zeroes.
-- Heater target hints reserve their line space and numeric readings use tabular
-  numerals. Drafts remain editable across telemetry, pending and reconnect states.
+- Keep heater instructions associated with the target field. Numeric readings
+  use tabular numerals. Drafts remain editable across telemetry, pending and reconnect states.
 - Console and PID readiness appears after their controls; extrusion recovery and
   failures do not insert paragraphs above the measurement controls.
 
 Entering another workflow step, intentionally expanding help, opening a dialog or
 adding a genuinely new safety condition can still change the page composition.
-The fixed-frame convention covers updates within an existing state surface, not
-an empty permanent banner when no workflow is active. Emergency controls remain
+Reserve space where a pending update could shift an action under the pointer.
+Release it once the workflow ends. Emergency controls remain
 outside the scrolling notice details and are never suppressed as routine feedback.
 
 ## Layout state gallery
@@ -31,7 +32,8 @@ outside the scrolling notice details and are never suppressed as routine feedbac
 Run `pnpm storybook` and open **Components → Layout State Gallery**. Select
 Ready, Loading, Pending, Success, Error or Reconnect. The gallery uses synthetic
 local controls, sends no printer/configuration requests and is no longer served
-as a `/dev/layout-states` application route.
+as a `/dev/layout-states` application route. Use [Storybook](scenarios.md)
+to inspect complete Overview and Configuration screens, including the app shell.
 
 Headless tests switch the same states at 1440, 390 and 320 CSS pixels, measuring
 control positions in document coordinates, checking for horizontal overflow and
@@ -39,12 +41,13 @@ verifying retained drafts. Real scrolling is not counted as a layout shift.
 Review the rendered cases as well as numeric tests: a stable bounding box alone
 cannot prove that text is readable or that recovery is understandable.
 
-Browser stream reconnection is silent (unreleased). Pages retain their server
-snapshot while live updates attach or reconnect; this transport state does not
-insert notices, replace printer status, or mark a retained bed mesh stale.
-Physical controls still disable when the browser cannot verify current state.
-Backend-reported printer faults and uncertain command outcomes remain actionable;
-camera playback retains its separate connection feedback.
+During browser reconnection (unreleased), pages keep the last server snapshot.
+Overview marks the retained readings, hides the time estimate and disables
+affected controls. The print summary uses the estimate row to explain the
+interruption. An open stop review keeps the operator’s choices and waits for
+current heater targets. Browser transport loss alone does not invalidate a saved
+mesh. Backend faults and uncertain outcomes remain actionable. Camera playback
+retains separate connection feedback.
 
 ## Beta core readiness (unreleased)
 

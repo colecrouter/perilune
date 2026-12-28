@@ -30,6 +30,14 @@ paths, private environment and rollback procedure.
 review, docs, privacy and attended printer testing. [Architecture](architecture.md)
 records implemented behavior and outstanding milestones.
 
+## Reviewing workflows (unreleased)
+
+Start with the [browser testing guide](browser-testing.md). Run `pnpm storybook`
+for [isolated visual scenarios](scenarios.md), then `pnpm build` and
+`pnpm test:e2e` for [operator journeys](../e2e/README.md). Both use synthetic
+data and run without access to a real printer. The [remote function guide](frontend-remote-functions.md)
+describes how to choose a request executor for new server work.
+
 ## Layout state fixtures
 
 Run `pnpm storybook` and open **Components → Layout State Gallery** to exercise

@@ -1,67 +1,43 @@
-import { remoteRecord } from '#lib/server/remote-input.js';
+import { command, query } from '$app/server';
 import { error } from '@sveltejs/kit';
-import { CameraService } from '#lib/server/camera.js';
 import { Effect } from 'effect';
+import { remoteRecord } from '#lib/server/remote-input.js';
 import { write } from '#lib/server/camera-setup-operations.js';
 import { CameraSetupService } from '#lib/server/camera-setup-service.js';
 import { cameraCandidateSummary } from '#lib/server/camera-input.js';
-import { runtime } from '#lib/server/runtime.js';
-import { command, query, getRequestEvent } from '$app/server';
-import { authService, requireIdentity, installationOrigin } from '#lib/server/auth/index.js';
+import { installationOrigin } from '#lib/server/auth/index.js';
 import { cameraSetupSnapshot } from '#lib/server/camera-setup-read.js';
+import { Authenticated, Owner } from '#lib/server/scopes.js';
+import { Session, sessionSignal } from '#lib/server/authority.js';
+import { Observation } from '#lib/server/capabilities.js';
 
-export const getCameraSetup = query(async () => {
-	const event = getRequestEvent();
-	requireIdentity(event, 'owner');
-	const settings = await cameraSetupSnapshot();
-	requireIdentity(event, 'owner');
-	return settings;
-});
-
-export const getLocalCameras = query(async () => {
-	const event = getRequestEvent();
-	const identity = requireIdentity(event, 'owner');
-	const lease = authService!.watch(identity);
-	try {
-		const service = await runtime.runPromise(CameraSetupService);
-		const devices = await runtime.runPromise(
-			service.devices(AbortSignal.any([event.request.signal, lease.signal]))
-		);
-		requireIdentity(event, 'owner');
-		return devices.map(cameraCandidateSummary);
-	} finally {
-		lease.release();
-	}
-});
-
-export const updateCameraSetup = command(remoteRecord(8192), async (input) =>
-	write(getRequestEvent(), input)
+export const getCameraSetup = query(Owner.handler(cameraSetupSnapshot));
+export const getLocalCameras = query(
+	Owner.handler(() =>
+		Effect.gen(function* () {
+			const service = yield* CameraSetupService;
+			const devices = yield* service.devices(yield* sessionSignal).pipe(Effect.orDie);
+			(yield* Session).check();
+			return devices.map(cameraCandidateSummary);
+		}).pipe(Effect.scoped)
+	)
 );
 
-export const captureCamera = command(async () => {
-	const event = getRequestEvent();
-	const identity = requireIdentity(event);
-	const lease = authService!.watch(identity);
-	try {
-		const response = await runtime.runPromise(
-			Effect.flatMap(CameraService, (service) =>
-				service.proxy(
-					'snapshot',
-					new Request(installationOrigin + '/api/camera/snapshot', {
-						signal: AbortSignal.any([event.request.signal, lease.signal])
-					})
-				)
-			),
-			{ signal: AbortSignal.any([event.request.signal, lease.signal]) }
-		);
-		if (!response.ok || !response.headers.get('content-type')?.startsWith('image/jpeg')) {
-			await response.body?.cancel();
-			error(503, 'Snapshot unavailable. Live video may still work; try again shortly.');
-		}
-		const bytes = await response.arrayBuffer();
-		requireIdentity(event);
-		return new Uint8Array(bytes);
-	} finally {
-		lease.release();
-	}
-});
+export const updateCameraSetup = command(remoteRecord(8192), Owner.handler(write));
+export const captureCamera = command(
+	Authenticated.handler(() =>
+		Effect.gen(function* () {
+			const request = new Request(installationOrigin + '/api/camera/snapshot', {
+				signal: yield* sessionSignal
+			});
+			const response = yield* (yield* Observation).proxy('snapshot', request);
+			if (!response.ok || !response.headers.get('content-type')?.startsWith('image/jpeg')) {
+				if (response.body) yield* Effect.promise(() => response.body!.cancel());
+				error(503, 'Snapshot unavailable. Live video may still work. Try again shortly.');
+			}
+			const bytes = yield* Effect.promise(() => response.arrayBuffer());
+			(yield* Session).check();
+			return new Uint8Array(bytes);
+		}).pipe(Effect.scoped)
+	)
+);

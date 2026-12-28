@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { Dialog } from 'bits-ui';
 	import { isHttpError } from '@sveltejs/kit';
-	import ActionForm from './ActionForm.svelte';
 	import { actionStatusLabel } from '#lib/client/action-label.js';
+	import { submitActionForm } from '../../routes/actions/actions.remote.js';
 	import SafetyButton from './SafetyButton.svelte';
-	import type { PrinterSnapshot, PrinterCommand } from '#lib/domain/printer.js';
+	import type { ActionRecord, PrinterSnapshot, PrinterCommand } from '#lib/domain/printer.js';
 	import {
 		motionReason,
 		allAxesHomed,
@@ -16,28 +16,115 @@
 	let {
 		snapshot,
 		canOperate = true,
-		progressive = false,
 		transportConnected = true,
-		onSubmit
+		accountId = '',
+		onSubmit,
+		onCheckReceipt
 	}: {
 		snapshot: PrinterSnapshot;
 		canOperate?: boolean;
-		progressive?: boolean;
 		transportConnected?: boolean;
-		onSubmit: (command: PrinterCommand) => Promise<unknown>;
+		accountId?: string;
+		onSubmit: (command: PrinterCommand, id: string) => Promise<ActionRecord>;
+		onCheckReceipt?: (id: string) => Promise<ActionRecord>;
 	} = $props();
+	type Control = 'quick' | 'destination' | 'home' | 'release';
+	type Submission = { id: string; control: Control };
+	// The no-script fallback posts this one id through the shared progressive form.
+	// Enhanced homing uses the same account-bound submission as every other move.
+	const homeId = crypto.randomUUID();
+	const formKey = $props.id();
+	const nativeHome = submitActionForm.for(formKey);
+	const homeField = (field: string) => nativeHome.fields[field].as('text').name;
+	const storageKey = untrack(() => (accountId ? `perilune:motion-action:${accountId}` : null));
 	let x = $state<number | undefined>(untrack(() => snapshot.motion.position.x ?? undefined));
 	let y = $state<number | undefined>(untrack(() => snapshot.motion.position.y ?? undefined));
 	let z = $state<number | undefined>(untrack(() => snapshot.motion.position.z ?? undefined));
 	let base = $state<Position | null>(null);
 	let step = $state(1);
 	let pending = $state(false);
+	let checking = $state(false);
+	let ready = $state(!storageKey);
+	let storageError = $state('');
+	let feedbackControl = $state<Control>();
+	let submission = $state.raw<Submission>();
+	let reply = $state.raw<ActionRecord>();
 	let error = $state('');
+	let unconfirmed = $state(false);
 	let dragging = $state(false);
 	let clearance = $state(false);
 	let releaseOpen = $state(false);
 	let keepEngaged = $state<HTMLButtonElement | null>(null);
 	const operatorReason = $derived(!canOperate ? 'An operator account is required.' : null);
+	const movementPending = $derived(pending || checking || !!submission);
+	const blocked = $derived(!ready || movementPending);
+	const observed = $derived(snapshot.actions.find((action) => action.id === submission?.id));
+	const receipt = $derived(
+		observed &&
+			(!reply ||
+				reply.status === 'queued' ||
+				observed.reviewedAt ||
+				(!reply.reviewedAt && !['queued', 'sending'].includes(observed.status)))
+			? observed
+			: reply
+	);
+	const canCheckReceipt = $derived(
+		transportConnected && canOperate && !checking && !!onCheckReceipt
+	);
+	onMount(() => {
+		if (!storageKey) return;
+		try {
+			const saved = sessionStorage.getItem(storageKey);
+			if (saved) {
+				const entry: Submission = JSON.parse(saved);
+				if (
+					!/^[a-f0-9-]{36}$/i.test(entry.id) ||
+					!['quick', 'destination', 'home', 'release'].includes(entry.control)
+				)
+					throw Error('Invalid saved motion submission');
+				submission = entry;
+				feedbackControl = entry.control;
+				unconfirmed = true;
+			}
+			ready = true;
+		} catch {
+			storageError = 'Allow site storage and reload to check for unfinished movements.';
+		}
+	});
+	function finish() {
+		try {
+			// A response from a previous page visit can arrive after a new submission.
+			if (storageKey) {
+				const saved = sessionStorage.getItem(storageKey);
+				if (saved && (JSON.parse(saved) as Submission).id === submission?.id)
+					sessionStorage.removeItem(storageKey);
+			}
+			submission = undefined;
+		} catch {
+			storageError = 'Allow site storage and reload to finish checking the movement.';
+		}
+	}
+	$effect(() => {
+		if (pending || checking || !submission || !receipt) return;
+		if (['completed', 'failed'].includes(receipt.status) || receipt.reviewedAt) {
+			reply = receipt;
+			finish();
+		}
+	});
+	// Keep the full warning and its next action together without scrolling on
+	// ordinary progress or pulling focus away from an unrelated input.
+	function revealWhenNeeded(node: HTMLElement) {
+		if (!needsAttention) return;
+		if (
+			document.activeElement === document.body ||
+			node.parentElement?.contains(document.activeElement)
+		)
+			node.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+	}
+	const needsAttention = $derived(
+		!!error ||
+			(!pending && (unconfirmed || receipt?.status === 'failed' || receipt?.status === 'unknown'))
+	);
 	const alreadyHomed = $derived(allAxesHomed(snapshot));
 	const homeAllReason = $derived(operatorReason ?? motionReason(snapshot, ['x', 'y', 'z'], true));
 	const releaseReason = $derived(operatorReason ?? motionReason(snapshot, [], true));
@@ -86,12 +173,11 @@
 	function begin() {
 		if (!base) base = position();
 		clearance = false;
-		error = '';
+		if (!submission && feedbackControl === 'destination') error = '';
 	}
 	function reset() {
 		base = null;
 		clearance = false;
-		error = '';
 	}
 	function project(axis: 'x' | 'y', value: number) {
 		const bounds = limits[axis]!;
@@ -137,28 +223,60 @@
 			x = Math.max(bounds.min, Math.min(bounds.max, (x ?? bounds.min) + chosen[1]));
 		else y = Math.max(bounds.min, Math.min(bounds.max, (y ?? bounds.min) + chosen[1]));
 	}
-	async function submit(command: PrinterCommand) {
-		pending = true;
+	async function submit(command: PrinterCommand, control: Control) {
+		if (blocked || !transportConnected || !canOperate) return false;
+		const entry = { id: crypto.randomUUID(), control };
+		feedbackControl = control;
+		reply = undefined;
+		unconfirmed = false;
 		error = '';
 		try {
-			await onSubmit(command);
+			if (storageKey) sessionStorage.setItem(storageKey, JSON.stringify(entry));
+		} catch {
+			error = 'Allow site storage before submitting movement. No command was sent.';
+			return false;
+		}
+		submission = entry;
+		pending = true;
+		try {
+			reply = await onSubmit(command, entry.id);
+			if (reply.id !== entry.id) {
+				reply = undefined;
+				unconfirmed = true;
+				return false;
+			}
 			reset();
 			return true;
 		} catch (cause) {
-			error = isHttpError(cause)
-				? cause.body.message
-				: cause instanceof Error
-					? cause.message
-					: 'Could not submit movement.';
+			if (isHttpError(cause) && [400, 401, 403, 404, 409, 413, 422].includes(cause.status)) {
+				error = cause.body.message;
+				finish();
+			} else {
+				unconfirmed = true;
+			}
 			return false;
 		} finally {
 			pending = false;
 		}
 	}
+	async function checkReceipt() {
+		if (!submission || !onCheckReceipt || !canCheckReceipt || pending) return;
+		checking = true;
+		error = '';
+		try {
+			const result = await onCheckReceipt(submission.id);
+			if (result.id !== submission.id) throw Error('Receipt ID did not match');
+			reply = result;
+		} catch {
+			error = 'Could not check movement status. Try checking again when connected.';
+		} finally {
+			checking = false;
+		}
+	}
 	async function direct(target: Partial<Position>) {
 		const expected = position();
 		if (!expected) return;
-		await submit({ type: 'move', target, expectedPosition: expected });
+		await submit({ type: 'move', target, expectedPosition: expected }, 'quick');
 	}
 	async function jog(axis: Axis, delta: number) {
 		const destination = jogDestination(snapshot.motion, axis, delta);
@@ -172,6 +290,7 @@
 	}
 	const recent = $derived(
 		snapshot.actions
+			.filter((action) => action.status === 'completed' || action.id !== receipt?.id)
 			.filter(
 				(action) =>
 					action.label.startsWith('Move ') ||
@@ -191,6 +310,61 @@
 		snapshot.actions.find((action) => action.status === 'queued' || action.status === 'sending')
 	);
 </script>
+
+{#snippet movementFeedback(control: Control)}
+	{#if feedbackControl === control}
+		{#key needsAttention}
+			<div class="motion-feedback" use:revealWhenNeeded>
+				{#if error}<p class="warning" role="alert">{error}</p>{/if}
+				{#if submission && !receipt && !pending && unconfirmed}
+					<p class="warning" role="alert">
+						The command may have run. Check its status before moving again.
+					</p>
+				{/if}
+				{#if receipt && (receipt.status !== 'completed' || unconfirmed) && !pending}
+					<p
+						class="notice"
+						role={['failed', 'unknown'].includes(receipt.status) ? 'alert' : 'status'}
+					>
+						{#if receipt.status === 'completed'}
+							Check the reported position before another move.
+						{:else}
+							<strong>{actionStatusLabel[receipt.status]}</strong>
+							{#if receipt.message}
+								· {receipt.message}{/if}
+						{/if}
+					</p>
+				{/if}
+				{#if submission && !pending}
+					{#if !transportConnected}
+						<p class="help">Reconnect or reload to check movement status.</p>
+					{/if}
+					{#if receipt?.status === 'unknown'}
+						{#if snapshot.mode === 'moonraker'}
+							<p class="help">An owner must check the printer before restoring controls.</p>
+							<a href="/recovery">Review printer recovery</a>
+						{:else}
+							<p class="help">Check the reported simulator position before moving again.</p>
+							<button
+								class="button secondary"
+								disabled={!transportConnected || !canOperate || snapshot.connection !== 'connected'}
+								onclick={() => {
+									reply = receipt;
+									finish();
+								}}>I checked the simulator position</button
+							>
+						{/if}
+					{/if}
+					{#if onCheckReceipt && (receipt?.status !== 'unknown' || snapshot.mode === 'moonraker')}
+						<button class="button secondary" disabled={!canCheckReceipt} onclick={checkReceipt}>
+							{checking ? 'Checking status…' : 'Check movement status'}
+						</button>
+					{/if}
+				{/if}
+			</div>
+		{/key}
+	{/if}
+{/snippet}
 
 <Dialog.Root bind:open={releaseOpen}>
 	<section class="motion-panel" aria-labelledby="motion-heading">
@@ -215,10 +389,11 @@
 					><small>{snapshot.motion.homed.includes(axis as Axis) ? 'Homed' : 'Not homed'}</small>
 				</div>{/each}
 		</div>
+		{#if storageError}<p class="warning" role="alert">{storageError}</p>{/if}
 		<div class="motion-primary">
 			<div class="motion-tools">
-				<div>
-					<h3>Quick movement</h3>
+				<div role="group" aria-labelledby="quick-movement-heading">
+					<h3 id="quick-movement-heading">Quick movement</h3>
 					<fieldset class="step-switch">
 						<legend>Step</legend>
 						<div class="step-options">
@@ -232,44 +407,54 @@
 					<p class="help">Jog steps stop at the configured travel boundary.</p>
 					{#if reason}<p class="help" role="status">{reason}</p>{/if}
 
-					<div class="jog-buttons">
+					<div class="jog-buttons axes">
 						{#each [['X −', 'x', -1], ['X +', 'x', 1], ['Y −', 'y', -1], ['Y +', 'y', 1], ['Z −', 'z', -1], ['Z +', 'z', 1]] as [name, axis, direction]}<button
 								class="button secondary"
 								disabled={!transportConnected ||
 									!!reason ||
-									pending ||
+									blocked ||
 									jogDestination(snapshot.motion, axis as Axis, Number(direction) * step) ===
 										snapshot.motion.position[axis as Axis]}
 								title={`${Number(direction) > 0 ? 'Increase' : 'Decrease'} ${String(axis).toUpperCase()}${axis === 'z' ? ' height' : ' position'}`}
 								onclick={() => jog(axis as Axis, Number(direction) * step)}>{name}</button
 							>{/each}
 					</div>
+					{@render movementFeedback('quick')}
 				</div>
 			</div>
 			<div class="setup-controls">
 				<div>
 					<h3>Home the printer</h3>
 					<div class="jog-buttons">
-						{#if progressive}<ActionForm fields={{ intent: 'home', axes: 'all' }}
-								>{#snippet children({ pending: submitting, uncertain })}<button
-										class="button primary home-all"
-										disabled={!transportConnected ||
-											!!homeAllReason ||
-											pending ||
-											submitting ||
-											uncertain ||
-											alreadyHomed}
-										title={alreadyHomed
-											? 'All axes are already homed.'
-											: (homeAllReason ?? undefined)}>Home All</button
-									>{/snippet}</ActionForm
-							>{:else}
+						<form
+							method={nativeHome.method}
+							action={nativeHome.action}
+							class:awaiting-storage={!ready && !storageError}
+							onsubmit={(event) => {
+								event.preventDefault();
+								if (!homeAllReason && !alreadyHomed)
+									void submit({ type: 'home', axes: 'all' }, 'home');
+							}}
+						>
+							<input type="hidden" name={homeField('id')} value={homeId} />
+							{#if accountId}<input
+									type="hidden"
+									name={homeField('accountId')}
+									value={accountId}
+								/>{/if}
+							<input type="hidden" name={homeField('intent')} value="home" />
+							<input type="hidden" name={homeField('axes')} value="all" />
 							<button
 								class="button primary home-all"
-								disabled={!transportConnected || !!homeAllReason || pending || alreadyHomed}
+								disabled={!transportConnected ||
+									!!homeAllReason ||
+									movementPending ||
+									!!storageError ||
+									alreadyHomed}
 								title={alreadyHomed ? 'All axes are already homed.' : (homeAllReason ?? undefined)}
-								onclick={() => submit({ type: 'home', axes: 'all' })}>Home All</button
-							>{/if}
+								>Home All</button
+							>
+						</form>
 					</div>
 					<p class="help">
 						Homing establishes the printer's position.{alreadyHomed
@@ -278,15 +463,18 @@
 								? ` ${homeAllReason}`
 								: ''}
 					</p>
+					{@render movementFeedback('home')}
 				</div>
 				<div>
 					<h3>Disengage motors</h3>
 					<div class="jog-buttons">
 						<Dialog.Trigger
 							class="button secondary"
-							disabled={!transportConnected || !!releaseReason || pending}
+							disabled={!transportConnected || !!releaseReason || blocked}
 							title={releaseReason ?? undefined}
-							onclick={() => (error = '')}>Disengage motors</Dialog.Trigger
+							onclick={() => {
+								if (feedbackControl === 'release') error = '';
+							}}>Disengage motors</Dialog.Trigger
 						>
 					</div>
 					<p class="help">
@@ -294,10 +482,11 @@
 							? ` ${releaseReason}`
 							: ''}
 					</p>
+					{#if !releaseOpen}{@render movementFeedback('release')}{/if}
 				</div>
 			</div>
 		</div>
-		{#if active}<p class="notice" role="status">
+		{#if active && active.id !== receipt?.id}<p class="notice" role="status">
 				Pending: {active.label} · {actionStatusLabel[active.status]}
 			</p>{/if}
 		<div class="motion-grid">
@@ -417,7 +606,7 @@
 					class="button primary"
 					disabled={!transportConnected ||
 						!!reason ||
-						pending ||
+						blocked ||
 						!base ||
 						stale ||
 						!!invalidXY ||
@@ -425,25 +614,43 @@
 						(lowering && !clearance)}
 					onclick={() => {
 						if (base && x !== undefined && y !== undefined && z !== undefined)
-							void submit({
-								type: 'move',
-								target: { x, y, z },
-								expectedPosition: base,
-								confirmedLowering: clearance
-							});
+							void submit(
+								{
+									type: 'move',
+									target: { x, y, z },
+									expectedPosition: base,
+									confirmedLowering: clearance
+								},
+								'destination'
+							);
 					}}>{pending ? 'Submitting…' : 'Move here'}</button
 				>
+				{@render movementFeedback('destination')}
 			</div>
 		</div>
-		{#if error && !releaseOpen}<p class="warning" role="alert">{error}</p>{/if}
-		{#if recent.length}<section class="recent-movement" aria-label="Recent movement">
-				<h3>Recent movement</h3>
-				{#each recent as action}<div class="movement-result">
+		{#if recent.length}
+			<section class="recent-movement" aria-label="Recent movement">
+				{#each recent.filter((action) => action.status !== 'completed') as action (action.id)}
+					<div class="movement-result" role="status">
 						<strong>{action.label}</strong><span class="motion-tag"
 							>{actionStatusLabel[action.status]}</span
-						>{#if action.message}<p class="warning" role="status">{action.message}</p>{/if}
-					</div>{/each}
-			</section>{/if}
+						>
+						{#if action.message}<p class="warning">{action.message}</p>{/if}
+					</div>
+				{/each}
+				{#if recent.some((action) => action.status === 'completed')}
+					<details>
+						<summary>Completed movements</summary>
+						{#each recent.filter((action) => action.status === 'completed') as action (action.id)}
+							<div class="movement-result">
+								<strong>{action.label}</strong>
+								{#if action.message}<p>{action.message}</p>{/if}
+							</div>
+						{/each}
+					</details>
+				{/if}
+			</section>
+		{/if}
 	</section>
 	<Dialog.Portal
 		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content
@@ -467,16 +674,18 @@
 			{#if snapshot.safety?.enabled && canOperate}<SafetyButton {snapshot} />{/if}
 			<p class="motor-consequence">Support the gantry: releasing Z can let it fall.</p>
 			{#if releaseReason}<p role="status" class="warning">{releaseReason}</p>{/if}
-			{#if error}<p role="alert" class="warning">{error}</p>{/if}
+			{@render movementFeedback('release')}
 			<div class="motor-actions">
 				<Dialog.Close bind:ref={keepEngaged} class="button secondary" disabled={pending}
-					>Keep motors engaged</Dialog.Close
+					>{unconfirmed && feedbackControl === 'release'
+						? 'Close'
+						: 'Keep motors engaged'}</Dialog.Close
 				><button
 					class="button danger"
-					disabled={!transportConnected || !!releaseReason || pending}
+					disabled={!transportConnected || !!releaseReason || blocked}
 					onclick={async () => {
-						if (!transportConnected || releaseReason || pending) return;
-						if (await submit({ type: 'releaseMotors', axes: 'all', confirmed: true }))
+						if (!transportConnected || releaseReason || blocked) return;
+						if (await submit({ type: 'releaseMotors', axes: 'all', confirmed: true }, 'release'))
 							releaseOpen = false;
 					}}>{pending ? 'Disengaging…' : 'Disengage motors'}</button
 				>
@@ -492,6 +701,12 @@
 		gap: 1.5rem;
 		border-bottom: 1px solid var(--border);
 		padding-bottom: 1rem;
+	}
+	.motion-feedback {
+		scroll-margin-block: 1rem;
+	}
+	.motion-feedback:empty {
+		display: none;
 	}
 	.motion-primary .setup-controls {
 		grid-template-columns: minmax(0, 1fr);
@@ -570,6 +785,12 @@
 		padding: 1rem 0;
 		border-bottom: 1px solid var(--border);
 	}
+	@media (scripting: enabled) {
+		/* Keep the fallback out of reach before we can read a previous submission. */
+		.awaiting-storage {
+			visibility: hidden;
+		}
+	}
 	.home-all {
 		min-width: 140px;
 		min-height: 54px;
@@ -647,6 +868,12 @@
 		margin-top: 1.5rem;
 		padding-top: 1rem;
 		border-top: 1px solid var(--border);
+	}
+	.recent-movement summary {
+		cursor: pointer;
+		color: var(--accent);
+		padding: 0.65rem 0;
+		font-weight: 550;
 	}
 	.movement-result {
 		display: flex;
@@ -781,6 +1008,15 @@
 		color: var(--text);
 		font: inherit;
 	}
+	.jog-buttons.axes {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+	@container (min-width: 28rem) {
+		.jog-buttons.axes {
+			grid-template-columns: repeat(6, minmax(0, 1fr));
+		}
+	}
 	.jog-buttons {
 		display: flex;
 		flex-wrap: wrap;
@@ -792,6 +1028,7 @@
 		white-space: normal;
 	}
 	.motion-tools {
+		container-type: inline-size;
 		display: grid;
 		grid-template-columns: 1fr;
 		gap: 1.5rem;

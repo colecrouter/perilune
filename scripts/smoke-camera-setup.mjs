@@ -1,4 +1,4 @@
-import { appRequest, remoteArgument } from './smoke-remote-helper.mjs';
+import { remoteQuery, remoteCommand, remoteArgument } from './smoke-remote-helper.mjs';
 /** Real synthetic media through the production setup UI, with no printer or NVR. */
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
@@ -73,7 +73,6 @@ try {
 	const startApp = async () => {
 		child = spawn(process.execPath, ['scripts/server.mjs'], {
 			env: {
-				...process.env,
 				NODE_ENV: 'production',
 				HOST: '127.0.0.1',
 				PORT: String(appPort),
@@ -104,7 +103,7 @@ try {
 		if (request.method() === 'GET' && new URL(request.url()).pathname === '/api/camera/setup')
 			mountReads.push(request.url());
 	});
-	const ssr = await appRequest(context.request, 'GET', base + '/camera');
+	const ssr = await context.request.get(base + '/camera');
 	assert.equal(ssr.status(), 200);
 	const html = await ssr.text();
 	assert.match(html, /No camera connected/);
@@ -137,8 +136,7 @@ try {
 		.waitFor({ timeout: 30_000 });
 	await page.waitForFunction(() => document.querySelector('.preview img')?.naturalWidth === 640);
 	assert.equal(
-		(await (await appRequest(context.request, 'GET', base + '/api/camera/setup')).json()).status
-			.name,
+		(await remoteQuery(context.request, base, 'camera', 'getCameraSetup')).value.status.name,
 		null,
 		'Testing does not replace the active camera'
 	);
@@ -231,41 +229,40 @@ try {
 	);
 	await page.goto(base + '/camera');
 	await page.getByRole('button', { name: 'Test connection', exact: true }).waitFor();
-	const before = (
-		await (await appRequest(context.request, 'GET', base + '/api/camera/setup')).json()
-	).status;
-	const refused = await appRequest(context.request, 'POST', base + '/api/camera/setup', {
-		headers: { Origin: 'https://evil.example.invalid' },
-		data: { operation: 'reset', revision: before.revision }
+	const before = (await remoteQuery(context.request, base, 'camera', 'getCameraSetup')).value
+		.status;
+	const refused = await remoteCommand(
+		context.request,
+		base,
+		'camera',
+		'updateCameraSetup',
+		{ operation: 'reset', revision: before.revision },
+		{ headers: { Origin: 'https://evil.example.invalid' } }
+	);
+	assert.equal(refused.status, 403);
+	const invalid = await remoteCommand(context.request, base, 'camera', 'updateCameraSetup', {
+		operation: 'test',
+		input: { kind: 'network', name: 'Bad', streamUrl: 'file:///etc/passwd' }
 	});
-	assert.equal(refused.status(), 403);
-	const invalid = await appRequest(context.request, 'POST', base + '/api/camera/setup', {
-		headers: { Origin: base },
-		data: {
-			operation: 'test',
-			input: { kind: 'network', name: 'Bad', streamUrl: 'file:///etc/passwd' }
-		}
-	});
-	assert.equal(invalid.status(), 400);
+	assert.equal(invalid.status, 400);
 	assert.equal(
-		(await (await appRequest(context.request, 'GET', base + '/api/camera/setup')).json()).status
-			.revision,
+		(await remoteQuery(context.request, base, 'camera', 'getCameraSetup')).value.status.revision,
 		before.revision
 	);
 	const anonymous = await browser.newContext();
 	assert.equal(
-		(await appRequest(anonymous.request, 'GET', base + '/api/camera/setup')).status(),
+		(await remoteQuery(anonymous.request, base, 'camera', 'getCameraSetup')).status,
 		401
 	);
 	await anonymous.close();
-	const reset = await appRequest(context.request, 'POST', base + '/api/camera/setup', {
-		headers: { Origin: base },
-		data: { operation: 'reset', revision: before.revision }
+	const reset = await remoteCommand(context.request, base, 'camera', 'updateCameraSetup', {
+		operation: 'reset',
+		revision: before.revision
 	});
-	assert.equal(reset.status(), 200);
-	assert.equal((await reset.json()).name, null);
-	const disconnected = await appRequest(context.request, 'GET', base + '/api/camera/setup');
-	assert.equal((await disconnected.json()).current.configured, false);
+	assert.equal(reset.status, 200);
+	assert.equal(reset.value.name, null);
+	const disconnected = await remoteQuery(context.request, base, 'camera', 'getCameraSetup');
+	assert.equal(disconnected.value.current.configured, false);
 	await page.goto(base + '/camera');
 	await page
 		.getByRole('combobox', { name: 'Connection type', exact: true })
@@ -340,10 +337,8 @@ try {
 	}
 	if (context)
 		console.error(
-			await (
-				await appRequest(context.request, 'GET', base + '/api/camera/setup')
-			)
-				.json()
+			await remoteQuery(context.request, base, 'camera', 'getCameraSetup')
+				.then(({ value }) => value)
 				.catch(() => ({}))
 		);
 	throw cause;

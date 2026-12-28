@@ -1,3 +1,4 @@
+import { actionPending } from './pending-action.js';
 import type { PrinterSnapshot } from './printer.js';
 import { safetyReason } from './safety.js';
 
@@ -22,8 +23,7 @@ export function jobControlReason(
 	if (snapshot.storage !== 'healthy') return 'Action storage is recovering. Please wait.';
 	if (snapshot.configurationBusy || snapshot.motion.calibration)
 		return 'Finish the active configuration or calibration workflow first.';
-	if (snapshot.actions.some((action) => ['queued', 'sending'].includes(action.status)))
-		return 'Waiting for the pending action to finish.';
+	if (actionPending(snapshot)) return 'Waiting for the pending action to finish.';
 	return null;
 }
 export const jobDescriptions: Record<

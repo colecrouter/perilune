@@ -1,8 +1,9 @@
 import { Effect } from 'effect';
 import type { RequestEvent } from '@sveltejs/kit';
-import { CameraService, type CameraResource } from '#lib/server/camera.js';
-import { runtime } from '#lib/server/runtime.js';
-import { authService, requireIdentity } from '#lib/server/auth/index.js';
+import type { CameraResource } from '#lib/server/camera.js';
+import { Authenticated } from '#lib/server/scopes.js';
+import { Observation } from '#lib/server/capabilities.js';
+import { Session } from '#lib/server/authority.js';
 const resources = new Set<CameraResource>([
 	'stream.m3u8',
 	'stream.mp4',
@@ -12,16 +13,18 @@ const resources = new Set<CameraResource>([
 	'segment.m4s'
 ]);
 export async function GET(event: RequestEvent) {
-	const identity = requireIdentity(event);
+	const scope = Authenticated.for(event);
+	const session = await scope.runPromise(Session);
 	if (!resources.has(event.params.resource as CameraResource))
 		return new Response('Not found.', { status: 404 });
-	const lease = authService!.watch(identity);
+	// Streaming outlives the finite handler. Release the session lease when the body closes.
+	const lease = session.watch();
 	const controller = new AbortController();
 	const signal = AbortSignal.any([event.request.signal, lease.signal, controller.signal]);
 	try {
 		const request = new Request(event.request, { signal });
-		const response = await runtime.runPromise(
-			Effect.flatMap(CameraService, (service) =>
+		const response = await scope.runPromise(
+			Effect.flatMap(Observation, (service) =>
 				service.proxy(event.params.resource as CameraResource, request)
 			)
 		);

@@ -14,7 +14,6 @@ const port = process.env.PERILUNE_TEST_PORT ?? '4230';
 const base = `http://127.0.0.1:${port}`;
 const server = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: port,
 		PERILUNE_ORIGIN: base,

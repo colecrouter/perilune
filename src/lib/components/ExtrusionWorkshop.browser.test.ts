@@ -1,7 +1,12 @@
-import { expect, test, vi } from 'vite-plus/test';
+import { afterEach, expect, test, vi } from 'vite-plus/test';
+import { page } from 'vite-plus/test/browser';
 import { render } from 'vitest-browser-svelte';
 import ExtrusionWorkshop from './ExtrusionWorkshop.svelte';
 import { initialSnapshot, initialLiveSnapshot, applyCommand } from '#lib/domain/printer.js';
+import '#lib/styles.css';
+
+afterEach(() => page.viewport(1280, 720));
+
 const actor = { id: 'owner', name: 'Owner', role: 'owner' };
 const ready = () => {
 	const state = initialSnapshot();
@@ -120,6 +125,12 @@ test('new workflows require fresh physical checks, while competing calibration d
 		actor
 	);
 	await screen.rerender({ snapshot: running });
+	await expect
+		.element(screen.getByText(/Filament loading and nozzle clearance were confirmed/))
+		.toBeVisible();
+	await expect
+		.element(screen.getByRole('checkbox', { name: /Filament is loaded/ }))
+		.not.toBeInTheDocument();
 	const finished = applyCommand(
 		running,
 		{ type: 'extrusionCancel', runId: running.extrusion.session!.id, coolNozzle: false },
@@ -216,4 +227,81 @@ test('an ambiguous physical submission stays blocked until its recorded receipt 
 	await expect
 		.element(screen.getByRole('button', { name: 'Feed 5 mm', exact: true }))
 		.toBeEnabled();
+});
+
+test('a finished proposal leads on phones and repeat setup requires fresh readiness', async () => {
+	await page.viewport(320, 800);
+	const runId = crypto.randomUUID();
+	const running = applyCommand(
+		ready(),
+		{ type: 'extrusionBegin', runId, rotationDistance: 7.5, before: 70, confirmed: true },
+		undefined,
+		actor
+	);
+	running.extrusion.session!.stage = 'measure';
+	const review = applyCommand(
+		running,
+		{ type: 'extrusionMeasure', runId, after: 22 },
+		undefined,
+		actor
+	);
+	const snapshot = applyCommand(
+		review,
+		{ type: 'extrusionFinish', runId, coolNozzle: true },
+		undefined,
+		actor
+	);
+	const onSubmit = vi.fn().mockResolvedValue(runId);
+	const screen = await render(ExtrusionWorkshop, {
+		snapshot,
+		connected: true,
+		userId: actor.id,
+		role: actor.role,
+		onSubmit,
+		onReviewProposal: vi.fn()
+	});
+	const proposal = screen.getByRole('heading', { name: '7.200 mm rotation distance' });
+	const reviewButton = screen.getByRole('button', { name: 'Review in configuration' });
+	await expect.element(proposal).toBeVisible();
+	await document.fonts.ready;
+	expect(reviewButton.element().getBoundingClientRect().bottom).toBeLessThan(480);
+	expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+	const rotationDistance = screen.getByRole('spinbutton', {
+		name: 'Current rotation distance (mm)'
+	});
+	await expect.element(rotationDistance).not.toBeInTheDocument();
+
+	await screen.getByRole('button', { name: 'Repeat measurement' }).click();
+	await expect.element(screen.getByRole('heading', { name: 'Ready the filament' })).toHaveFocus();
+	await expect.element(proposal).toBeVisible();
+	await expect.element(screen.getByText('/ 0°C', { exact: true })).toBeVisible();
+	const guidance = screen.getByText(/^Heat the nozzle to the filament’s printing temperature/);
+	await expect.element(guidance).toBeVisible();
+	const guidanceNode = guidance.element();
+	expect(guidanceNode.scrollHeight).toBe(guidanceNode.clientHeight);
+	const loaded = screen.getByRole('checkbox', { name: /Filament is loaded/ });
+	const clearance = screen.getByRole('checkbox', { name: /nozzle has clearance/ });
+	await expect.element(loaded).not.toBeChecked();
+	await expect.element(clearance).not.toBeChecked();
+	await rotationDistance.fill('7.5');
+	await loaded.click();
+	await clearance.click();
+	const start = screen.getByRole('button', { name: 'Extrude 50 mm · simulator' });
+	await expect.element(start).toBeDisabled();
+	expect(onSubmit).not.toHaveBeenCalled();
+
+	await screen.getByRole('button', { name: 'Set target', exact: true }).click();
+	expect(onSubmit).toHaveBeenCalledWith(
+		{ type: 'temperature', heater: 'nozzle', target: 210 },
+		expect.any(String)
+	);
+	await screen.rerender({
+		snapshot: {
+			...snapshot,
+			heaters: { ...snapshot.heaters, nozzle: { ...snapshot.heaters.nozzle, target: 210 } }
+		}
+	});
+	await expect.element(start).toBeEnabled();
+	await expect.element(rotationDistance).toHaveValue(7.5);
+	await expect.element(proposal).toBeVisible();
 });

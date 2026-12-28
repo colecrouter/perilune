@@ -1,4 +1,4 @@
-import { reconcilePrintSubmission } from './print-action-reconciliation.js';
+import { reconcilePrinterSubmission } from './printer-action-reconciliation.js';
 import { createHash } from 'node:crypto';
 import { jobOwner } from './job-attribution.js';
 import { SlicerService, SlicerServiceLive } from './slicer-service.js';
@@ -283,7 +283,7 @@ async function fixture(
 			Layer.succeed(JobsConfig, {
 				moonrakerUrl: '',
 				checkUser: () => true,
-				checkPrintKey: () => printKeyValid
+				checkSlicerKey: (_id, _owner, _epoch, use) => use === 'upload' || printKeyValid
 			})
 		),
 		Layer.provide(db),
@@ -1949,7 +1949,7 @@ it('a reconciled unaccepted ID cannot later dispatch a live print command', asyn
 			job: { ...s.job, state: 'printing' as const, filename: 'fixture.gcode', runId: 'fixture-run' }
 		}))
 	);
-	expect((await f.runtime.runPromise(reconcilePrintSubmission(id, owner.id)))?.status).toBe(
+	expect((await f.runtime.runPromise(reconcilePrinterSubmission(id, owner.id)))?.status).toBe(
 		'failed'
 	);
 	await expect(

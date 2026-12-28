@@ -2,11 +2,13 @@
 	import type { Snippet } from 'svelte';
 	let {
 		kind = 'progress',
+		adaptive = false,
 		title,
 		children,
 		actions
 	}: {
 		kind?: 'progress' | 'attention';
+		adaptive?: boolean;
 		title: Snippet;
 		children?: Snippet;
 		actions?: Snippet;
@@ -15,6 +17,7 @@
 
 <div
 	class="workflow-notice"
+	class:adaptive
 	class:attention={kind === 'attention'}
 	role={kind === 'attention' ? 'alert' : 'status'}
 >
@@ -64,6 +67,30 @@
 			grid-template-columns: minmax(0, 1fr);
 			grid-template-rows: minmax(0, 1fr) auto;
 			block-size: 14rem;
+		}
+	}
+	.workflow-notice.adaptive {
+		block-size: auto;
+		grid-template-rows: auto;
+		align-items: center;
+	}
+	.adaptive .content {
+		max-block-size: 12rem;
+		scrollbar-gutter: auto;
+	}
+	.adaptive .actions {
+		container-type: inline-size;
+		max-block-size: none;
+	}
+	.adaptive .actions:empty {
+		display: none;
+	}
+	.adaptive:has(.actions:empty) {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	@media (min-width: 901px) {
+		.workflow-notice.adaptive:not(:has(.actions:empty)) {
+			grid-template-columns: minmax(0, 1fr) minmax(0, min(49%, 29rem));
 		}
 	}
 </style>

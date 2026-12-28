@@ -19,10 +19,14 @@ responsible for saving and applying configuration.
   source line. Exact includes resolve relative to their source file within the
   known configuration file list. Ambiguous macro definitions and wildcard includes
   explain their uncertainty rather than choosing a target.
-- **Problems in this file** lists supported checks with line numbers and clickable
-  locations. Structural configuration and template delimiter/block errors have
-  specific messages. Recovery errors from the broader Jinja grammar are advisory
-  warnings because its supported syntax is not identical to the firmware compiler.
+- **Editor checks** (unreleased, previously **Problems in this file**) lists
+  findings with clickable line numbers. Look for specific messages about file
+  structure, template delimiters and blocks. Recovery errors from the broader
+  Jinja grammar are advisory because the firmware compiler accepts different
+  syntax.
+  Zero findings cannot guarantee that Klipper will start. After a failed startup,
+  **Review startup error** returns to the [recovery report](configuration.md#recovering-from-a-failed-startup-unreleased)
+  for the affected saved file. A changed draft has its own editor checks.
 - Previously checked, unchanged loaded drafts can also expose problems while
   editing another file. Selecting one opens its file and source line. Changing
   the corresponding draft invalidates those cached results.

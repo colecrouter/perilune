@@ -5,9 +5,11 @@ import { printActionJournal } from './print-action-journal.svelte.js';
 export async function submitTrackedPrintAction<T extends ActionRecord | string>(
 	account: string,
 	request: ActionRequest,
-	send: (request: ActionRequest) => Promise<T>
+	send: (request: ActionRequest & { accountId: string }) => Promise<T>
 ): Promise<T> {
-	if (!['start', 'pause', 'resume', 'cancel'].includes(request.command.type)) return send(request);
+	const submission = { ...request, accountId: account };
+	if (!['start', 'pause', 'resume', 'cancel'].includes(request.command.type))
+		return send(submission);
 	const label =
 		request.command.type === 'start'
 			? 'Start print'
@@ -18,7 +20,7 @@ export async function submitTrackedPrintAction<T extends ActionRecord | string>(
 					: 'Stop print';
 	printActionJournal.begin(account, request.id, label);
 	try {
-		const result = await send(request);
+		const result = await send(submission);
 		if (result && typeof result === 'object' && 'status' in result)
 			printActionJournal.observe(account, [result]);
 		return result;

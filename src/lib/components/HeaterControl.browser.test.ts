@@ -39,8 +39,14 @@ test('cooldown sends zero and unavailable telemetry disables controls without cl
 	expect(onSet).toHaveBeenCalledWith(0);
 	await screen.getByRole('spinbutton', { name: 'Bed target' }).fill('85');
 	await screen.rerender({ available: false });
-	await expect.element(screen.getByText('Unknown', { exact: true })).toBeVisible();
+	await expect.element(screen.getByText('Last known', { exact: true })).toBeVisible();
 	await expect.element(screen.getByRole('button', { name: 'Set', exact: true })).toBeDisabled();
+	await expect.element(screen.getByRole('spinbutton', { name: 'Bed target' })).toHaveValue(85);
+	await screen.rerender({ current: null, target: null });
+	await expect.element(screen.getByText('Unknown', { exact: true })).toBeVisible();
+	await expect.element(screen.getByRole('spinbutton', { name: 'Bed target' })).toHaveValue(85);
+	await screen.rerender({ available: true, current: 81, target: 90 });
+	await expect.element(screen.getByText('Last known', { exact: true })).not.toBeInTheDocument();
 	await expect.element(screen.getByRole('spinbutton', { name: 'Bed target' })).toHaveValue(85);
 });
 
@@ -92,9 +98,15 @@ test('matching targets and already-off heaters disable no-op actions without cla
 		.element(component.getByRole('button', { name: 'Cool down nozzle', exact: true }))
 		.toBeDisabled();
 	await expect.element(component.getByText('Cooling', { exact: true })).toBeVisible();
+	const target = component.getByRole('spinbutton', { name: 'Nozzle target' });
+	await expect
+		.element(target)
+		.toHaveAccessibleDescription('Target off. The heater may still be cooling.');
 	await component.getByRole('spinbutton', { name: 'Nozzle target' }).fill('210');
 	await expect.element(component.getByRole('button', { name: 'Set', exact: true })).toBeEnabled();
+	await expect.element(target).not.toHaveAttribute('aria-describedby');
 	await component.rerender({ target: 210 });
+	await expect.element(target).toHaveAccessibleDescription('Target already set to 210°C.');
 	await expect.element(component.getByRole('button', { name: 'Set', exact: true })).toBeDisabled();
 	await expect
 		.element(component.getByRole('spinbutton', { name: 'Nozzle target' }))

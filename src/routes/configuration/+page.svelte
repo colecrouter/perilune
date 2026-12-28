@@ -12,19 +12,19 @@
 	import PendingConfiguration from '#lib/components/PendingConfiguration.svelte';
 	import ConfigurationRecovery from '#lib/components/ConfigurationRecovery.svelte';
 	import ConfigurationEditor from '#lib/components/ConfigurationEditor.svelte';
+	import type { ConfigApplication } from '#lib/domain/config-application.js';
 	import type { ConfigSources } from '#lib/domain/config-sources.js';
 	import type { ConfigDocument, ConfigSave, ConfigSaved } from '#lib/domain/configuration.js';
 	let { data } = $props();
 	let dirty = $state(false);
 	let applicationEnabled = $state(false);
+	let application = $state<ConfigApplication | null>(null);
+	let recovery = $state<ReturnType<typeof ConfigurationRecovery>>();
+	let editor = $state<ReturnType<typeof ConfigurationEditor>>();
 	let retained = $state(untrack(() => data.document));
 	let retainedFiles = $state(untrack(() => data.files));
 	$effect(() => {
-		if (!data.allowed) {
-			retained = null;
-			retainedFiles = [];
-			dirty = false;
-		} else if (data.document) {
+		if (data.document) {
 			retained = data.document;
 			retainedFiles = data.files;
 		}
@@ -32,6 +32,7 @@
 	beforeNavigate((navigation) => {
 		if (
 			dirty &&
+			!navigation.willUnload &&
 			navigation.to?.url.pathname !== '/configuration' &&
 			!window.confirm(
 				'Leave configuration with unsaved drafts? Export or save them first to keep your changes.'
@@ -53,7 +54,12 @@
 	const apply = async (
 		request: ConfigSave & { sources?: { root: string; fingerprint: string } }
 	) => {
-		await applyConfiguration({ ...request, action: 'apply', confirmedRestart: true });
+		const result = await applyConfiguration({
+			...request,
+			action: 'apply',
+			confirmedRestart: true
+		});
+		recovery?.showApplication(result);
 	};
 	const backup = async (path: string, id: string) =>
 		((await readConfiguration({ file: path, backup: id })) as { text: string }).text;
@@ -65,15 +71,19 @@
 		<header>
 			<h1>Configuration</h1>
 		</header>
-		{#if !data.allowed}<section class="panel">
-				<h2>Owner access required</h2>
-				<p>
-					Configuration files can contain credentials and private macros. An owner account is
-					required to browse, edit, or export them.
-				</p>
-			</section>{:else}
-			<ConfigurationRecovery onEnabled={(value) => (applicationEnabled = value)} />
-			{#if applicationEnabled}<PendingConfiguration />{/if}
+		<ConfigurationRecovery
+			bind:this={recovery}
+			onEnabled={(value) => (applicationEnabled = value)}
+			onRecovery={(value) => (application = value?.application ?? null)}
+			onVerified={(record) => void editor?.reconcileSavedFile(record)}
+		/>
+		{#if applicationEnabled}
+			<details class="staged">
+				<summary>Staged calibration settings</summary>
+				<PendingConfiguration />
+			</details>
+		{/if}
+		<div id="configuration-editor" tabindex="-1">
 			{#if data.issue}<section class="panel">
 					<h2>Could not open that file</h2>
 					<p role="alert">
@@ -83,10 +93,12 @@
 					<a href="/configuration">Return to configuration files →</a>
 				</section>{/if}
 			{#if retained}<ConfigurationEditor
+					bind:this={editor}
 					document={retained}
 					files={retainedFiles}
 					onRead={read}
 					onSave={save}
+					{application}
 					{applicationEnabled}
 					onApply={apply}
 					onResolveSources={resolveSources}
@@ -104,13 +116,31 @@
 						when available.
 					</p>
 				</section>{/if}
-		{/if}
+		</div>
 	</div></AppShell
 >
 
 <style>
+	.config-page {
+		overflow-wrap: anywhere;
+	}
+	/* Opening staged settings after a restart must not scroll the focused result offscreen. */
+	:global(#configuration-recovery:focus-within) ~ #configuration-editor {
+		overflow-anchor: none;
+	}
 	header {
-		margin-bottom: 2rem;
+		margin-bottom: 1rem;
+	}
+	.staged {
+		margin-bottom: 1rem;
+	}
+	summary {
+		min-height: 44px;
+		align-content: center;
+		font-size: 0.9rem;
+		font-weight: 550;
+		cursor: pointer;
+		color: var(--accent);
 	}
 	.panel {
 		padding: 1.5rem;

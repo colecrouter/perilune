@@ -4,6 +4,17 @@
 - Use pnpm scripts / local Vite+ commands. Keep all automated browser tests headless.
 - Formatting uses tabs, Oxfmt for supported files, Prettier for Svelte.
 - Validate with `pnpm validate`; CI also verifies the Docker image.
+- Use the software before handing off UX work. Drive the task in the headless
+  built app and inspect first-viewport and full-page images at desktop and phone
+  widths, including 320px. Capture comparable before/after states, fix what you
+  see and repeat. Exercise applicable rejection, uncertain and reconnect paths.
+  Report what you observed and what still needs a real device or owner judgment.
+- [Browser testing](docs/browser-testing.md) maps Vitest, Storybook scenarios,
+  Playwright journeys and the remaining smoke checks. Use isolated synthetic
+  fixtures. Do not add production routes to control or observe a test.
+- Compose finite server operations with the narrowest named executor from
+  `src/lib/server/scopes.ts`. Put capabilities in the Effect requirements and
+  keep the process runtime private. Test denied roles and lost authority.
 - Printer connections and workers belong to process-scoped Effect services,
   never browser lifetimes or finite request scopes. Close stream iterators on abort.
 - Commands need explicit lifecycle, bounded queuing, idempotent submission,

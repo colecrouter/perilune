@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actionPending } from '#lib/domain/pending-action.js';
 	import ManualExtrusionControls from './ManualExtrusionControls.svelte';
 	import { onMount } from 'svelte';
 	import { isHttpError } from '@sveltejs/kit';
@@ -26,7 +27,11 @@
 		userId: string;
 		role: string;
 		connected?: boolean;
-		onSubmit?: (request: { id: string; command: FilamentChangeCommand }) => Promise<unknown>;
+		onSubmit?: (request: {
+			id: string;
+			command: FilamentChangeCommand;
+			accountId: string;
+		}) => Promise<unknown>;
 	} = $props();
 	let hydrated = $state(false);
 	onMount(() => {
@@ -104,10 +109,7 @@
 		}
 	});
 	const pending = $derived(
-		uncertain ||
-			(active && session?.stage === 'waiting') ||
-			submitting ||
-			snapshot.actions.some((a) => a.status === 'queued' || a.status === 'sending')
+		uncertain || (active && session?.stage === 'waiting') || submitting || actionPending(snapshot)
 	);
 	const blocked = $derived(
 		!hydrated ||
@@ -163,11 +165,12 @@
 							expectedStep: session!.step
 						};
 		try {
-			await onSubmit({ id: lastId, command });
+			await onSubmit({ id: lastId, command, accountId: userId });
 		} catch (cause) {
 			uncertain = !isHttpError(cause);
-			error =
-				cause instanceof Error
+			error = isHttpError(cause)
+				? cause.body.message
+				: cause instanceof Error
 					? cause.message
 					: 'The action could not be submitted. Inspect its receipt before trying again.';
 		} finally {

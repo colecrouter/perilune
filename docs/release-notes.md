@@ -3,6 +3,22 @@
 Proposed target: **0.1.0-beta.1**. Version/tag/publication are deferred until the
 final visual and owner release review. These notes are provisional.
 
+- Failed Klipper startup now leads to a diagnostic, snapshot exports and a
+  confirmed restore. Owners can review an independent repair without repeating
+  a write or restart. Disconnecting clears restart confirmation and keeps drafts.
+- Overview and Jobs share one live print summary. Overview adds heater, layer
+  and position shortcuts and moves the temperature plot ahead of its sensor
+  list. Paused or disconnected jobs hide stale estimates.
+- Movement status checks protect against duplicate jogs and homing after a
+  dropped response. A stale tab cannot submit a heater change or movement
+  under a replacement account. Z-offset and extrusion workshops keep the
+  current step or measured result near the next action.
+- **Reload open tabs after upgrading.** Controls and emergency stop in a tab from
+  an earlier version cannot reach this one.
+- Viewers no longer receive command history, failure details or recovery steps.
+  Restricted pages return HTTP 403 and explain which role is needed.
+- Failure notices appear on Activity and Recovery before live updates connect.
+- An invitation keeps the access level chosen while the Account page is loading.
 - Recovery after an unconfirmed Stop print leads with **Restore print controls**.
   Printer checks and corrective actions come before the optional receipt.
 - More consistent loading, retained server state through browser reconnects,

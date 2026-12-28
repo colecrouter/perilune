@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
+import { page, userEvent } from 'vite-plus/test/browser';
 import { render } from 'vitest-browser-svelte';
 import { EditorView } from '@codemirror/view';
 import ConfigurationEditor from './ConfigurationEditor.svelte';
-import { configParts, type ConfigDocument } from '#lib/domain/configuration.js';
+import {
+	invalidSource,
+	previousSource,
+	recoveryScenario
+} from '../../../stories/fixtures/klipper.js';
+import { configParts, type ConfigSave, type ConfigDocument } from '#lib/domain/configuration.js';
 // Unit tests isolate optional reference loading; production smoke exercises the real artifact.
 beforeEach(() => vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('reference offline'))));
 afterEach(() => vi.unstubAllGlobals());
@@ -24,6 +30,95 @@ const callbacks = (doc: ConfigDocument) => ({
 	onSave: vi.fn().mockResolvedValue({ path: doc.path, version: 'saved', updatedAt: 2 }),
 	onBackup: vi.fn().mockResolvedValue(doc.text)
 });
+test('editor checks distinguish a verified saved file startup failure from new drafts and other files', async () => {
+	const doc = { ...file('printer.cfg', invalidSource), source: 'moonraker' as const };
+	const other = {
+		...file('macros.cfg', '[gcode_macro PLAY]\ngcode:\n  G28\n'),
+		source: 'moonraker' as const
+	};
+	const application = recoveryScenario('error').application!;
+	const screen = await render(ConfigurationEditor, {
+		document: doc,
+		files: [doc, other],
+		application,
+		...callbacks(doc)
+	});
+	await screen.getByRole('button', { name: 'Raw source', exact: true }).click();
+	const startup = screen.getByRole('link', { name: 'Review startup error' });
+	const checks = screen.getByText('Editor checks · 0 findings', { exact: true });
+	await expect.element(checks).toBeVisible();
+	await expect.element(startup).toHaveAttribute('href', '#configuration-recovery');
+	await screen.rerender({ document: other });
+	await expect
+		.element(screen.getByRole('heading', { name: other.path, exact: true }))
+		.toBeVisible();
+	await expect.element(checks).toBeVisible();
+	await expect.element(startup).not.toBeInTheDocument();
+	await screen.rerender({ document: doc });
+	await expect.element(startup).toBeVisible();
+	for (const next of [
+		{ ...application, writeVerified: false },
+		{ ...application, diagnostic: null },
+		{ ...application, mode: 'discard' as const },
+		recoveryScenario('ready').application
+	]) {
+		await screen.rerender({ application: next });
+		await expect.element(startup).not.toBeInTheDocument();
+	}
+	await screen.rerender({ application });
+	await expect.element(startup).toBeVisible();
+	await screen.getByRole('textbox', { name: 'Editable configuration source' }).fill(previousSource);
+	await expect.element(startup).not.toBeInTheDocument();
+	await expect.element(checks).toBeVisible();
+});
+
+test.each([
+	[320, 740],
+	[390, 844],
+	[1280, 720]
+])('expanded save details leave the first source lines visible at %sx%s', async (width, height) => {
+	const originalViewport = { width: window.innerWidth, height: window.innerHeight };
+	await page.viewport(width, height);
+	try {
+		const doc = { ...file('printer.cfg', invalidSource), source: 'moonraker' as const };
+		const screen = await render(ConfigurationEditor, {
+			document: doc,
+			files: [doc],
+			application: recoveryScenario('error').application,
+			...callbacks(doc)
+		});
+		await screen.getByRole('button', { name: 'Raw source', exact: true }).click();
+		const source = screen.getByRole('textbox', { name: 'Editable configuration source' });
+		await expect.element(source).toHaveClass('cm-content');
+		await screen.getByText('No changes · save details').click();
+		window.scrollTo(0, document.documentElement.scrollHeight);
+		(screen.getByRole('button', { name: 'Suggestions' }).element() as HTMLElement).focus();
+		await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+		await expect.element(source).toHaveFocus();
+		const modifier = navigator.platform.includes('Mac') ? 'Meta' : 'Control';
+		await userEvent.keyboard(`{${modifier}>}{End}{Home}{/${modifier}}`);
+
+		const editor = EditorView.findFromDOM(source.element() as HTMLElement)!;
+		expect(editor.state.selection.main.head).toBe(0);
+		const firstLines = Array.from(editor.contentDOM.querySelectorAll('.cm-line')).slice(0, 3);
+		expect(firstLines[2]?.textContent).toBe('bad: 1');
+		await expect
+			.poll(() =>
+				firstLines.every((line) => {
+					const { left, top, bottom } = line.getBoundingClientRect();
+					return line.contains(document.elementFromPoint(left + 10, (top + bottom) / 2));
+				})
+			)
+			.toBe(true);
+
+		await userEvent.keyboard('#');
+		await screen.getByRole('button', { name: 'Review changes…' }).click();
+		await expect.element(screen.getByRole('dialog')).toBeVisible();
+	} finally {
+		await page.viewport(originalViewport.width, originalViewport.height);
+	}
+});
+
 test('guided edits preserve raw comments and generated suffix, and save only after diff confirmation', async () => {
 	const doc = file();
 	const calls = callbacks(doc);
@@ -115,6 +210,86 @@ test('live drafts can be reviewed but never call save', async () => {
 		.element(screen.getByRole('button', { name: 'Export reviewed draft' }))
 		.toBeDisabled();
 	expect(calls.onSave).not.toHaveBeenCalled();
+});
+
+test('live apply requires fresh restart consent after becoming unavailable', async () => {
+	const doc = { ...file(), source: 'moonraker' as const };
+	const calls = callbacks(doc);
+	const onApply = vi.fn(async (_request: ConfigSave) => {});
+	const screen = await render(ConfigurationEditor, {
+		document: doc,
+		files: [doc],
+		...calls,
+		applicationEnabled: true,
+		onApply
+	});
+	const velocity = screen.getByRole('spinbutton', { name: 'Maximum velocity', exact: true });
+	await velocity.fill('180');
+	await screen.getByRole('button', { name: 'Review changes…' }).click();
+	const reviewed = screen.getByRole('checkbox', { name: 'I reviewed the source changes.' });
+	const restart = screen.getByRole('checkbox', { name: /Restart Klipper after saving/ });
+	const apply = screen.getByRole('button', { name: 'Apply and restart Klipper' });
+	await reviewed.click();
+	await restart.click();
+	await expect.element(apply).toBeEnabled();
+	(reviewed.element() as HTMLElement).focus();
+
+	await screen.rerender({ applicationEnabled: false });
+	await expect.element(restart).not.toBeInTheDocument();
+	await expect.element(screen.getByRole('button', { name: 'Export reviewed draft' })).toBeEnabled();
+	await screen.rerender({ applicationEnabled: true });
+	await expect.element(restart).not.toBeChecked();
+	await expect.element(apply).toBeDisabled();
+	await expect.element(reviewed).toBeChecked();
+	await expect
+		.element(screen.getByLabelText('Proposed source'))
+		.toHaveTextContent('max_velocity: 180 # keep');
+	await restart.click();
+	await expect.element(apply).toBeEnabled();
+	await screen.getByRole('button', { name: 'Keep editing' }).click();
+	await expect.element(velocity).toHaveValue(180);
+	expect(onApply).not.toHaveBeenCalled();
+	expect(calls.onSave).not.toHaveBeenCalled();
+});
+
+test('a draft edit invalidates restart consent for an open review', async () => {
+	const doc = { ...file(), source: 'moonraker' as const };
+	const onApply = vi.fn(async (_request: ConfigSave) => {});
+	const screen = await render(ConfigurationEditor, {
+		document: doc,
+		files: [doc],
+		...callbacks(doc),
+		applicationEnabled: true,
+		onApply
+	});
+	const velocity = screen.getByRole('spinbutton', { name: 'Maximum velocity', exact: true });
+	await velocity.fill('180');
+	await screen.getByRole('button', { name: 'Raw source', exact: true }).click();
+	const source = screen.getByRole('textbox', { name: 'Editable configuration source' });
+	await expect.element(source).toHaveClass('cm-content');
+	const editor = EditorView.findFromDOM(source.element() as HTMLElement)!;
+	await screen.getByRole('button', { name: 'Review changes…' }).click();
+	const reviewed = screen.getByRole('checkbox', { name: 'I reviewed the source changes.' });
+	await reviewed.click();
+	const restart = screen.getByRole('checkbox', { name: /Restart Klipper after saving/ });
+	const apply = screen.getByRole('button', { name: 'Apply and restart Klipper' });
+	await restart.click();
+	await expect.element(apply).toBeEnabled();
+
+	const offset = editor.state.doc.toString().indexOf('180');
+	editor.dispatch({ changes: { from: offset, to: offset + 3, insert: '170' } });
+	await expect.element(apply).toBeDisabled();
+	await expect.element(restart).toBeDisabled();
+	editor.dispatch({ changes: { from: offset, to: offset + 3, insert: '180' } });
+	await expect.element(restart).not.toBeChecked();
+	await expect.element(apply).toBeDisabled();
+	await screen.getByRole('button', { name: 'Keep editing' }).click();
+	await expect.element(source).toBeVisible();
+	expect(EditorView.findFromDOM(source.element() as HTMLElement)).toBe(editor);
+	expect(editor.state.doc.toString()).toBe(
+		configParts(doc.text).editable.replace('200 #', '180 #')
+	);
+	expect(onApply).not.toHaveBeenCalled();
 });
 
 test('rejected guided input visibly reverts before another field can be reviewed', async () => {
@@ -325,4 +500,68 @@ test('failed version checks do not move edited settings or replace their draft',
 	await expect.element(screen.getByRole('alert')).toBeVisible();
 	expect(top()).toBe(initialTop);
 	await expect.element(input).toHaveValue(180);
+});
+
+test.each([true, false])(
+	'after a restore, reload the file without replacing unsaved edits (dirty: %s)',
+	async (dirty) => {
+		const doc = { ...file(), source: 'moonraker' as const };
+		const calls = callbacks(doc);
+		calls.onRead.mockResolvedValue({
+			...doc,
+			text: doc.text.replace('200', '210'),
+			version: 'restored'
+		});
+		const screen = await render(ConfigurationEditor, { document: doc, files: [doc], ...calls });
+		const velocity = screen.getByRole('spinbutton', { name: 'Maximum velocity', exact: true });
+		await expect.element(velocity).toHaveValue(200);
+		if (dirty) await velocity.fill('180');
+		await screen.component.reconcileSavedFile({
+			...recoveryScenario('ready').application!,
+			mode: 'revert'
+		});
+		await expect.element(velocity).toHaveValue(dirty ? 180 : 210);
+		await screen.getByRole('button', { name: 'Raw source', exact: true }).click();
+		await screen.getByRole('button', { name: 'Explained settings' }).click();
+		await expect.element(velocity).toHaveValue(dirty ? 180 : 210);
+		const conflict = screen.getByRole('heading', { name: 'A newer saved file exists' });
+		if (dirty) await expect.element(conflict).toBeVisible();
+		else await expect.element(conflict).not.toBeInTheDocument();
+		await expect.element(screen.getByRole('button', { name: 'Review changes…' })).toBeDisabled();
+		expect(calls.onSave).not.toHaveBeenCalled();
+	}
+);
+
+test('a confirmed write with a failed startup updates the baseline and preserves edits made during restart', async () => {
+	const doc = { ...file(), source: 'moonraker' as const };
+	const calls = callbacks(doc);
+	const onApply = vi.fn(async (_request: ConfigSave) => {});
+	const screen = await render(ConfigurationEditor, {
+		document: doc,
+		files: [doc],
+		...calls,
+		applicationEnabled: true,
+		onApply
+	});
+	const velocity = screen.getByRole('spinbutton', { name: 'Maximum velocity', exact: true });
+	await velocity.fill('180');
+	await screen.getByRole('button', { name: 'Review changes…' }).click();
+	await screen.getByRole('checkbox', { name: 'I reviewed the source changes.' }).click();
+	await screen.getByRole('checkbox', { name: /Restart Klipper after saving/ }).click();
+	await screen.getByRole('button', { name: 'Apply and restart Klipper' }).click();
+	const submitted = onApply.mock.calls[0]![0];
+	await velocity.fill('170');
+	calls.onRead.mockResolvedValue({ ...doc, text: submitted.text, version: 'submitted' });
+	await screen.component.reconcileSavedFile({
+		...recoveryScenario('error').application!,
+		id: submitted.id
+	});
+	await expect.element(velocity).toHaveValue(170);
+	await screen.getByRole('button', { name: 'Review changes…' }).click();
+	await expect
+		.element(screen.getByLabelText('Previous source'))
+		.toHaveTextContent('max_velocity: 180 # keep');
+	await expect
+		.element(screen.getByLabelText('Proposed source'))
+		.toHaveTextContent('max_velocity: 170 # keep');
 });

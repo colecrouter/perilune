@@ -1,3 +1,4 @@
+import { actionPending } from './pending-action.js';
 import { filamentChangeActive, filamentChangeLockMessage } from './filament-change.js';
 import { printerLockNotices, type PrinterLockNotice } from './printer-locks.js';
 import type { PrinterSnapshot } from './printer.js';
@@ -135,8 +136,7 @@ export function consoleReason(state: PrinterSnapshot): string | null {
 			printerLockNotices(state)[0]?.message ??
 			'A calibration or configuration workflow owns the printer.'
 		);
-	if (state.actions.some((action) => ['queued', 'sending'].includes(action.status)))
-		return 'Another printer action is pending.';
+	if (actionPending(state)) return 'Another printer action is pending.';
 	return null;
 }
 /** Simulator commands are explicit diagnostic examples; arbitrary G-code is never treated as executed. */

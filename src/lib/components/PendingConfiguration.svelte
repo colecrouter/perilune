@@ -65,6 +65,9 @@
 			busy = false;
 		}
 	}
+	$effect(() => {
+		if (!saveEnabled) confirmed = false;
+	});
 	async function save() {
 		if (!review || !saveEnabled || !confirmed || busy || submitted) return;
 		busy = true;
@@ -81,8 +84,8 @@
 			});
 			message =
 				mode === 'discard'
-					? 'Submitted. Configuration status will show whether pending settings cleared and the saved file stayed unchanged.'
-					: 'Submitted. Configuration status will show the saved bytes and startup result.';
+					? 'Checking whether the printer cleared the pending settings.'
+					: 'Waiting for Klipper to restart and checking the saved settings.';
 		} catch (cause) {
 			message =
 				(cause instanceof Error ? cause.message : 'Submission is unconfirmed.') +
@@ -93,6 +96,7 @@
 	}
 </script>
 
+<svelte:window onoffline={() => (confirmed = false)} />
 <section class="panel pending-settings" class:compact>
 	{#if !compact}
 		<p class="eyebrow">Calibration → configuration</p>

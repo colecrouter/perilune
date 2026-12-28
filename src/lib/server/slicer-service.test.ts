@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { afterEach, expect, it } from 'vite-plus/test';
-import { Layer, ManagedRuntime, SubscriptionRef } from 'effect';
+import { Effect, Layer, ManagedRuntime, SubscriptionRef } from 'effect';
 import * as SqliteClient from '@effect/sql-sqlite-node/SqliteClient';
 import { SqlClient } from 'effect/sql/SqlClient';
 import { ActionStore, ActionStoreLive } from './action-store.js';
@@ -28,7 +28,7 @@ async function fixture(filename = ':memory:') {
 			Layer.succeed(JobsConfig, {
 				moonrakerUrl: '',
 				checkUser: () => valid,
-				checkPrintKey: () => valid
+				checkSlicerKey: () => valid
 			})
 		)
 	);
@@ -56,7 +56,7 @@ async function fixture(filename = ':memory:') {
 		.poll(async () => (await runtime.runPromise(SubscriptionRef.get(machine.state))).job.state)
 		.toBe('cancelled');
 	const file = await runtime.runPromise(
-		catalog.upload('fixture.gcode', new TextEncoder().encode('G4 P1000\n'))
+		catalog.upload('fixture.gcode', new TextEncoder().encode('G4 P1000\n'), Effect.succeed(true))
 	);
 	return {
 		runtime,

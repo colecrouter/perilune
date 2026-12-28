@@ -23,7 +23,7 @@
 		available?: boolean;
 		role?: string;
 		userId: string;
-		submitStop: (request: ActionRequest) => Promise<unknown>;
+		submitStop: (request: ActionRequest & { accountId: string }) => Promise<unknown>;
 		reconcile?: (id: string, accountId: string) => Promise<ActionRecord>;
 		reviewingStop?: boolean;
 		onRecoveryPage?: boolean;
@@ -44,8 +44,20 @@
 			)
 			.sort((a, b) => b.createdAt - a.createdAt)[0]
 	);
-	const fresh = $derived(
+	const printerReady = $derived(
 		snapshot.connection === 'connected' && snapshot.telemetryReady && snapshot.klippy === 'ready'
+	);
+	const fresh = $derived(available && printerReady);
+	const paused = $derived(job.state === 'paused');
+	// Replace the estimate in its own row during a browser interruption.
+	// Keep the space below it for real printer faults and paused-job guidance.
+	const updatesLost = $derived(!available && printerReady && active && !paused);
+	const staleReason = $derived(
+		snapshot.connection === 'connected' && snapshot.klippy !== 'ready'
+			? `Klipper is ${snapshot.klippy}. Print controls are unavailable.`
+			: !available && printerReady
+				? 'Live updates disconnected. Last known progress is retained.'
+				: jobControlReason(snapshot, true, true)
 	);
 	let open = $state(false);
 	let reviewed = $state<{ id: string; owner: string; filename: string; runId: string | null }>();
@@ -94,6 +106,12 @@
 			reviewed.runId === (job.runId ?? null)
 		)
 	);
+	const reviewExpired = $derived(
+		Boolean(reviewed && (reviewed.owner !== userId || (fresh && (!sameJob || !active))))
+	);
+	const maySubmit = $derived(
+		fresh && active && !reason && !unresolved && journalReady && receipt?.status !== 'unknown'
+	);
 	let checking = $state(false),
 		checkFailure = $state('');
 	async function checkReceipt() {
@@ -115,7 +133,7 @@
 	}
 
 	function stop() {
-		if (!available || reason || unresolved || !journalReady) return;
+		if (!maySubmit) return;
 		reviewed = {
 			id: crypto.randomUUID(),
 			owner: userId,
@@ -125,7 +143,7 @@
 		open = true;
 	}
 	async function confirm(coolBed: boolean, coolNozzle: boolean) {
-		if (!available || !reviewed || reason || !sameJob || unresolved || !journalReady)
+		if (!reviewed || !sameJob || !maySubmit)
 			throw Error('The print changed or controls are unavailable. Review its current state.');
 		const owner = userId;
 		const request: ActionRequest = {
@@ -139,7 +157,7 @@
 		};
 		printActionJournal.begin(owner, request.id, 'Stop print');
 		try {
-			const receipt = await submitStop(request);
+			const receipt = await submitStop({ ...request, accountId: owner });
 			if (receipt && typeof receipt === 'object' && 'status' in receipt)
 				printActionJournal.observe(owner, [
 					receipt as import('#lib/domain/printer.js').ActionRecord
@@ -172,16 +190,24 @@
 	</aside>
 {/if}
 {#if !onRecoveryPage && (active || showSubmission || (operator && printActionJournal.error))}
-	<section class="print-notice" aria-label="Print status">
+	<section
+		class="print-notice"
+		class:stale={!fresh}
+		class:paused={paused && fresh}
+		aria-label="Print status"
+	>
 		<WorkflowNotice
+			adaptive
 			kind={filament && snapshot.filamentChange?.stage === 'review' ? 'attention' : 'progress'}
 		>
 			{#snippet title()}{active
-					? job.state === 'paused'
-						? filament
-							? 'Print paused · filament change'
-							: 'Print paused'
-						: 'Printing'
+					? !fresh
+						? 'Last known print'
+						: paused
+							? filament
+								? 'Print paused · filament change'
+								: 'Print paused'
+							: 'Printing'
 					: (receipt?.label ??
 						(printActionJournal.error
 							? 'Print controls unavailable'
@@ -190,30 +216,28 @@
 				{#if active && job.filename}<p class="filename">{job.filename}</p>{/if}
 				{#if active}<div class="progress-row">
 						<progress
-							aria-label="Print progress"
+							aria-label={fresh ? 'Print progress' : 'Last known print progress'}
 							max="100"
 							value={job.progress === null ? undefined : Math.max(0, Math.min(100, job.progress))}
 						></progress><span
 							>{job.progress === null
 								? 'Progress unavailable'
 								: `${Math.round(job.progress)}%`}</span
-						>{#if job.remainingMinutes !== null}<span
+						>{#if fresh && !paused && !priority && job.remainingMinutes !== null}<span
 								>About {job.remainingMinutes} min remaining</span
-							>{/if}
+							>{:else if updatesLost}<span class="muted">Live updates disconnected</span>{/if}
 					</div>{/if}
-				{#if snapshot.connection !== 'connected' || !snapshot.telemetryReady || snapshot.klippy !== 'ready'}<p
-						class="muted"
-					>
-						{snapshot.connection === 'connected' && snapshot.klippy !== 'ready'
-							? `Klipper is ${snapshot.klippy}. Print controls are unavailable.`
-							: jobControlReason(snapshot, true, true)}
-					</p>{/if}
-				{#if filament}<p>
+				{#if !fresh}
+					{#if !updatesLost}<p class="muted">{staleReason}</p>{/if}
+				{:else if filament}<p>
 						{snapshot.filamentChange?.stage === 'review'
 							? 'Check the printer and review filament-change guidance before continuing.'
 							: 'Continue filament-change guidance before resuming.'}
-					</p>{/if}
-				{#if fresh && reason && operator && !priority}<p class="muted">{reason}</p>{/if}
+					</p>
+				{:else if paused && !priority}
+					<p>Check the printer and messages before resuming.</p>
+				{/if}
+				{#if printerReady && reason && operator && !priority}<p class="muted">{reason}</p>{/if}
 				{#if checkFailure && operator}<p role="alert">{checkFailure}</p>{/if}
 				{#if printActionJournal.error && operator}<p role="alert">
 						{printActionJournal.error}
@@ -249,13 +273,20 @@
 	</section>
 {/if}
 <CancelDialog
-	jobName={reviewed?.filename}
-	unavailableReason={!sameJob || !active
-		? 'The displayed print changed or ended. Close this dialog and review the current job.'
-		: (reason ?? (unresolved ? 'Review the stop receipt before another submission.' : undefined))}
+	jobName={reviewed?.owner === userId ? reviewed.filename : undefined}
+	{reviewExpired}
+	{paused}
+	unavailableReason={reviewed?.owner !== userId
+		? 'The signed-in account changed. Close this dialog and review the current job.'
+		: reviewExpired
+			? 'The displayed print changed or ended. Close this dialog and review the current job.'
+			: !fresh
+				? (staleReason ?? undefined)
+				: (reason ??
+					(unresolved ? 'Review the stop receipt before another submission.' : undefined))}
 	bind:open
-	available={available && fresh && !reason && sameJob && !unresolved && journalReady && active}
-	targetsAvailable={fresh}
+	available={maySubmit && sameJob}
+	targetsAvailable={fresh && sameJob && active}
 	bedTarget={snapshot.heaters.bed.target}
 	nozzleTarget={snapshot.heaters.nozzle.target}
 	onConfirm={confirm}
@@ -286,6 +317,19 @@
 		overflow-wrap: anywhere;
 		font-size: 0.9rem;
 	}
+	.paused {
+		--print-color: var(--warning);
+	}
+	.stale {
+		--print-color: var(--muted);
+	}
+	.print-notice :global(.workflow-notice:not(.attention)) {
+		border-inline-start-color: var(--print-color, var(--accent));
+	}
+	.paused progress,
+	.stale progress {
+		--accent: var(--print-color);
+	}
 	.progress-row {
 		display: flex;
 		align-items: center;
@@ -294,9 +338,9 @@
 		font-size: 0.85rem;
 	}
 	progress {
-		accent-color: var(--accent);
 		height: 0.5rem;
-		flex: 1 1 12rem;
+		flex: 1 1 7rem;
+		min-width: 0;
 		max-width: 24rem;
 	}
 	a {

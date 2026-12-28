@@ -2,10 +2,14 @@ catalog:
   vite: npm:@voidzero-dev/vite-plus-core@1.0.0
   vite-plus: 1.0.0
 minimumReleaseAgeExclude:
-  - '@effect/sql-sqlite-node@4.0.4'
-  - effect@4.0.4
-  - sveltekit-effect@0.2.0
+  - '@effect/sql-sqlite-node@4.2.2'
+  - effect@4.2.2
+  - sveltekit-effect@0.4.0
   - vite-plugin-sveltekit-legacy@0.1.1
+  - '@storybook/builder-vite@11.1.2'
+  - '@storybook/svelte-vite@11.1.2'
+  - '@storybook/svelte@11.1.2'
+  - storybook@11.1.2
 overrides:
   vite@*: 'catalog:'
 peerDependencyRules:
@@ -16,6 +20,7 @@ peerDependencyRules:
 
 allowBuilds:
   core-js: false
+  esbuild: false
 patchedDependencies:
   '@sveltejs/kit@3.0.1': patches/@sveltejs__kit@3.0.1.patch
   web-push-browser@1.4.2: patches/web-push-browser@1.4.2.patch

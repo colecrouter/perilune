@@ -1,27 +1,21 @@
 import { Effect } from 'effect';
-import { requireIdentity } from '#lib/server/auth/index.js';
 import { ConfigurationService } from '#lib/server/config-service.js';
-import { configActor } from '#lib/server/config-http.js';
-import { runtime } from '#lib/server/runtime.js';
-import type { PageServerLoad } from './$types';
-export const load: PageServerLoad = async (event) => {
-	const identity = requireIdentity(event);
-	if (identity.user.role !== 'owner')
-		return { allowed: false, files: [], document: null, issue: null };
-	const actor = configActor(event);
-	const result = await runtime.runPromise(
-		Effect.gen(function* () {
-			const service = yield* ConfigurationService;
-			const files = yield* service.list(actor);
-			const path =
-				event.url.searchParams.get('file') ??
-				(files.some((f) => f.path === 'printer.cfg') ? 'printer.cfg' : files[0]?.path);
-			const document = path ? yield* service.read(path, actor) : null;
-			return { files, document };
-		}).pipe(Effect.result),
-		{ signal: event.request.signal }
-	);
-	if (result._tag === 'Failure')
-		return { allowed: true, files: [], document: null, issue: result.failure.message };
-	return { allowed: true, ...result.success, issue: null };
-};
+import { OwnerAccess } from '#lib/server/authority.js';
+import { Owner } from '#lib/server/scopes.js';
+import type { PageServerLoadEvent } from './$types.js';
+
+export const load = Owner.handler(function* ({ url }: PageServerLoadEvent) {
+	const { actor } = yield* OwnerAccess;
+	const service = yield* ConfigurationService;
+	const result = yield* Effect.gen(function* () {
+		const files = yield* service.list(actor);
+		const path =
+			url.searchParams.get('file') ??
+			(files.some((f) => f.path === 'printer.cfg') ? 'printer.cfg' : files[0]?.path);
+		const document = path ? yield* service.read(path, actor) : null;
+		return { files, document };
+	}).pipe(Effect.result);
+	return result._tag === 'Failure'
+		? { files: [], document: null, issue: result.failure.message }
+		: { ...result.success, issue: null };
+});

@@ -1,8 +1,5 @@
 # Basic printer actions
 
-> Release status: alpha.2 changes are **unreleased until** the matching
-> `v0.1.0-alpha.2` release is published. Use the alpha.1 guides for alpha.1 installs.
-
 Available since **0.1.0-alpha.1**. This guide describes **0.1.0-alpha.2**.
 
 Basic controls render with the server-observed printer state. Live browser updates
@@ -50,6 +47,55 @@ state.
 Console polish (unreleased): following new messages scrolls smoothly after the
 initial history position. Reader scrolling or navigation keys stop following;
 reduced-motion preferences keep immediate scrolling.
+
+## Forms after upgrading (unreleased)
+
+Reload every open Perilune tab after upgrading. Controls and the emergency stop
+in an older tab cannot submit to the new version. Without JavaScript, a rejected
+form opens a page with the reason. Go back to review the original form.
+
+Failure notices now appear with the first Activity or Recovery page, before live
+updates connect.
+
+## Checking a move after a connection loss (unreleased)
+
+**Quick movement** keeps each axis’s two jog directions together on a phone.
+Completed moves are under **Completed movements**. Failures and uncertain
+outcomes stay visible.
+
+If a command may have run, check the printer before moving again. **Check
+movement status** checks the original command without sending it again.
+In an enhanced browser the tab remembers an unresolved move, motor release
+or **Home All** across a reload. Further movements stay disabled until it is
+resolved. An undelivered request is closed so a late copy cannot run. For an
+uncertain live outcome, follow **Review printer recovery** with an owner.
+In the simulator, verify the reported position before acknowledging it.
+
+If another tab switches accounts, reload the page before sending a command.
+The stale page rejects movements, including the HTML **Home All** form. A
+rejected move leaves no pending receipt. The same check applies to print
+controls, heater targets, cooldown and PID calibration. Forms left open during
+an upgrade from **0.1.0-alpha.2** also require a reload. Check any unsaved
+input before reloading.
+
+## Reviewing an active print (unreleased)
+
+**Print paused** keeps the last progress reading visible and hides the time
+estimate. Check the printer and **Printer messages** before resuming. If the
+printer connection or browser updates drop, **Last known print** shows the last
+reported progress. Wait for live status before using print controls. **Filament
+guide** opens instructions while controls are unavailable.
+
+Choose **Stop print** to review the job and heater targets. Both heaters default
+to cooling. If you clear either checkbox, the dialog names each heater that will
+stay heated. Off or unreported targets default to cooling when you confirm.
+**Keep printing** or **Keep paused** closes the review without sending a command.
+After you confirm, **Close** dismisses the dialog and the stop request continues.
+
+An open review keeps your choices while reconnecting to the same print. Closing
+it, switching accounts or starting a different print resets both choices. If the
+stop outcome is unknown, check the printer and heater targets before taking
+another action.
 
 ## Direct print recovery (unreleased)
 

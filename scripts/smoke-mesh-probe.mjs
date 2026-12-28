@@ -1,4 +1,4 @@
-import { appRequest } from './smoke-remote-helper.mjs';
+import { remoteCommand } from './smoke-remote-helper.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
@@ -10,7 +10,6 @@ const directory = await mkdtemp(join(tmpdir(), 'perilune-mesh-probe-smoke-'));
 const base = 'http://127.0.0.1:4187';
 const server = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: '4187',
 		PERILUNE_ORIGIN: base,
@@ -44,12 +43,11 @@ try {
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	const enroll = async (role) => {
-		const invitation = await appRequest(context.request, 'POST', base + '/api/account/invite', {
-			headers: { Origin: base },
-			data: { role }
+		const invitation = await remoteCommand(context.request, base, 'account', 'inviteAccount', {
+			role
 		});
-		assert.equal(invitation.status(), 200);
-		const { url } = await invitation.json();
+		assert.equal(invitation.status, 200);
+		const { url } = invitation.value;
 		const account = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 		const user = {
 			token: new URL(url).hash.slice(1),
@@ -57,14 +55,14 @@ try {
 			email: `${role}@example.test`,
 			password: `fixture-${role}-password`
 		};
-		const result = await appRequest(account.request, 'POST', base + '/api/account/enroll', {
-			headers: { Origin: base },
-			data: user
+		const result = await remoteCommand(account.request, base, 'access', 'accountEntry', {
+			operation: 'enroll',
+			...user
 		});
-		assert.equal(result.status(), 200);
+		assert.equal(result.status, 200);
 		assert.equal(
 			(
-				await appRequest(account.request, 'POST', base + '/api/auth/sign-in/email', {
+				await account.request.post(base + '/api/auth/sign-in/email', {
 					headers: { Origin: base },
 					data: { email: user.email, password: user.password }
 				})
@@ -109,6 +107,8 @@ try {
 			)?.disabled
 	);
 	await page.getByRole('button', { name: 'Begin simulator probing' }).click();
+	const progress = page.getByRole('progressbar', { name: 'Bed-mesh samples' });
+	await progress.waitFor();
 	await page.getByText(/Mapping the bed ·/).waitFor();
 	await readOnly.goto(base + '/calibration/mesh');
 	assert.equal(
@@ -124,6 +124,10 @@ try {
 		true
 	);
 	await page.goto(base + '/controls');
+	await page
+		.getByRole('region', { name: 'Printer workflow status' })
+		.getByRole('progressbar', { name: 'Bed-mesh samples' })
+		.waitFor();
 	await observer
 		.getByRole('heading', { name: 'Review your mesh', exact: true })
 		.waitFor({ timeout: 40000 });

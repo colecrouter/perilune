@@ -89,7 +89,6 @@ const notify = (method, params = []) => {
 };
 const app = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: port,
 		PERILUNE_ORIGIN: base,
@@ -132,8 +131,12 @@ try {
 		page.on('pageerror', (error) => errors.push(error.message));
 	}
 	await first.goto(base);
-	await first.getByText('Klipper startup', { exact: true }).waitFor();
-	await first.getByText('Waiting for printer status', { exact: true }).waitFor();
+	const starting = first.getByRole('status').filter({ hasText: 'Klipper startup' });
+	await starting
+		.getByText('Last known values remain visible. Your inputs are preserved.')
+		.waitFor();
+	assert.equal(await first.getByRole('heading', { name: 'Ready for your next print' }).count(), 0);
+	assert.equal(await first.getByRole('region', { name: 'Print status' }).count(), 0);
 	await first.getByRole('spinbutton', { name: 'Bed target' }).fill('85');
 	await second.goto(base);
 	assert.equal(connections, 1, 'Browsers share one printer connection');

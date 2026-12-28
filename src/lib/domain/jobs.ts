@@ -1,3 +1,4 @@
+import { actionPending } from './pending-action.js';
 import { filamentChangeActive } from './filament-change.js';
 import { safetyReason } from './safety.js';
 import type { PrinterSnapshot } from './printer.js';
@@ -85,11 +86,7 @@ export function startReason(snapshot: PrinterSnapshot, checkPending = true): str
 		return 'Stop or finish the current print before starting another.';
 	if (snapshot.motion.calibration || snapshot.motion.busy !== false)
 		return 'Finish calibration or movement before starting a job.';
-	if (
-		checkPending &&
-		snapshot.actions.some((action) => action.status === 'queued' || action.status === 'sending')
-	)
-		return 'Wait for the pending action to finish.';
+	if (checkPending && actionPending(snapshot)) return 'Wait for the pending action to finish.';
 	return null;
 }
 /** Bounded static inspection; never expands or executes printer macros. */

@@ -1,44 +1,57 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { remoteRequest } from './smoke-remote-helper.mjs';
+import { remoteCommand, remoteQuery } from './smoke-remote-helper.mjs';
 export async function testOwnerReset(browser, owner, base, filename) {
-	const call = (context, module, name, arg, query = false, options = {}) =>
-		remoteRequest(context.request, base, module, name, arg, query, options);
-	const invitation = await (
-		await call(owner, 'account', 'inviteAccount', { role: 'operator' })
-	).json();
+	const invitation = (
+		await remoteCommand(owner.request, base, 'account', 'inviteAccount', { role: 'operator' })
+	).value;
 	const recipient = await browser.newContext();
 	assert.equal(
 		(
-			await call(recipient, 'access', 'accountEntry', {
+			await remoteCommand(recipient.request, base, 'access', 'accountEntry', {
 				operation: 'enroll',
 				token: invitation.url.split('#')[1],
 				name: 'Reset recipient',
 				email: 'reset@example.test',
 				password: 'original-reset-password'
 			})
-		).status(),
+		).status,
 		200
 	);
 	await recipient.request.post(base + '/api/auth/sign-in/email', {
 		headers: { Origin: base },
 		data: { email: 'reset@example.test', password: 'original-reset-password' }
 	});
-	const access = await (await call(owner, 'account', 'getAccess', undefined, true)).json();
+	const access = (await remoteQuery(owner.request, base, 'account', 'getAccess')).value;
 	const target = access.accounts.find((account) => account.email === 'reset@example.test').id;
 	assert.equal(
-		(await call(recipient, 'account', 'createOwnerReset', { target, confirmed: true })).status(),
+		(
+			await remoteCommand(recipient.request, base, 'account', 'createOwnerReset', {
+				target,
+				confirmed: true
+			})
+		).status,
 		403
 	);
 	assert.equal(
 		(
-			await call(owner, 'account', 'createOwnerReset', { target, confirmed: true }, false, {
-				headers: { Origin: 'https://foreign.example' }
-			})
-		).status(),
+			await remoteCommand(
+				owner.request,
+				base,
+				'account',
+				'createOwnerReset',
+				{ target, confirmed: true },
+				{
+					headers: { Origin: 'https://foreign.example' }
+				}
+			)
+		).status,
 		403
 	);
-	assert.equal((await call(owner, 'account', 'createOwnerReset', { target })).status(), 400);
+	assert.equal(
+		(await remoteCommand(owner.request, base, 'account', 'createOwnerReset', { target })).status,
+		400
+	);
 	const page = await owner.newPage();
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
@@ -59,9 +72,9 @@ export async function testOwnerReset(browser, owner, base, filename) {
 	assert.equal((await owner.request.get(base + '/account')).status(), 200);
 	assert.equal((await (await owner.request.get(base + '/account')).text()).includes(token), false);
 	assert.equal(
-		JSON.stringify(
-			await (await call(owner, 'account', 'getAccess', undefined, true)).json()
-		).includes(token),
+		JSON.stringify((await remoteQuery(owner.request, base, 'account', 'getAccess')).value).includes(
+			token
+		),
 		false
 	);
 	await page.waitForTimeout(300);
@@ -75,17 +88,20 @@ export async function testOwnerReset(browser, owner, base, filename) {
 	await page.getByText('Reset link revoked.', { exact: true }).waitFor();
 	assert.equal(
 		(
-			await call(recipient, 'access', 'accountEntry', {
+			await remoteCommand(recipient.request, base, 'access', 'accountEntry', {
 				operation: 'reset',
 				token,
 				password: 'replacement-reset-password'
 			})
-		).status(),
+		).status,
 		400
 	);
-	const next = await (
-		await call(owner, 'account', 'createOwnerReset', { target, confirmed: true })
-	).json();
+	const next = (
+		await remoteCommand(owner.request, base, 'account', 'createOwnerReset', {
+			target,
+			confirmed: true
+		})
+	).value;
 	const anonymous = await browser.newContext();
 	const reset = await anonymous.newPage();
 	await reset.goto(next.url);
@@ -96,7 +112,7 @@ export async function testOwnerReset(browser, owner, base, filename) {
 	await reset.getByRole('button', { name: 'Update password', exact: true }).click();
 	await reset.getByText(/Password updated/).waitFor();
 	assert.equal(new URL(reset.url()).hash, '');
-	assert.equal((await call(recipient, 'account', 'getAccess', undefined, true)).status(), 401);
+	assert.equal((await remoteQuery(recipient.request, base, 'account', 'getAccess')).status, 401);
 	assert.equal(
 		(
 			await recipient.request.post(base + '/api/auth/sign-in/email', {
@@ -135,7 +151,7 @@ export async function testOwnerReset(browser, owner, base, filename) {
 		throw error;
 	});
 	assert.equal(
-		(await (await call(owner, 'account', 'getAccess', undefined, true)).json()).resetLinks.recent,
+		(await remoteQuery(owner.request, base, 'account', 'getAccess')).value.resetLinks.recent,
 		true
 	);
 	assert.deepEqual(errors, []);

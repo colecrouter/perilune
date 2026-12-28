@@ -1,4 +1,4 @@
-import { appRequest, remoteArgument } from './smoke-remote-helper.mjs';
+import { remoteQuery, remoteCommand, remoteArgument, formFields } from './smoke-remote-helper.mjs';
 import { authenticate } from './smoke-auth-helper.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -7,14 +7,20 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
-const directory = await mkdtemp(join(tmpdir(), 'perilune-smoke-'));
 const port = process.env.PERILUNE_TEST_PORT ?? '4179';
 const base = process.env.PERILUNE_SMOKE_URL ?? `http://127.0.0.1:${port}`;
+const target = new URL(base);
+if (
+	target.origin !== base ||
+	!['http:', 'https:'].includes(target.protocol) ||
+	!['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname)
+)
+	throw Error('Smoke tests require an isolated loopback installation.');
+const directory = await mkdtemp(join(tmpdir(), 'perilune-smoke-'));
 const server = process.env.PERILUNE_SMOKE_URL
 	? undefined
 	: spawn(process.execPath, ['scripts/server.mjs'], {
 			env: {
-				...process.env,
 				HOST: '127.0.0.1',
 				PORT: port,
 				PERILUNE_ORIGIN: base,
@@ -61,16 +67,16 @@ try {
 		'/icons/maskable-512.png',
 		'/icons/monochrome.svg'
 	]) {
-		const response = await appRequest(publicContext.request, 'GET', `${base}${path}`);
+		const response = await publicContext.request.get(`${base}${path}`);
 		assert.equal(response.status(), 200, `${path} is public install metadata`);
 		assert.ok(!response.headers()['cache-control']?.includes('immutable'));
 	}
 	assert.equal(
-		(await appRequest(publicContext.request, 'GET', `${base}/api/notifications`)).status(),
+		(await remoteQuery(publicContext.request, base, 'device', 'getNotificationKey')).status,
 		401
 	);
 	assert.equal(
-		(await appRequest(publicContext.request, 'GET', `${base}/api/preferences`)).status(),
+		(await remoteQuery(publicContext.request, base, 'device', 'getPreferences')).status,
 		401
 	);
 	const entry = await publicContext.request.get(base + '/login');
@@ -89,7 +95,7 @@ try {
 	assert.equal(cardBytes.readUInt32BE(16), 1200);
 	assert.equal(cardBytes.readUInt32BE(20), 630);
 	await publicContext.close();
-	await authenticate(context, base, join(directory, 'state.sqlite'));
+	await authenticate(context, base, server ? join(directory, 'state.sqlite') : null);
 	assert.equal(
 		(await context.request.get(base + '/dev/layout-states')).status(),
 		404,
@@ -185,26 +191,29 @@ try {
 	);
 	await first.screenshot({ path: 'test-results/overview-sans.png', fullPage: true });
 	assert.equal(
-		(await (await appRequest(context.request, 'GET', base + '/api/preferences')).json()).preferences
-			.serif,
+		(await remoteQuery(context.request, base, 'device', 'getPreferences')).value.preferences.serif,
 		false
 	);
 	assert.equal(
 		(
-			await appRequest(context.request, 'PATCH', base + '/api/preferences', {
-				headers: { Origin: base },
-				data: { owner: 'another-account', serif: true }
+			await remoteCommand(context.request, base, 'device', 'savePreferences', {
+				owner: 'another-account',
+				serif: true
 			})
-		).status(),
+		).status,
 		400
 	);
 	assert.equal(
 		(
-			await appRequest(context.request, 'PATCH', base + '/api/preferences', {
-				headers: { Origin: 'https://foreign.invalid' },
-				data: { serif: true }
-			})
-		).status(),
+			await remoteCommand(
+				context.request,
+				base,
+				'device',
+				'savePreferences',
+				{ serif: true },
+				{ headers: { Origin: 'https://foreign.invalid' } }
+			)
+		).status,
 		403
 	);
 	await first.goto(base + '/account?section=preferences');
@@ -246,9 +255,9 @@ try {
 		false
 	);
 	assert.equal(await first.getByRole('checkbox', { name: 'Size', exact: true }).isChecked(), false);
-	await appRequest(context.request, 'PATCH', base + '/api/preferences', {
-		headers: { Origin: base },
-		data: { jobsDuration: true, jobsSize: true }
+	await remoteCommand(context.request, base, 'device', 'savePreferences', {
+		jobsDuration: true,
+		jobsSize: true
 	});
 	await columnsTab.close();
 	await first.goto(base);
@@ -306,7 +315,7 @@ try {
 	);
 	// A response lost before admission must survive a full document navigation.
 	let lostPrintRequest;
-	await second.route('**/actions', async (route) => {
+	await second.route('**/submitActionForm', async (route) => {
 		if (route.request().method() === 'POST') {
 			lostPrintRequest = route.request();
 			await route.abort('failed');
@@ -315,8 +324,8 @@ try {
 	await second.getByRole('button', { name: 'Resume print', exact: true }).click();
 	await second.getByRole('link', { name: 'Restore print controls →', exact: true }).waitFor();
 	assert.ok(lostPrintRequest);
-	const lostId = new URLSearchParams(lostPrintRequest.postData()).get('id');
-	await second.unroute('**/actions');
+	const lostId = formFields(lostPrintRequest).id;
+	await second.unroute('**/submitActionForm');
 	await second.goto(base + '/console');
 	await second.getByRole('link', { name: 'Restore print controls →', exact: true }).waitFor();
 	assert.equal(
@@ -334,22 +343,22 @@ try {
 			(b) => b.textContent?.trim() === 'Resume print' && !b.disabled
 		)
 	);
-	const late = await context.request.post(base + '/actions', {
-		headers: {
-			Origin: base,
-			'Content-Type': 'application/x-www-form-urlencoded',
-			'x-sveltekit-action': 'true'
-		},
-		data: lostPrintRequest.postData()
+	const late = await context.request.post(lostPrintRequest.url(), {
+		headers: { Origin: base, 'Content-Type': 'application/x-sveltekit-formdata' },
+		data: lostPrintRequest.postDataBuffer()
 	});
-	assert.equal((await late.json()).type, 'failure', 'Closed request IDs cannot be admitted later');
+	assert.equal(
+		(await late.json()).error?.status,
+		409,
+		'Closed request IDs cannot be admitted later'
+	);
 	const stopHref = await first
 		.getByRole('button', { name: 'Stop print', exact: true })
 		.getAttribute('href');
 	await second.goto(base + stopHref);
 	await second.getByRole('checkbox', { name: 'Stop the displayed print' }).check();
 	let lostConfirmation;
-	await second.route('**/actions', async (route) => {
+	await second.route('**/submitActionForm', async (route) => {
 		if (route.request().method() === 'POST') {
 			lostConfirmation = route.request();
 			await route.abort('failed');
@@ -357,8 +366,8 @@ try {
 	});
 	await second.getByRole('button', { name: 'Stop print', exact: true }).click();
 	await second.getByRole('link', { name: 'Restore print controls →', exact: true }).waitFor();
-	const confirmationId = new URLSearchParams(lostConfirmation.postData()).get('id');
-	await second.unroute('**/actions');
+	const confirmationId = formFields(lostConfirmation).id;
+	await second.unroute('**/submitActionForm');
 	await second.goto(base + '/account');
 	await second.getByText('Submission details', { exact: true }).click();
 	await second
@@ -550,11 +559,13 @@ try {
 		.nth(2)
 		.getByText('0.00 mm', { exact: true })
 		.waitFor();
-	await first
-		.getByRole('region', { name: 'Recent movement', exact: true })
-		.getByText('Command completed', { exact: true })
+	const movements = first.getByRole('region', { name: 'Recent movement', exact: true });
+	await movements.getByText('Completed movements', { exact: true }).click();
+	await movements
+		.getByText(/^Move .*Z 0 mm$/)
 		.first()
 		.waitFor();
+	await movements.getByText('Completed movements', { exact: true }).click();
 	await first.getByRole('button', { name: 'Disengage motors', exact: true }).click();
 	await first
 		.getByRole('dialog')

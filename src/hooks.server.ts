@@ -1,13 +1,11 @@
-import { readBoundedBody } from '#lib/server/action-body.js';
-import { Effect } from 'effect';
+import { boundedForm, readBoundedBody, withBody } from '#lib/server/action-body.js';
 import { building } from '$app/env';
 import { error, redirect } from '@sveltejs/kit';
-import { integration, runtime } from '#lib/server/runtime.js';
-import { PrinterService } from '#lib/server/printer-service.js';
+import { handleRequest, startApplication } from '#lib/server/scopes.js';
 import { authService, sameOrigin } from '#lib/server/auth/index.js';
 
-export const handle: typeof integration.handle = async ({ event, resolve }) => {
-	if (building || !authService) return integration.handle({ event, resolve });
+export const handle: typeof handleRequest = async ({ event, resolve }) => {
+	if (building || !authService) return handleRequest({ event, resolve });
 	const remoteName = /^\/_app\/remote\/[^/]+\/([^/]+)$/.exec(
 		new URL(event.request.url).pathname
 	)?.[1];
@@ -24,7 +22,7 @@ export const handle: typeof integration.handle = async ({ event, resolve }) => {
 			event.url.pathname === '/service-worker.js' ||
 			/^\/icons\/[a-z0-9.-]+$/.test(event.url.pathname))
 	) {
-		const response = await integration.handle({ event, resolve });
+		const response = await handleRequest({ event, resolve });
 		response.headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
 		return response;
 	}
@@ -92,24 +90,21 @@ export const handle: typeof integration.handle = async ({ event, resolve }) => {
 	}
 	if (remoteName && event.request.method === 'POST') {
 		sameOrigin(event.request);
-		const original = event.request;
 		const limit = ['saveConfiguration', 'applyConfiguration'].includes(remoteName)
 			? 16 * 1024 * 1024
 			: 32 * 1024;
-		if (Number(original.headers.get('content-length')) > limit)
+		if (Number(event.request.headers.get('content-length')) > limit)
 			error(413, 'Request body is too large.');
-		const bytes = await readBoundedBody(original, limit);
 		event = {
 			...event,
-			request: new Request(original.url, {
-				method: original.method,
-				headers: original.headers,
-				body: new Uint8Array(bytes),
-				signal: original.signal
-			})
+			request: withBody(event.request, await readBoundedBody(event.request, limit))
 		};
+	} else if (event.request.method === 'POST' && event.url.searchParams.has('/remote')) {
+		// A form submitted without JavaScript posts to its page rather than the remote endpoint.
+		sameOrigin(event.request);
+		event = { ...event, request: await boundedForm(event.request) };
 	}
-	const response = await integration.handle({ event, resolve });
+	const response = await handleRequest({ event, resolve });
 	// Preserve the DOM that Svelte will hydrate (including visible email addresses).
 	response.headers.set(
 		'Cache-Control',
@@ -131,5 +126,5 @@ export const handle: typeof integration.handle = async ({ event, resolve }) => {
 };
 export const init = async () => {
 	if (building) return;
-	await runtime.runPromise(PrinterService.pipe(Effect.asVoid));
+	await startApplication();
 };

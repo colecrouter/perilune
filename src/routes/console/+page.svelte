@@ -1,7 +1,6 @@
 <script lang="ts">
 	import AppShell from '#lib/components/AppShell.svelte';
 	import ConsoleWorkspace from '#lib/components/ConsoleWorkspace.svelte';
-	let { data } = $props();
 </script>
 
 <svelte:head><title>Macros & console · Perilune</title></svelte:head>
@@ -10,26 +9,12 @@
 		<header>
 			<h1>Macros & console</h1>
 		</header>
-		{#if ['owner', 'operator'].includes(data.user?.role ?? '')}<ConsoleWorkspace />{:else}<section
-				class="panel"
-			>
-				<h2>Operator access required</h2>
-				<p>
-					Command history and macro responses can contain private information. An operator or owner
-					account is required.
-				</p>
-			</section>{/if}
+		<ConsoleWorkspace />
 	</div></AppShell
 >
 
 <style>
 	header {
 		margin-bottom: 1.5rem;
-	}
-	.panel {
-		padding: 1.5rem;
-		border: 1px solid var(--border);
-		border-radius: 1rem;
-		background: var(--surface);
 	}
 </style>

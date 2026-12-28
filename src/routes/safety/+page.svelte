@@ -1,16 +1,20 @@
 <script lang="ts">
 	import AppShell from '#lib/components/AppShell.svelte';
 	import SafetyConfirmation from '#lib/components/SafetyConfirmation.svelte';
-	let { data, form } = $props();
+	import { page } from '$app/state';
+	let { data } = $props();
+	const requested = $derived(page.url.searchParams.get('intent') ?? '');
+	const intent = $derived(
+		['stop', 'cooldown', 'review', 'abortProbe', 'restart'].includes(requested)
+			? requested
+			: 'emergency'
+	);
 </script>
 
 <svelte:head><title>Printer safety · Perilune</title></svelte:head>
-<AppShell
+<AppShell snapshot={data.snapshot}
 	><div class="safety-page page-frame serif">
-		{#if form?.message}<p role="alert">{form.message}</p>{/if}<SafetyConfirmation
-			intent={data.intent}
-			snapshot={data.snapshot}
-		/>
+		{#key intent}<SafetyConfirmation {intent} snapshot={data.snapshot} />{/key}
 		<p><a href="/">Return to overview</a></p>
 	</div></AppShell
 >

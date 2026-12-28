@@ -38,3 +38,29 @@ export function overviewLayout(value: unknown): OverviewLayout {
 		return overviewPreset('balanced');
 	}
 }
+
+// Only share a row with the next visible panel. A hidden or full-width
+// neighbour must not leave an empty column or move the user's chosen order.
+export function pairedPanels(
+	layout: OverviewLayout,
+	cameraConfigured: boolean,
+	revealTemperature: boolean
+) {
+	const paired = new Set<OverviewPanel>();
+	if (layout.preset === 'compact') return paired;
+	let previous: OverviewPanel | undefined;
+	for (const panel of layout.order) {
+		if (layout.hidden.includes(panel) && !(panel === 'temperature' && revealTemperature)) continue;
+		if (
+			panel === 'connection' ||
+			(panel === 'camera' && (!cameraConfigured || layout.preset === 'camera'))
+		) {
+			previous = undefined;
+		} else if (previous) {
+			paired.add(previous);
+			paired.add(panel);
+			previous = undefined;
+		} else previous = panel;
+	}
+	return paired;
+}

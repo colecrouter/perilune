@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { actionPending } from '#lib/domain/pending-action.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 
 	import { printActionJournal } from '#lib/client/print-action-journal.svelte.js';
-	import { reconcilePrintAction } from '../../routes/printer.remote.js';
+	import { reconcilePrinterAction } from '../../routes/printer.remote.js';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
 
 	import EmergencyRecovery from '#lib/components/EmergencyRecovery.svelte';
@@ -39,7 +40,7 @@
 		snapshot.safety?.actions.some((a) => a.status === 'unknown' && !a.reviewedAt)
 	);
 	const operationsPending = $derived(
-		snapshot.actions.some((a) => ['queued', 'sending'].includes(a.status)) ||
+		actionPending(snapshot) ||
 			snapshot.safety?.actions.some((a) => ['queued', 'sending'].includes(a.status))
 	);
 	const blocked = $derived(
@@ -59,7 +60,7 @@
 		pending = true;
 		message = '';
 		try {
-			const result = await reconcilePrintAction({ id, accountId: actor });
+			const result = await reconcilePrinterAction({ id, accountId: actor });
 			printActionJournal.observe(actor, [result]);
 			if (actor === account)
 				message =

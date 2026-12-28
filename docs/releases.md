@@ -58,11 +58,18 @@ publication jobs; PR image checks do not receive registry write permissions.
 
 ## Local verification
 
+The **unreleased** rehearsal uses headless Chromium to enroll an owner with each
+image's own setup page. A fresh browser must reach Overview after installation,
+upgrade and matching-backup rollback. Use the nearest previous tagged ancestor
+as the baseline.
+
 ```sh
+pnpm exec playwright install chromium
 pnpm validate
 pnpm test:compose
 actionlint .github/workflows/*.yml
-docker build -t perilune:release-candidate --build-arg VERSION=0.1.0-alpha.1 \
+version=$(node -p "require('./package.json').version")
+docker build -t perilune:release-candidate --build-arg VERSION="$version" \
   --build-arg REVISION="$(git rev-parse HEAD)" .
 # Build a previous tagged ancestor (or bootstrap parent) as perilune:release-previous.
 node scripts/release/lifecycle.mjs perilune:release-previous perilune:release-candidate

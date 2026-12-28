@@ -1,24 +1,14 @@
-// Exercise the production remote protocol while keeping smoke fixtures independent of build hashes.
-import { readdirSync, readFileSync } from 'node:fs';
+// Test-only Kit wire adapter for transport and authorization checks. Browser
+// journeys exercise Kit's own client and never need to know a remote ID.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
+const kit = require.resolve('@sveltejs/kit/package.json');
+// Use the installed Kit compiler's resolver. No chunk scanning or application probes.
+const { hash } = await import(new URL('./src/utils/hash.js', pathToFileURL(kit)));
 const { stringify, parse } = await import(
-	pathToFileURL(
-		require.resolve('devalue', { paths: [require.resolve('@sveltejs/kit/package.json')] })
-	).href
+	pathToFileURL(require.resolve('devalue', { paths: [kit] })).href
 );
-const modules = new Map();
-for (const file of readdirSync('build/server/chunks')) {
-	if (!file.endsWith('.js')) continue;
-	const source = readFileSync('build/server/chunks/' + file, 'utf8');
-	for (const match of source.matchAll(/init_remote_functions\([^,]+,\s*"([^"]+)",\s*"([^"]+)"\)/g))
-		modules.set(match[1], match[2]);
-}
-for (const hash of readdirSync('build/prerendered/_app/remote')) {
-	if (readdirSync('build/prerendered/_app/remote/' + hash).includes('getKlipperReference'))
-		modules.set('src/routes/configuration/reference.remote.ts', hash);
-}
 export const remoteResult = (value, request) => {
 	const url = new URL(request.url());
 	const id = url.pathname.split('/_app/remote/')[1];
@@ -31,151 +21,80 @@ export function decodeRemote(data) {
 	return parse(data)._;
 }
 const files = {
+	actions: 'src/routes/actions/actions.remote.ts',
+	safety: 'src/routes/safety/safety.remote.ts',
 	printer: 'src/routes/printer.remote.ts',
+	console: 'src/routes/console.remote.ts',
 	account: 'src/routes/account/account.remote.ts',
+	jobs: 'src/routes/jobs/jobs.remote.ts',
 	integrations: 'src/routes/account/integrations.remote.ts',
 	access: 'src/routes/access.remote.ts',
 	pairing: 'src/routes/pairing.remote.ts',
 	device: 'src/routes/device.remote.ts',
 	configuration: 'src/routes/configuration/configuration.remote.ts',
 	camera: 'src/routes/camera/camera.remote.ts',
-	jobs: 'src/routes/jobs/jobs.remote.ts',
 	reference: 'src/routes/configuration/reference.remote.ts'
 };
 export function remoteEndpoint(module, name) {
-	const hash = modules.get(files[module]);
-	if (!hash) throw Error('Remote module missing from production build: ' + module);
-	return '/_app/remote/' + hash + '/' + name;
+	if (!Object.hasOwn(files, module)) throw Error('Unknown remote module: ' + module);
+	return '/_app/remote/' + hash(files[module]) + '/' + name;
 }
-export async function remoteRequest(request, base, module, name, arg, query = false, options = {}) {
-	let url = base + remoteEndpoint(module, name);
-	const payload = arg === undefined ? '' : Buffer.from(stringify(arg)).toString('base64url');
-	if (query) url += '?payload=' + payload;
-	const response = await request.fetch(url, {
-		...options,
-		method: query ? 'GET' : 'POST',
-		headers: { 'x-sveltekit-pathname': '/account', Origin: base, ...options.headers },
-		...(query ? {} : { data: { payload, refreshes: [] } })
+/** Build the document request a browser sends when JavaScript is unavailable. */
+export function nativeForm(module, name, fields) {
+	const id = remoteEndpoint(module, name).slice('/_app/remote/'.length);
+	return {
+		path: '/?/remote=' + id,
+		form: Object.fromEntries(Object.entries(fields).map(([key, value]) => [`${key}/${id}`, value]))
+	};
+}
+/** Decode Kit's enhanced form body: a seven-byte header, then its serialized fields. */
+export const formFields = (request) => {
+	const body = request.postDataBuffer();
+	return parse(body.subarray(7, 7 + body.readUInt32LE(1)).toString('utf8'))[0];
+};
+/** Read the first server-sent value of a live query, then close the subscription. */
+export async function liveSnapshot(request, base, name) {
+	const { cookies } = await request.storageState();
+	const controller = new AbortController();
+	const response = await fetch(base + remoteEndpoint('printer', name), {
+		headers: { Cookie: cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join('; ') },
+		signal: controller.signal
 	});
-	let wire;
+	if (!response.ok) throw Error(`${name} returned HTTP ${response.status}`);
+	let text = '';
+	const decoder = new TextDecoder();
 	try {
-		wire = await response.json();
-	} catch {
-		return response;
-	}
-	if (wire.type !== 'result' && wire.type !== 'error') return response;
-	const value = wire.type === 'error' ? { message: wire.error.message } : parse(wire.data)._;
-	const status = wire.type === 'error' ? wire.error.status : response.status();
-	return new Proxy(response, {
-		get(target, key) {
-			if (key === 'json') return async () => value;
-			if (key === 'status') return () => status;
-			if (key === 'ok') return () => status >= 200 && status < 300;
-			if (key === 'text')
-				return async () => (typeof value === 'string' ? value : JSON.stringify(value));
-			const result = Reflect.get(target, key);
-			return typeof result === 'function' ? result.bind(target) : result;
+		for await (const chunk of response.body) {
+			text += decoder.decode(chunk, { stream: true });
+			const event = /^data: (.+)\n\n/m.exec(text);
+			if (!event) continue;
+			const wire = JSON.parse(event[1]);
+			if (wire.type !== 'result') throw Error(`Unexpected live response from ${name}`);
+			return parse(wire.result);
 		}
-	});
+	} finally {
+		controller.abort();
+	}
+	throw Error(`${name} closed before its first value`);
 }
-// Temporary URL-to-operation index for existing smoke scenarios, never installed in the application.
-export async function appRequest(request, method, url, options = {}) {
-	const u = new URL(url);
-	const base = u.origin;
-	const data = options.data ?? {};
-	const path = u.pathname;
-	let module,
-		name,
-		arg,
-		query = method === 'GET';
-	if (path.startsWith('/api/access/')) {
-		module = 'access';
-		name = 'accountEntry';
-		arg = { ...data, operation: path.split('/').at(-1) };
-		query = false;
-	} else if (path === '/api/account/enroll') {
-		module = 'access';
-		name = 'accountEntry';
-		arg = { ...data, operation: 'enroll' };
-		query = false;
-	} else if (path.startsWith('/api/pairing/')) {
-		module = 'pairing';
-		name = 'pairBrowser';
-		arg = { ...data, operation: path.split('/').at(-1) };
-		query = false;
-	} else if (path.startsWith('/api/account/')) {
-		const operation = path.split('/').at(-1);
-		if (operation === 'manage') {
-			module = 'account';
-			name = 'getAccess';
-		} else if (operation === 'browsers') {
-			module = 'integrations';
-			name = 'getIntegrations';
-		} else {
-			const actions = {
-				invite: ['account', 'inviteAccount', data],
-				'revoke-account': ['account', 'revokeAccount', data.id],
-				'revoke-invite': ['account', 'revokeInvitation', data.hash],
-				'revoke-browser': ['integrations', 'revokePairedBrowser', data.id],
-				'disconnect-integration': ['integrations', 'disconnectSlicer', data.id]
-			};
-			[module, name, arg] = actions[operation] ?? [];
-		}
-	} else if (path === '/api/jobs/key') {
-		module = 'integrations';
-		name = 'createSlicerKey';
-		arg = { canPrint: false, ...data };
-	} else if (path === '/api/jobs/revoke-key') {
-		module = 'integrations';
-		name = 'revokeSlicerKey';
-		arg = data.id;
-	} else if (path === '/api/jobs/keys') {
-		module = 'integrations';
-		name = 'getIntegrations';
-	} else if (path === '/api/jobs/remove') {
-		module = 'jobs';
-		name = 'removeJob';
-		arg = data.id;
-	} else if (path === '/api/camera/setup') {
-		module = 'camera';
-		name = query ? 'getCameraSetup' : 'updateCameraSetup';
-		arg = query ? undefined : data;
-	} else if (path === '/api/preferences') {
-		module = 'device';
-		name = query ? 'getPreferences' : 'savePreferences';
-		arg = query ? undefined : data;
-	} else if (path === '/api/notifications' && !u.searchParams.has('image')) {
-		module = 'device';
-		name = query ? 'getNotificationKey' : 'manageNotifications';
-		arg = query ? undefined : data;
-	} else if (path === '/api/configuration') {
-		module = 'configuration';
-		name = query ? 'readConfiguration' : 'saveConfiguration';
-		arg = query ? Object.fromEntries(u.searchParams) : data;
-	} else if (path === '/api/configuration/application') {
-		module = 'configuration';
-		name = query
-			? u.searchParams.has('pending')
-				? 'reviewPendingConfiguration'
-				: u.searchParams.has('snapshot')
-					? 'getConfigurationSnapshot'
-					: 'getConfigurationRecovery'
-			: 'applyConfiguration';
-		arg = query
-			? u.searchParams.has('snapshot')
-				? Object.fromEntries(u.searchParams)
-				: undefined
-			: data;
-	} else if (path === '/reference/klipper.json') {
-		module = 'reference';
-		name = 'getKlipperReference';
-	}
-	if (!module) return request[method.toLowerCase()](url, options);
-	// Mail operations now share the authenticated Account command module.
-	if (module === 'access' && ['test', 'request-verification'].includes(arg.operation)) {
-		name = arg.operation === 'test' ? 'sendTestEmail' : 'requestRecoveryVerification';
-		module = 'account';
-		arg = undefined;
-	}
-	return remoteRequest(request, base, module, name, arg, query, options);
+export const remoteQuery = (request, base, module, name, arg) =>
+	send(request, base, module, name, arg, 'GET');
+export const remoteCommand = (request, base, module, name, arg, options) =>
+	send(request, base, module, name, arg, 'POST', options);
+
+async function send(request, base, module, name, arg, method, options = {}) {
+	const payload = arg === undefined ? '' : Buffer.from(stringify(arg)).toString('base64url');
+	const path = remoteEndpoint(module, name);
+	const response = await request.fetch(base + path, {
+		method,
+		headers: { 'x-sveltekit-pathname': '/account', Origin: base, ...options.headers },
+		...(method === 'GET' ? { params: { payload } } : { data: { payload, refreshes: [] } })
+	});
+	const headers = response.headers();
+	// The request hook can reject a call before Kit serializes a remote result.
+	if (!response.ok()) return { status: response.status(), headers, value: await response.text() };
+	const wire = await response.json();
+	if (wire.type === 'error') return { status: wire.error.status, headers, value: wire.error };
+	if (wire.type !== 'result') throw Error('Unexpected remote response from ' + name);
+	return { status: response.status(), headers, value: decodeRemote(wire.data) };
 }

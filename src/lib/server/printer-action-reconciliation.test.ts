@@ -1,9 +1,9 @@
 import { afterEach, expect, it } from 'vite-plus/test';
-import { Effect, Layer, ManagedRuntime, SubscriptionRef } from 'effect';
+import { Layer, ManagedRuntime, SubscriptionRef } from 'effect';
 import * as SqliteClient from '@effect/sql-sqlite-node/SqliteClient';
 import { ActionStore, ActionStoreLive } from './action-store.js';
 import { PrinterService, makePrinterService } from './printer-service.js';
-import { reconcilePrintSubmission } from './print-action-reconciliation.js';
+import { reconcilePrinterSubmission } from './printer-action-reconciliation.js';
 const cleanup: Array<() => Promise<void>> = [];
 afterEach(async () => {
 	for (const f of cleanup.splice(0)) await f();
@@ -25,7 +25,7 @@ const actor = { id: 'owner', name: 'Owner', role: 'owner', authorized: () => tru
 it('closes an absent request ID and prevents a late physical admission', async () => {
 	const f = await fixture(),
 		id = crypto.randomUUID();
-	const receipt = await f.runtime.runPromise(reconcilePrintSubmission(id, actor.id));
+	const receipt = await f.runtime.runPromise(reconcilePrinterSubmission(id, actor.id));
 	expect(receipt?.status).toBe('failed');
 	const before = await f.runtime.runPromise(SubscriptionRef.get(f.service.state));
 	await expect(
@@ -58,11 +58,11 @@ it('returns existing receipts without changing them or exposing another account'
 		message: null
 	};
 	await f.runtime.runPromise(f.store.insert(action, { type: 'pause' }, actor.id));
-	expect(await f.runtime.runPromise(reconcilePrintSubmission(id, 'other'))).toBeNull();
-	expect(await f.runtime.runPromise(reconcilePrintSubmission(id, actor.id))).toEqual(action);
+	expect(await f.runtime.runPromise(reconcilePrinterSubmission(id, 'other'))).toBeNull();
+	expect(await f.runtime.runPromise(reconcilePrinterSubmission(id, actor.id))).toEqual(action);
 	expect((await f.runtime.runPromise(f.store.find(id)))?.action.status).toBe('unknown');
 	await f.runtime.runPromise(f.store.setStatus(id, 'unknown', 'Reviewed', 123));
-	expect((await f.runtime.runPromise(reconcilePrintSubmission(id, actor.id)))?.reviewedAt).toBe(
+	expect((await f.runtime.runPromise(reconcilePrinterSubmission(id, actor.id)))?.reviewedAt).toBe(
 		123
 	);
 });

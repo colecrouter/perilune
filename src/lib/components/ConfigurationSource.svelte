@@ -7,6 +7,7 @@
 		value,
 		path,
 		disabled = false,
+		startupFailed = false,
 		onChange,
 		reference = null,
 		jump = null,
@@ -21,6 +22,7 @@
 		value: string;
 		path: string;
 		disabled?: boolean;
+		startupFailed?: boolean;
 		onChange: (value: string) => void;
 		reference?: ReferenceCatalogue | null;
 		jump?: { line: number; token: number } | null;
@@ -138,16 +140,23 @@
 			}}>Find definition at cursor</button
 		>
 		<p class="help">
-			Assistance covers {workspace.length || 1} loaded drafts (up to 32 files and 2 MiB). Open a file
-			to add its definitions. It does not validate firmware behavior or include precedence.
+			Assistance covers {workspace.length > 1 ? `${workspace.length} loaded drafts` : 'this draft'}
+			(up to 32 files and 2 MiB). Open a file to add its definitions. It does not validate firmware behavior
+			or include precedence.
 		</p>
 	</div>
 	{#if assistanceMessage}<p class="help" role="status">{assistanceMessage}</p>{/if}
+	{#if startupFailed}
+		<p class="startup">
+			Klipper couldn’t start after this file was saved.
+			<a href="#configuration-recovery">Review startup error</a>
+		</p>
+	{/if}
 	<details class="problems" open={problems.length > 0}>
 		<summary
-			>Problems in this file ({analysedText === normalizedValue
-				? problems.length
-				: 'checking…'})</summary
+			>Editor checks · {analysedText === normalizedValue
+				? `${problems.length} ${problems.length === 1 ? 'finding' : 'findings'}`
+				: 'checking…'}</summary
 		>
 		{#if analysedText === normalizedValue}
 			{#each problems as problem}
@@ -164,9 +173,7 @@
 					><strong>{problem.severity} · line {problem.line}</strong><span>{problem.message}</span
 					></button
 				>
-			{:else}<p class="help">
-					No problems found by the supported checks. Klipper remains authoritative.
-				</p>{/each}
+			{:else}<p class="help">These checks cover syntax. Only Klipper can verify startup.</p>{/each}
 		{/if}
 	</details>
 {/if}
@@ -193,7 +200,15 @@
 	}
 	.language-tools .help {
 		flex: 1;
-		min-width: 14rem;
+		min-width: min(14rem, 100%);
+	}
+	.startup {
+		margin: 1rem 0 0;
+		color: var(--danger);
+		font-size: 0.9rem;
+	}
+	.startup a {
+		text-decoration: underline;
 	}
 	.problems {
 		border: 1px solid var(--border);

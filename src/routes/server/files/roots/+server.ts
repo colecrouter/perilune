@@ -1,14 +1,10 @@
-import { error, json } from '@sveltejs/kit';
-import type { RequestEvent } from '@sveltejs/kit';
-import { JobService } from '#lib/server/job-service.js';
-import { requireIdentity } from '#lib/server/auth/index.js';
-import { runtime } from '#lib/server/runtime.js';
+import { json, type RequestEvent } from '@sveltejs/kit';
+import { Effect } from 'effect';
+import { Authenticated, Slicer } from '#lib/server/scopes.js';
+import { discoveryRequest } from '#lib/server/slicer-http.js';
+
 export async function GET(event: RequestEvent) {
-	const token = event.request.headers.get('X-Api-Key');
-	if (token) {
-		const service = await runtime.runPromise(JobService);
-		if (!(await runtime.runPromise(service.validateKey(token)))) error(401, 'Invalid upload key.');
-	} else requireIdentity(event);
+	await (discoveryRequest(event) ? Slicer : Authenticated).for(event).runPromise(Effect.void);
 	return json({
 		result: [
 			{

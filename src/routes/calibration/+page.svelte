@@ -1,10 +1,12 @@
 <script lang="ts">
+	import { actionPending } from '#lib/domain/pending-action.js';
 	import { liveQuery } from '#lib/client/live-query.js';
 	import { onMount } from 'svelte';
 	import { liveConnection } from '#lib/client/live-connection.svelte.js';
 	import { Dialog } from 'bits-ui';
 	import { isHttpError } from '@sveltejs/kit';
 	import { resolve } from '$app/paths';
+	import ZOffsetAdjustment from '#lib/components/ZOffsetAdjustment.svelte';
 	import LiveZCalibration from '#lib/components/LiveZCalibration.svelte';
 	import AppShell from '#lib/components/AppShell.svelte';
 	import CancelDialog from '#lib/components/CancelDialog.svelte';
@@ -32,9 +34,7 @@
 	const active = $derived(calibrationActive(calibration));
 	const canOperate = $derived(data.user?.role === 'owner' || data.user?.role === 'operator');
 	const owns = $derived(session?.ownerId === data.user?.id);
-	const pending = $derived(
-		snapshot.actions.some((action) => ['queued', 'sending'].includes(action.status))
-	);
+	const pending = $derived(actionPending(snapshot));
 	let submitting = $state(false);
 	let failure = $state('');
 	let lastAction = $state('');
@@ -78,7 +78,6 @@
 			submitting
 	);
 	const candidate = $derived(session?.candidate ?? calibration.appliedOffset);
-	const change = $derived(candidate - (session?.baseline ?? calibration.appliedOffset));
 	const offsetLabel = (value: number) => `${value > 0 ? '+' : ''}${value.toFixed(3)} mm`;
 	const receipt = $derived(snapshot.actions.find((action) => action.id === lastAction));
 	const samples = [
@@ -109,11 +108,10 @@
 			);
 			lastAction = result.id;
 		} catch (cause) {
-			failure = isHttpError(cause)
-				? cause.body.message
-				: cause instanceof Error
-					? cause.message
-					: 'The action could not be submitted.';
+			failure =
+				isHttpError(cause) && cause.status < 500
+					? cause.body.message
+					: 'Submission could not be confirmed. Check the current step and offsets before trying again.';
 			throw cause;
 		} finally {
 			submitting = false;
@@ -178,56 +176,39 @@
 				userId={data.user?.id ?? ''}
 				role={data.user?.role ?? 'viewer'}
 				connected={updates.available}
-				onSubmit={(command, id) => submitAction({ id, command })}
+				onSubmit={(command, id) => submitAction({ id, command, accountId: data.user!.id })}
 			/>
 		</div>{:else}
 		<div class="calibration-page page-frame serif">
 			<header>
-				<div>
-					<h1>Z-offset workshop</h1>
-					<p class="muted">
-						Understand the gap, make small changes, and know exactly what you’ve kept.
-					</p>
-				</div>
-				<span class="mode-badge"
-					>{snapshot.mode === 'simulator'
-						? 'Simulator workshop'
-						: 'Live calibration unavailable'}</span
-				>
+				<h1>Z-offset workshop</h1>
+				<p class="scope-note">
+					Simulator only. This exercise uses illustrations and adjusts a relative offset. It does
+					not probe, print, move the printer, or write printer configuration.
+				</p>
 			</header>
-			<p class="scope-note">
-				This workshop changes simulator offsets only. The diagrams are illustrations; no probe, test
-				print, motor movement or printer configuration write is performed.
-			</p>
-			{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
-			{#if receipt}<p role="status" class="action-status">
-					{receipt.label}: {receipt.status}{receipt.message ? ` — ${receipt.message}` : ''}
-				</p>{/if}
-			{#if snapshot.mode === 'simulator'}
-				<div class="offset-summary panel">
-					<div>
-						<span>Applied in this process</span><strong
-							>{offsetLabel(calibration.appliedOffset)}</strong
-						>
-					</div>
-					<div>
-						<span>Saved simulator default</span><strong
-							>{offsetLabel(calibration.savedOffset)}</strong
-						>
-					</div>
-					<p class="muted">
-						Positive adjustment increases clearance. Negative adjustment brings the nozzle closer.
-						This is a relative adjustment, not a measured probe offset.
-					</p>
-				</div>{/if}
+			{#if failure && !saveOpen && !cancelOpen}<p role="alert" class="error-text">{failure}</p>{/if}
+			{#if receipt?.status === 'failed' || receipt?.status === 'unknown'}
+				<p role="alert" class="notice">
+					{#if receipt.status === 'unknown'}
+						The simulator action outcome is unknown. Check the current step and offsets before
+						trying again.
+						<a href={resolve('/actions/[id]', { id: receipt.id })}>Review action details</a>
+					{:else}
+						{receipt.message ??
+							'The simulator action failed. Review the current step before trying again.'}
+					{/if}
+				</p>
+			{/if}
+			{#if !updates.available && !currentJob}
+				<p role="status" class="notice">
+					Live updates are disconnected. Wait for them to reconnect before continuing.
+				</p>
+			{/if}
 			{#if active && session}
-				<div class="session-notice">
-					<span
-						>{owns
-							? 'You own this session.'
-							: `${session.ownerName} owns this session. You can follow along.`}</span
-					><small>Expires after 10 minutes without a step change or adjustment.</small>
-				</div>
+				{#if !owns}
+					<p class="session-notice">{session.ownerName} owns this session. You can follow along.</p>
+				{/if}
 				<ol class="workflow" aria-label="Calibration steps">
 					<li
 						class:current={session.stage === 'adjusting'}
@@ -249,91 +230,17 @@
 					</li>
 				</ol>
 				{#if session.stage === 'adjusting'}
-					<section class="panel adjustment">
-						<div>
-							<h2>Find your clearance</h2>
-							<p class="muted">
-								Try the controls to see how a relative offset changes clearance. On a real printer,
-								paper-test probing and print-time fine tuning are separate operations.
-							</p>
-							<fieldset class="increments" disabled={blocked}>
-								<legend>Adjustment per click (mm)</legend>
-								<div role="group" aria-label="Fine adjustment">
-									{#each calibrationSteps as value}<button
-											class:chosen={step === value}
-											aria-label={`${value} mm`}
-											aria-pressed={step === value}
-											onclick={() => (step = value)}>{value}</button
-										>{/each}
-								</div>
-							</fieldset>
-							<div class="adjust-buttons">
-								<button
-									class="button secondary"
-									disabled={blocked || candidate + step > 2}
-									onclick={() => sessionCommand({ type: 'calibrationAdjust', delta: step })}
-									>Z + · farther</button
-								><button
-									class="button primary"
-									disabled={blocked || candidate - step < -2}
-									onclick={() =>
-										sessionCommand({
-											type: 'calibrationAdjust',
-											delta: -step as Extract<
-												CalibrationCommand,
-												{ type: 'calibrationAdjust' }
-											>['delta']
-										})}>Z − · closer</button
-								>
-							</div>
-							<p class="fine-hint">
-								Range: −2 to +2 mm in the simulator. Each click waits for acknowledgement.
-							</p>
-						</div>
-						<div class="clearance">
-							<svg
-								viewBox="0 0 320 210"
-								role="img"
-								aria-label="Illustration of relative nozzle clearance"
-								><defs
-									><pattern
-										id="calibration-stars"
-										width="47"
-										height="43"
-										patternUnits="userSpaceOnUse"
-										><circle cx="19" cy="14" r=".7" fill="currentColor" opacity=".18" /></pattern
-									></defs
-								><rect width="320" height="210" rx="16" fill="url(#calibration-stars)" /><g
-									style={`transform: translateY(${Math.max(-28, Math.min(28, -change * 80))}px)`}
-									><path d="M123 36h74v45l-25 31h-24l-25-31z" fill="var(--accent)" /><path
-										d="M148 112h24l-12 13z"
-										fill="var(--text)"
-									/></g
-								><path
-									d="M38 167h244"
-									stroke="var(--muted)"
-									stroke-width="6"
-									stroke-linecap="round"
-								/><path d="M38 181h244" stroke="var(--border)" stroke-width="2" /><text
-									x="160"
-									y="202"
-									text-anchor="middle">Build surface · schematic</text
-								></svg
-							><strong>{offsetLabel(candidate)}</strong><span>Candidate offset</span><small
-								>{offsetLabel(change)} from this session’s starting value</small
-							>
-						</div>
-						<div class="step-actions">
-							<button
-								class="button primary"
-								disabled={blocked}
-								onclick={() => {
-									observation = null;
-									sessionCommand({ type: 'calibrationStage', stage: 'first-layer' });
-								}}>Explore first-layer examples →</button
-							>
-						</div>
-					</section>
+					<ZOffsetAdjustment
+						{candidate}
+						baseline={session.baseline}
+						{blocked}
+						bind:step
+						onAdjust={(delta) => sessionCommand({ type: 'calibrationAdjust', delta })}
+						onContinue={() => {
+							observation = null;
+							sessionCommand({ type: 'calibrationStage', stage: 'first-layer' });
+						}}
+					/>
 				{:else if session.stage === 'first-layer'}
 					<section class="panel">
 						<h2>Read the first layer</h2>
@@ -388,11 +295,8 @@
 				{:else}<section class="panel finish">
 						<h2>Keep this adjustment?</h2>
 						<div class="candidate-value">{offsetLabel(candidate)}</div>
-						<p class="muted">
-							Your starting value was {offsetLabel(session.baseline)}. Choose whether this candidate
-							lasts until restart or becomes the saved simulator default. Neither choice writes your
-							printer’s configuration.
-						</p>
+						<p class="muted">Your starting value was {offsetLabel(session.baseline)}.</p>
+						{@render offsetSummary()}
 						<div class="finish-options">
 							<div>
 								<h3>Try it temporarily</h3>
@@ -425,9 +329,14 @@
 						>
 					</section>{/if}
 				<section class="session-exit">
-					<p class="muted">
-						Cancel discards this session’s candidate and releases the printer controls.
-					</p>
+					<div>
+						{#if owns || data.user?.role === 'owner'}
+							<p class="muted">
+								Ending the session discards the candidate and releases the printer controls.
+							</p>
+						{/if}
+						<p class="fine-hint">Expires after 10 minutes without a step change or adjustment.</p>
+					</div>
 					{#if owns}<button
 							class="button danger"
 							disabled={blocked}
@@ -460,6 +369,7 @@
 						</h2>
 						<p>{session.message}</p>
 					</section>{/if}
+				{#if snapshot.mode === 'simulator'}{@render offsetSummary()}{/if}
 				<section class="panel preparation">
 					<h2>Prepare your workspace</h2>
 					<p class="muted">
@@ -561,26 +471,28 @@
 					>
 				</section>
 			{/if}
-			<aside class="panel resources">
-				<h2>Understand the next step</h2>
-				<p>
-					Probe calibration establishes a reference. First-layer tuning adjusts printing clearance.
-					They need different validation before Perilune can safely drive them on your printer.
-				</p>
-				<a
-					href="https://www.klipper3d.org/Bed_Level.html#the-paper-test"
-					target="_blank"
-					rel="noreferrer">Klipper: the paper test ↗</a
-				><a href="https://www.klipper3d.org/Probe_Calibrate.html" target="_blank" rel="noreferrer"
-					>Klipper: calibrating a probe ↗</a
-				><a href={resolve('/controls')}>Open motion controls →</a>
-			</aside>
+			{#if !active}<aside class="panel resources">
+					<h2>Understand the next step</h2>
+					<p>
+						Probe calibration establishes a reference. First-layer tuning adjusts printing
+						clearance. They need different validation before Perilune can safely drive them on your
+						printer.
+					</p>
+					<a
+						href="https://www.klipper3d.org/Bed_Level.html#the-paper-test"
+						target="_blank"
+						rel="noreferrer">Klipper: the paper test ↗</a
+					><a href="https://www.klipper3d.org/Probe_Calibrate.html" target="_blank" rel="noreferrer"
+						>Klipper: calibrating a probe ↗</a
+					><a href={resolve('/controls')}>Open motion controls →</a>
+				</aside>{/if}
 		</div>
 	{/if}</AppShell
 >
 <CancelDialog
 	available={ready && updates.available}
-	targetsAvailable={ready}
+	targetsAvailable={ready && updates.available}
+	unavailableReason="Wait for fresh printer status before stopping the simulation."
 	bind:open={stopOpen}
 	bedTarget={snapshot.heaters.bed.target}
 	nozzleTarget={snapshot.heaters.nozzle.target}
@@ -625,27 +537,31 @@
 	></Dialog.Root
 >
 
+{#snippet offsetSummary()}
+	<dl class="offset-summary">
+		<div>
+			<dt>Applied in this process</dt>
+			<dd><strong>{offsetLabel(calibration.appliedOffset)}</strong></dd>
+		</div>
+		<div>
+			<dt>Saved simulator default</dt>
+			<dd><strong>{offsetLabel(calibration.savedOffset)}</strong></dd>
+		</div>
+	</dl>
+{/snippet}
+
 <style>
 	.calibration-page {
 		--page-content-max: 75rem;
 		display: grid;
 		gap: 1.2rem;
 	}
-	header {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 1rem;
+	.calibration-page > header {
+		margin-bottom: 0;
 	}
 	header p {
-		max-width: 600px;
-	}
-	.mode-badge {
-		color: var(--accent);
-		background: var(--accent-soft);
-		padding: 0.6rem 0.8rem;
-		border-radius: 9px;
-		font-size: 0.8rem;
+		max-width: 44rem;
+		margin-top: 0.35rem;
 	}
 	.scope-note,
 	.fine-hint {
@@ -660,42 +576,26 @@
 		background: var(--surface);
 		font-size: 0.85rem;
 	}
-	.action-status {
-		font-size: 0.85rem;
-		color: var(--accent);
-	}
 	.offset-summary {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		gap: 1rem;
-	}
-	.offset-summary span,
-	.offset-summary strong {
-		display: block;
-	}
-	.offset-summary span {
-		font-size: 0.8rem;
-		color: var(--muted);
-		margin-bottom: 0.5rem;
-	}
-	.offset-summary strong {
-		font-size: 1.4rem;
-		font-variant-numeric: tabular-nums;
-	}
-	.offset-summary p {
-		grid-column: 1 / -1;
-		font-size: 0.8rem;
+		gap: 0.65rem 1rem;
+		padding: 0.75rem 1rem;
 		margin: 0;
+		border: 1px solid var(--border);
+		border-radius: 10px;
 	}
+	.finish .offset-summary {
+		margin-top: 1rem;
+	}
+	.offset-summary dt,
 	.session-notice {
-		display: flex;
-		justify-content: space-between;
-		gap: 0.7rem;
-		flex-wrap: wrap;
-		font-size: 0.9rem;
-	}
-	.session-notice small {
+		font-size: 0.85rem;
 		color: var(--muted);
+	}
+	.offset-summary dd {
+		margin: 0.2rem 0 0;
+		font-variant-numeric: tabular-nums;
 	}
 	.workflow {
 		display: grid;
@@ -724,78 +624,6 @@
 	h3 {
 		font-size: 1.3rem;
 		margin: 0 0 0.6rem;
-	}
-	.adjustment {
-		display: grid;
-		grid-template-columns: 1.1fr 1fr;
-		gap: 1.5rem;
-	}
-	.increments {
-		border: 0;
-		padding: 0;
-		margin: 1.4rem 0;
-	}
-	legend {
-		font-size: 0.85rem;
-		margin-bottom: 0.6rem;
-	}
-	.increments div {
-		display: flex;
-		padding: 4px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-	}
-	.increments button {
-		flex: 1;
-		border: 0;
-		background: transparent;
-		color: var(--muted);
-		padding: 0.65rem 0.3rem;
-		border-radius: 7px;
-		font-size: 0.8rem;
-		cursor: pointer;
-	}
-	.increments .chosen {
-		background: var(--accent);
-		color: white;
-	}
-	.adjust-buttons {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 0.8rem;
-	}
-	.clearance {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		justify-content: center;
-		gap: 0.5rem;
-		padding: 1rem;
-		background: var(--surface);
-		border-radius: 15px;
-	}
-	.clearance svg {
-		max-width: 320px;
-		width: 100%;
-		color: var(--muted);
-	}
-	svg text {
-		font-size: 11px;
-		fill: var(--muted);
-	}
-	.clearance strong {
-		font-size: 2rem;
-		font-variant-numeric: tabular-nums;
-	}
-	.clearance span {
-		color: var(--accent);
-		font-size: 0.85rem;
-	}
-	.clearance small {
-		color: var(--muted);
-		text-align: center;
-		font-size: 0.75rem;
 	}
 	.step-actions {
 		grid-column: 1 / -1;
@@ -936,11 +764,9 @@
 		font-size: 0.85rem;
 	}
 	@media (max-width: 700px) {
-		header {
-			flex-direction: column;
-			align-items: start;
+		.calibration-page {
+			gap: 0.85rem;
 		}
-		.adjustment,
 		.layer-samples,
 		.finish-options {
 			grid-template-columns: 1fr;
@@ -949,16 +775,9 @@
 			font-size: 0.75rem;
 			padding: 0.6rem 0.4rem;
 		}
-		.offset-summary strong {
-			font-size: 1.1rem;
-		}
 		.step-actions button,
 		.session-exit button {
 			width: 100%;
-		}
-		.adjust-buttons .button {
-			font-size: 0.8rem;
-			padding: 0.75rem 0.5rem;
 		}
 	}
 </style>

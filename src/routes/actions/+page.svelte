@@ -2,7 +2,7 @@
 	import JobInterventions from '#lib/components/JobInterventions.svelte';
 	import AppShell from '#lib/components/AppShell.svelte';
 	import ActionForm from '#lib/components/ActionForm.svelte';
-	let { data, form } = $props();
+	let { data } = $props();
 	let coolBed = $state('true'),
 		coolNozzle = $state('true'),
 		confirmed = $state(false);
@@ -11,8 +11,6 @@
 <svelte:head><title>Review printer action · Perilune</title></svelte:head>
 <AppShell active="Controls"
 	><div class="result page-frame serif">
-		{#if form?.message}<h1>Action not submitted</h1>
-			<p role="alert">{form.message}</p>{/if}
 		{#if data.review}<h1>
 				{data.review.intent === 'cancel' ? 'Stop this print?' : 'Start this print?'}
 			</h1>
@@ -21,25 +19,25 @@
 					inspection={data.review.manualInterventions}
 				/>{/if}
 			<ActionForm
-				printAccount={data.user?.id}
+				accountId={data.user!.id}
 				fields={data.review.intent === 'cancel'
 					? { intent: 'cancel', filename: data.review.filename, runId: data.review.runId }
 					: { intent: 'start', fileId: data.review.fileId }}
-				>{#snippet children({ pending, uncertain })}
+				>{#snippet children({ pending, uncertain, name })}
 					{#if data.review.intent === 'cancel'}<label
-							>Nozzle after stopping<select name="coolNozzle" bind:value={coolNozzle}
+							>Nozzle after stopping<select name={name('coolNozzle')} bind:value={coolNozzle}
 								><option value="true">Cool down</option><option value="false">Keep heated</option
 								></select
 							></label
 						><label
-							>Bed after stopping<select name="coolBed" bind:value={coolBed}
+							>Bed after stopping<select name={name('coolBed')} bind:value={coolBed}
 								><option value="true">Cool down</option><option value="false">Keep heated</option
 								></select
 							></label
 						><label
 							><input
 								type="checkbox"
-								name="confirmed"
+								name={name('confirmed')}
 								value="true"
 								bind:checked={confirmed}
 								required

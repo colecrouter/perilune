@@ -4,7 +4,7 @@
 	import MotionControls from '#lib/components/MotionControls.svelte';
 	import { liveConnection } from '#lib/client/live-connection.svelte.js';
 	import { onMount } from 'svelte';
-	import { getPrinter, submitAction } from '../printer.remote.js';
+	import { getPrinter, reconcilePrinterAction, submitAction } from '../printer.remote.js';
 	let { data } = $props();
 	const printer = liveQuery(getPrinter);
 	const initial = $derived(data.initial!.printer);
@@ -22,13 +22,16 @@
 			<h1>Printer controls</h1>
 			{#if data.user?.role !== 'viewer'}<a href="/filament">Filament-change setup →</a>{/if}
 		</header>
-		<MotionControls
-			progressive
-			{snapshot}
-			transportConnected={updates.available}
-			canOperate={data.user?.role !== 'viewer'}
-			onSubmit={(command) => submitAction({ id: crypto.randomUUID(), command })}
-		/>
+		{#key data.user?.id}
+			<MotionControls
+				{snapshot}
+				transportConnected={updates.available}
+				canOperate={data.user?.role !== 'viewer'}
+				accountId={data.user?.id}
+				onSubmit={(command, id) => submitAction({ id, command, accountId: data.user!.id })}
+				onCheckReceipt={(id) => reconcilePrinterAction({ id, accountId: data.user!.id })}
+			/>
+		{/key}
 	</div></AppShell
 >
 

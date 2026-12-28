@@ -1,19 +1,13 @@
-import { error, json } from '@sveltejs/kit';
-import type { RequestEvent } from '@sveltejs/kit';
+import { error, json, type RequestEvent } from '@sveltejs/kit';
 import { Effect } from 'effect';
-import { JobService } from '#lib/server/job-service.js';
-import { slicerStart } from '#lib/server/slicer-http.js';
+import { SlicerAccess } from '#lib/server/slicer-http.js';
+import { Uploads } from '#lib/server/capabilities.js';
 import { sameOrigin } from '#lib/server/auth/index.js';
-import { runtime } from '#lib/server/runtime.js';
+import { Slicer } from '#lib/server/scopes.js';
 
-export async function POST(event: RequestEvent) {
-	if (event.request.headers.has('Origin')) sameOrigin(event.request);
-	const token = event.request.headers.get('X-Api-Key');
-	if (!token) error(401, 'Supply a Perilune slicer key.');
-	const jobs = await runtime.runPromise(JobService);
-	const key = await runtime.runPromise(jobs.printKey(token));
-	if (!key) error(401, 'Invalid or expired slicer key.');
-	if (!key.canPrint)
+const startPrint = Slicer.handler(function* (event: RequestEvent) {
+	const { start } = yield* SlicerAccess;
+	if (!start)
 		return json(
 			{
 				error: {
@@ -24,9 +18,9 @@ export async function POST(event: RequestEvent) {
 			},
 			{ status: 403 }
 		);
-	const bytes = await runtime.runPromise(
-		jobs.readBody(event.request, event.request.signal, 4096).pipe(Effect.result)
-	);
+	const bytes = yield* (yield* Uploads)
+		.readBody(event.request, event.request.signal, 4096)
+		.pipe(Effect.result);
 	if (bytes._tag === 'Failure') error(400, 'Invalid print request.');
 	let body: unknown;
 	try {
@@ -41,7 +35,12 @@ export async function POST(event: RequestEvent) {
 		typeof body.filename !== 'string'
 	)
 		error(400, 'Supply a G-code filename.');
-	const receipt = await slicerStart(token, body.filename, event.request.signal);
+	const receipt = yield* start(body.filename);
 	if (receipt instanceof Response) return receipt;
 	return json({ result: 'ok', perilune: { receiptId: receipt.id, status: receipt.status } });
+});
+
+export function POST(event: RequestEvent) {
+	if (event.request.headers.has('Origin')) sameOrigin(event.request);
+	return startPrint(event);
 }

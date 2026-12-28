@@ -16,6 +16,14 @@ retries are safe. Rename a changed file before uploading; overwriting is not
 supported. A file in an active/pending print cannot be removed. Library contents
 and observed history persist in the configured database.
 
+## Following the active file (unreleased)
+
+The print summary stays above the library while a job runs or pauses. Selecting
+the file shows **Current print file**. Removal is disabled while the file is
+in use. **Recent prints** lists runs after they end, so it cannot show stale
+progress for a job you just resumed. Failed or unconfirmed starts stay visible.
+Use **Review printer activity** to inspect earlier commands.
+
 ## Browsing the library
 
 Desktop uses a TanStack table with optional columns for material, estimated time,

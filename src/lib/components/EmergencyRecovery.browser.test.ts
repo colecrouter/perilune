@@ -98,9 +98,7 @@ test('a new emergency resets inspection acknowledgement and submission identity 
 	});
 	await acknowledgement.click();
 	await expect.element(acknowledgement).toBeChecked();
-	const oldId = (
-		document.querySelector('form[action="/safety"] input[name="id"]') as HTMLInputElement
-	).value;
+	const oldId = (document.querySelector('form input[name^="id/"]') as HTMLInputElement).value;
 	await screen.rerender({
 		snapshot: {
 			...snapshot,
@@ -111,7 +109,7 @@ test('a new emergency resets inspection acknowledgement and submission identity 
 		}
 	});
 	await expect.element(acknowledgement).not.toBeChecked();
-	expect(
-		(document.querySelector('form[action="/safety"] input[name="id"]') as HTMLInputElement).value
-	).not.toBe(oldId);
+	expect((document.querySelector('form input[name^="id/"]') as HTMLInputElement).value).not.toBe(
+		oldId
+	);
 });

@@ -1,3 +1,4 @@
+import { actionPending } from './pending-action.js';
 import { safetyReason } from './safety.js';
 import { CommandRejected } from './errors.js';
 import type { PrinterSnapshot } from './printer.js';
@@ -57,10 +58,7 @@ export function motionReason(
 	if (state.motion.calibration)
 		return 'Calibration owns the movement controls. Finish or cancel that workflow first.';
 	if (state.motion.busy !== false) return 'The printer is busy or movement readiness is unknown.';
-	if (
-		includePending &&
-		state.actions.some((action) => action.status === 'queued' || action.status === 'sending')
-	)
+	if (includePending && actionPending(state))
 		return 'Another action is pending. Wait for it to finish.';
 	for (const axis of required) {
 		if (!state.motion.limits[axis]) return `${axis.toUpperCase()} travel limits are unavailable.`;

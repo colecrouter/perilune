@@ -1,6 +1,11 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import ActionForm from './ActionForm.svelte';
+	import {
+		emergencyStop,
+		reviewSafety,
+		submitSafetyAction
+	} from '../../routes/safety/safety.remote.js';
 	import type { ActionRecord, PrinterSnapshot } from '#lib/domain/printer.js';
 	let {
 		intent,
@@ -63,7 +68,7 @@
 	<ActionForm
 		{onAccepted}
 		{receipts}
-		action="/safety"
+		form={reviewSafety}
 		receiptBase="/safety"
 		fields={{
 			intent: 'review',
@@ -71,9 +76,9 @@
 				snapshot.safety?.actions.find((a) => a.status === 'unknown' && !a.reviewedAt)?.id ?? ''
 		}}
 	>
-		{#snippet children({ pending, uncertain })}<label
-				><input type="checkbox" name="confirmed" value="true" required /> I have inspected the printer
-				and resolved the hazard</label
+		{#snippet children({ pending, uncertain, name })}<label
+				><input type="checkbox" name={name('confirmed')} value="true" required /> I have inspected the
+				printer and resolved the hazard</label
 			>
 			<div class="dialog-actions">
 				{@render dismiss?.()}<button class="button primary" disabled={pending || uncertain}
@@ -96,12 +101,18 @@
 	{#if intent !== 'emergency'}<p>
 			The original uncertain action stays locked and will never be replayed.
 		</p>{/if}
-	<ActionForm {onAccepted} {receipts} action="/safety" receiptBase="/safety" {fields}>
-		{#snippet children({ pending, uncertain })}
+	<ActionForm
+		{onAccepted}
+		{receipts}
+		form={intent === 'emergency' ? emergencyStop : submitSafetyAction}
+		receiptBase="/safety"
+		{fields}
+	>
+		{#snippet children({ pending, uncertain, name })}
 			{#if intent === 'restart'}<label
-					><input type="checkbox" name="confirmed" value="true" required /> I have inspected the printer,
-					resolved the hazard, and want to restart firmware</label
-				>{:else}<input type="hidden" name="confirmed" value="true" />{/if}
+					><input type="checkbox" name={name('confirmed')} value="true" required /> I have inspected the
+					printer, resolved the hazard, and want to restart firmware</label
+				>{:else}<input type="hidden" name={name('confirmed')} value="true" />{/if}
 			<div class="dialog-actions">
 				{@render dismiss?.()}<button
 					class={intent === 'emergency' ? 'button danger' : 'button primary'}

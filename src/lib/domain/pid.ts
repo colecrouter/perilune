@@ -1,3 +1,4 @@
+import { actionPending } from './pending-action.js';
 import { Schema } from 'effect';
 import type { PrinterSnapshot } from './printer.js';
 import { safetyReason } from './safety.js';
@@ -74,8 +75,7 @@ export function pidReason(
 		return 'Stop or finish the current print before tuning a heater.';
 	if (state.motion.busy !== false || state.motion.calibration || pidActive(state.pid))
 		return 'Another movement or calibration owns the printer.';
-	if (checkPending && state.actions.some((action) => ['queued', 'sending'].includes(action.status)))
-		return 'Wait for the pending action to finish.';
+	if (checkPending && actionPending(state)) return 'Wait for the pending action to finish.';
 	if (state.heaters.nozzle.target !== 0 || state.heaters.bed.target !== 0)
 		return 'Turn off both heater targets before starting calibration.';
 	if (state.mode === 'moonraker' && state.liveMesh?.pendingConfig)

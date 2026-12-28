@@ -10,7 +10,7 @@
 		getPrinter,
 		getDashboard,
 		submitAction,
-		reconcilePrintAction
+		reconcilePrinterAction
 	} from '../../routes/printer.remote.js';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
 	import PrinterLockNotices from './PrinterLockNotices.svelte';
@@ -43,6 +43,7 @@
 /><PrinterLockNotices
 	snapshot={current}
 	role={page.data.user?.role}
+	pathname={page.url.pathname}
 	suppressFilamentChange={Boolean(activePrint)}
 />{#if current}<PrintNotice
 		snapshot={current}
@@ -53,7 +54,7 @@
 		role={page.data.user?.role}
 		userId={page.data.user?.id ?? ''}
 		submitStop={submitAction}
-		reconcile={(id, accountId) => reconcilePrintAction({ id, accountId })}
+		reconcile={(id, accountId) => reconcilePrinterAction({ id, accountId })}
 	/>{/if}<ActionNotices
 	snapshot={current}
 	dismissNotices={async (ids) => {

@@ -1,4 +1,4 @@
-import { appRequest, remoteArgument, decodeRemote } from './smoke-remote-helper.mjs';
+import { remoteCommand, remoteArgument, decodeRemote } from './smoke-remote-helper.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
@@ -19,7 +19,8 @@ await new Promise((resolve) => upstream.once('listening', resolve));
 upstream.on('connection', (socket) => {
 	sockets.push(socket);
 	socket.on('message', (bytes) => {
-		const request = JSON.parse(bytes.toString());
+		assert.ok(Buffer.isBuffer(bytes));
+		const request = JSON.parse(bytes.toString('utf8'));
 		methods.push(request.method);
 		const results = {
 			'server.connection.identify': {},
@@ -60,7 +61,6 @@ async function start(port, live = false) {
 		filename = join(directory, `${port}.sqlite`);
 	const child = spawn(process.execPath, ['scripts/server.mjs'], {
 		env: {
-			...process.env,
 			HOST: '127.0.0.1',
 			PORT: String(port),
 			PERILUNE_ORIGIN: base,
@@ -111,7 +111,7 @@ try {
 	const command = await submitted;
 	await page.getByText('Simulator · completed', { exact: true }).waitFor();
 	await second.getByText('Simulator · completed', { exact: true }).waitFor();
-	const replay = await appRequest(sim.context.request, 'POST', command.url(), {
+	const replay = await sim.context.request.post(command.url(), {
 		headers: { Origin: sim.base, 'Content-Type': command.headers()['content-type'] },
 		data: command.postData()
 	});
@@ -164,16 +164,14 @@ try {
 	);
 	await page.screenshot({ path: 'test-results/console-submit-mobile.png' });
 	assert.equal(await composer.inputValue(), 'unfinished draft');
-	const invitation = await appRequest(
+	const invitation = await remoteCommand(
 		sim.context.request,
-		'POST',
-		sim.base + '/api/account/invite',
-		{
-			headers: { Origin: sim.base },
-			data: { role: 'viewer' }
-		}
+		sim.base,
+		'account',
+		'inviteAccount',
+		{ role: 'viewer' }
 	);
-	const { url } = await invitation.json();
+	const { url } = invitation.value;
 	const viewer = await browser.newContext({ serviceWorkers: 'block' });
 	const viewerPage = await viewer.newPage();
 	await viewerPage.goto(url);
@@ -203,7 +201,7 @@ try {
 	assert.deepEqual(decodeRemote(enrollmentResult.data), { ok: true });
 	await viewerPage.waitForURL('**/login?created=1');
 	await viewerPage.getByRole('heading', { name: 'Welcome back' }).waitFor();
-	const login = await appRequest(viewer.request, 'POST', sim.base + '/api/auth/sign-in/email', {
+	const login = await viewer.request.post(sim.base + '/api/auth/sign-in/email', {
 		headers: { Origin: sim.base },
 		data: { email: 'console-viewer@example.test', password: 'fixture-viewer-password' }
 	});
@@ -211,12 +209,12 @@ try {
 	await viewerPage.goto(sim.base + '/console');
 	await viewerPage.getByRole('heading', { name: 'Operator access required' }).waitFor();
 	assert.ok(!(await viewerPage.content()).includes('Deliberate simulator failure'));
-	const forbidden = await appRequest(viewer.request, 'POST', command.url(), {
+	const forbidden = await viewer.request.post(command.url(), {
 		headers: { Origin: sim.base, 'Content-Type': command.headers()['content-type'] },
 		data: command.postData()
 	});
 	assert.equal((await forbidden.json()).error.status, 403);
-	const csrf = await appRequest(sim.context.request, 'POST', command.url(), {
+	const csrf = await sim.context.request.post(command.url(), {
 		headers: { Origin: 'https://evil.example', 'Content-Type': command.headers()['content-type'] },
 		data: command.postData()
 	});

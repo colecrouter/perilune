@@ -21,9 +21,11 @@ import {
 } from './config-service.js';
 import { PrinterService } from './printer-service.js';
 import { migrate } from './migrations.js';
+import { holdsConfiguration, mayReviewRepair } from '#lib/domain/config-application.js';
 import { checkConfigChange, validConfigPath } from '#lib/domain/configuration.js';
 import type {
 	ApplyConfiguration,
+	ExternalFileReview,
 	SavePendingConfiguration,
 	PendingConfigurationReview,
 	ConfigApplication,
@@ -53,6 +55,10 @@ export class ConfigurationApplicationService extends Context.Service<
 			actor: ConfigActor
 		) => Effect.Effect<string, ConfigurationError>;
 		check: (id: string, actor: ConfigActor) => Effect.Effect<ConfigApplication, ConfigurationError>;
+		acceptExternal: (
+			review: ExternalFileReview,
+			actor: ConfigActor
+		) => Effect.Effect<ConfigApplication, ConfigurationError>;
 	}
 >()('perilune/ConfigurationApplicationService') {}
 interface Row {
@@ -64,6 +70,49 @@ interface Row {
 	after_text: string;
 	expires_at: number;
 }
+// Never hold SQLite's writer across Moonraker requests. Bound the age of
+// preflight observations instead, including time spent waiting for the writer.
+const reviewWindowMs = 5_000;
+const fileMatch = (text: string, row: Row) =>
+	text === row.after_text
+		? 'submitted-file'
+		: text === row.before_text
+			? 'previous-file'
+			: 'external-edit';
+// Alpha.2 produced three types of error row. Startup failures had a string
+// diagnostic (sometimes empty), checks encoded a snapshot match in the message,
+// and worker failures before the first dispatch kept a null diagnostic.
+// Normalize once on startup so all readers use the same structured outcome.
+function upgradeLegacyFailure(record: ConfigApplication, history: ConfigApplication[]) {
+	if (record.phase !== 'error' || record.outcomeReason) return false;
+	if (
+		record.message ===
+		'Saved bytes match this operation. A fresh successful restart has not been verified. You can restore the previous file.'
+	) {
+		record.outcomeReason = 'submitted-file';
+		record.writeVerified = true;
+	} else if (
+		record.message ===
+		'The previous file is currently on disk. No command was replayed. Review printer state before continuing.'
+	) {
+		record.outcomeReason = 'previous-file';
+		// An earlier upload may have been verified before an external restore.
+		record.writeVerified = false;
+	} else if (record.diagnostic === null) {
+		const original = history.find((entry) => entry.id === record.revertOf);
+		if (record.mode === 'revert' && (!original || holdsConfiguration(original))) {
+			// The refused restore cannot settle the preceding change.
+			record.phase = 'unknown';
+		} else {
+			record.outcomeReason = 'not-dispatched';
+			record.writeVerified = false;
+		}
+	} else if (record.diagnostic?.trim()) return false;
+	if (record.diagnostic !== null && !record.diagnostic?.trim())
+		record.diagnostic = 'Klipper reported a startup error.';
+	return true;
+}
+
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const failure = (message: string) => new ConfigurationError({ message });
 const authorize = (actor: ConfigActor) => {
@@ -122,6 +171,48 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 					updatedAt: Date.now()
 				}))
 			);
+		// Keep the admission gate until both the durable decision and its in-memory
+		// lock have been published. Cancellation during the preceding reads is safe.
+		const finishCheck =
+			(actor: ConfigActor) =>
+			({
+				record,
+				changed,
+				guard
+			}: {
+				record: ConfigApplication;
+				changed: boolean;
+				guard?: { epoch: number; until: number };
+			}) => {
+				if (!changed) return Effect.succeed(record);
+				const denied = failure('An authorized owner account is required.');
+				const verify = Effect.suspend(() => {
+					if (!actor.authorized()) return Effect.fail(denied);
+					if (guard && performance.now() >= guard.until)
+						return Effect.fail(
+							failure('The file and printer checks expired. Review the current file again.')
+						);
+					if (guard && !interlock.allows(guard.epoch))
+						return Effect.fail(failure('Printer safety changed. Review the file again.'));
+					return Effect.void;
+				});
+				return sql
+					.withTransaction(
+						Effect.gen(function* () {
+							yield* verify;
+							yield* sql`UPDATE config_applications SET record=${JSON.stringify(record)} WHERE id=${record.id}`;
+							yield* verify;
+						})
+					)
+					.pipe(
+						Effect.mapError(convert),
+						Effect.andThen(() => Effect.promise(() => busy(holdsConfiguration(record)))),
+						Effect.andThen(() =>
+							actor.authorized() ? Effect.succeed(record) : Effect.fail(denied)
+						),
+						Effect.uninterruptible
+					);
+			};
 		const call = async (
 			path: string,
 			signal: AbortSignal,
@@ -217,28 +308,36 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 				pending?: string;
 			};
 		const matchesTarget = (row: Row) => recordOf(row).target === target;
-		const starting = yield* Effect.tryPromise({ try: readRows, catch: convert });
-		for (const row of starting) {
-			const record = recordOf(row);
+		const starting = (yield* Effect.tryPromise({ try: readRows, catch: convert })).map(recordOf);
+		// Upgrade the original outcome before a failed restore that references it.
+		for (const record of starting.toReversed()) {
 			if (pending(record)) {
 				record.phase = 'unknown';
 				record.message =
-					'Perilune restarted during this operation. No upload or restart was replayed. Check the saved bytes and printer state before recovery.';
+					'Perilune restarted before the result was known. Check the saved file and printer status. Nothing was retried automatically.';
 				record.updatedAt = Date.now();
-				yield* Effect.tryPromise({ try: () => write(record), catch: convert });
-			}
+			} else if (!upgradeLegacyFailure(record, starting)) continue;
+			yield* Effect.tryPromise({ try: () => write(record), catch: convert });
 		}
-		if (
-			starting[0] &&
-			matchesTarget(starting[0]) &&
-			(pending(recordOf(starting[0])) || recordOf(starting[0]).phase === 'unknown')
-		)
+		if (starting[0]?.target === target && holdsConfiguration(starting[0]))
 			yield* Effect.tryPromise({ try: () => busy(true), catch: convert });
-		let work: { row: Row; actor: ConfigActor; epoch: number } | null = null;
+		let work: { row: Row; actor: ConfigActor; epoch: number; recovering: boolean } | null = null;
 		const execute = (job: NonNullable<typeof work>, signal: AbortSignal) =>
 			(async () => {
 				const record = recordOf(job.row);
 				let attempted = false;
+				const checkExpiry = () => {
+					if (Date.now() >= job.row.expires_at)
+						throw failure('This operation expired before dispatch. Review a fresh request.');
+				};
+				const beginDispatch = () => {
+					if (!interlock.allows(job.epoch)) return false;
+					authorize(job.actor);
+					// A restore can start with a restart. An acknowledged upload already started the operation.
+					if (!attempted) checkExpiry();
+					attempted = true;
+					return true;
+				};
 				const update = async (phase: ConfigApplication['phase'], message: string) => {
 					record.phase = phase;
 					record.message = message;
@@ -247,8 +346,7 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 				};
 				try {
 					authorize(job.actor);
-					if (Date.now() >= job.row.expires_at)
-						throw failure('This operation expired before dispatch. Review a fresh request.');
+					checkExpiry();
 					const freshPending = await idle(
 						signal,
 						record.mode === 'revert',
@@ -304,18 +402,11 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 								record.pending
 						)
 							throw failure('Pending settings changed or the review expired. No restart was sent.');
-						authorize(job.actor);
-						attempted = true;
-						await call(
-							'/printer/restart',
-							signal,
-							{ method: 'POST' },
-							() => interlock.allows(job.epoch) && job.actor.authorized()
-						);
+						await call('/printer/restart', signal, { method: 'POST' }, beginDispatch);
 					} else if (record.mode === 'calibration') {
 						await update(
 							'restarting',
-							'Reviewed pending settings snapshotted. Requesting SAVE_CONFIG once and verifying saved bytes and fresh startup.'
+							'Saving the reviewed settings and waiting for Klipper to restart.'
 						);
 						const latest = await idle(signal, false, true);
 						if (
@@ -326,7 +417,6 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 							throw failure(
 								'Pending settings changed or the review expired before dispatch. No save was sent.'
 							);
-						attempted = true;
 						await call(
 							'/printer/gcode/script',
 							signal,
@@ -335,7 +425,7 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 								headers: { 'Content-Type': 'application/json' },
 								body: JSON.stringify({ script: 'SAVE_CONFIG' })
 							},
-							() => interlock.allows(job.epoch) && job.actor.authorized()
+							beginDispatch
 						);
 					} else {
 						const form = new FormData();
@@ -345,31 +435,21 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 						if (parts.length) form.set('path', parts.join('/'));
 						form.set('file', new Blob([job.row.after_text], { type: 'text/plain' }), name);
 						if (job.row.before_text !== job.row.after_text) {
-							attempted = true;
 							await call(
 								'/server/files/upload',
 								signal,
 								{ method: 'POST', body: form },
-								() => interlock.allows(job.epoch) && job.actor.authorized()
+								beginDispatch
 							);
 						}
 						const saved = await Effect.runPromise(files.read(record.path, job.actor));
 						if (saved.text !== job.row.after_text)
-							throw failure('Uploaded bytes could not be verified. No restart was sent.');
+							throw failure('Could not verify the saved file. Klipper was not asked to restart.');
 						record.writeVerified = true;
-						await update(
-							'restarting',
-							'File bytes verified. Requesting Klipper restart and waiting for a fresh startup.'
-						);
+						await update('restarting', 'File saved. Waiting for Klipper to restart.');
 						authorize(job.actor);
 						await idle(signal, record.mode === 'revert');
-						attempted = true;
-						await call(
-							'/printer/restart',
-							signal,
-							{ method: 'POST' },
-							() => interlock.allows(job.epoch) && job.actor.authorized()
-						);
+						await call('/printer/restart', signal, { method: 'POST' }, beginDispatch);
 					}
 					let transitioned = false;
 					const deadline = Date.now() + (options.verifyMs ?? 45000);
@@ -384,7 +464,7 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 								(transitioned || record.mode !== 'revert')
 							) {
 								record.diagnostic = String(
-									state.state_message ?? 'Klipper reported a startup error.'
+									state.state_message || 'Klipper reported a startup error.'
 								).slice(0, 32768);
 								await update(
 									'error',
@@ -392,7 +472,6 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 										? 'Klipper reported a startup error after discarding. The saved file was not changed; inspect the diagnostic.'
 										: 'File saved, but Klipper reported an error. Review the diagnostic or restore the previous file.'
 								);
-								await busy(false);
 								return;
 							}
 							if (state.state === 'startup') transitioned = true;
@@ -434,16 +513,24 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 						});
 					}
 					throw failure(
-						'The restart outcome could not be verified. The operation will not be replayed. Check printer state and saved bytes before recovery.'
+						'Klipper did not confirm a fresh startup. Check the printer and saved file before continuing.'
 					);
 				} catch (cause) {
+					// A refused restore still leaves the preceding operation unresolved.
+					const unresolved = attempted || job.recovering;
+					if (!unresolved) {
+						record.outcomeReason = 'not-dispatched';
+						record.writeVerified = false;
+					}
 					await update(
-						attempted ? 'unknown' : 'error',
-						cause instanceof Error
+						unresolved ? 'unknown' : 'error',
+						cause instanceof ConfigurationError
 							? cause.message
-							: 'Configuration operation failed. Check its recorded outcome.'
+							: attempted
+								? 'Perilune lost contact during the change. Check the printer and saved file before trying again.'
+								: 'Could not verify the printer and file before applying the change. Check the connection and try again.'
 					);
-					if (!attempted) await busy(false);
+					if (!unresolved) await busy(false);
 				}
 			})();
 		yield* Effect.tryPromise({
@@ -501,6 +588,7 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 								throw failure('Supply a unique operation ID and explicitly confirm restart.');
 							const fingerprint = hash(JSON.stringify(request));
 							const rows = await readRows();
+							authorize(actor);
 							const duplicate = rows.find((row) => row.id === request.id);
 							if (duplicate) {
 								if (!matchesTarget(duplicate))
@@ -515,8 +603,12 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 								throw failure(
 									'Another configuration operation is pending. There is no waiting queue.'
 								);
-							if (rows[0] && matchesTarget(rows[0]) && recordOf(rows[0]).phase === 'unknown')
+							const latest = rows[0] && matchesTarget(rows[0]) ? recordOf(rows[0]) : null;
+							if (latest?.phase === 'unknown')
 								throw failure('Check the unknown outcome before submitting another operation.');
+							const recovering = !!latest && holdsConfiguration(latest);
+							if (recovering && !('revertOf' in request))
+								throw failure('Finish configuration recovery before submitting another operation.');
 							let path: string,
 								before: string,
 								after: string,
@@ -528,6 +620,7 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 									!original ||
 									!matchesTarget(original) ||
 									rows[0]?.id !== original.id ||
+									recordOf(original).phase === 'reviewed' ||
 									(!recordOf(original).writeVerified && recordOf(original).mode !== 'revert') ||
 									(recordOf(original).mode === 'revert' && recordOf(original).phase === 'ready')
 								)
@@ -601,7 +694,7 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 									const blocked =
 										interlock.halted ||
 										Boolean(safetyReason(state.safety)) ||
-										state.configurationBusy ||
+										(state.configurationBusy && !recovering) ||
 										state.liveRecovery != null ||
 										liveZActive(state.liveZ) ||
 										(!failedStartup && state.motion.calibration) ||
@@ -678,11 +771,12 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 										})
 									)
 								);
-								work = { row, actor, epoch: interlock.epoch };
+								work = { row, actor, epoch: interlock.epoch, recovering };
 							} catch (cause) {
-								await busy(false);
+								await busy(recovering);
 								throw cause;
 							}
+							authorize(actor);
 							return record;
 						},
 						catch: convert
@@ -693,59 +787,125 @@ export const ConfigurationApplicationServiceLive = Layer.effect(
 				Effect.tryPromise({
 					try: async () => {
 						authorize(actor);
-						const row = (await readRows()).find((r) => r.id === id);
-						if (!row) throw failure('Snapshot is no longer available.');
+						const rows = await readRows();
 						authorize(actor);
+						const row = rows.find((r) => r.id === id);
+						if (!row) throw failure('Snapshot is no longer available.');
 						return side === 'before' ? row.before_text : row.after_text;
 					},
 					catch: convert
 				}),
+			// Close an external repair locally. This cannot certify the original
+			// restart, replace either snapshot, or dispatch a printer operation.
+			acceptExternal: (review, actor) =>
+				gate.withPermits(1)(
+					Effect.tryPromise({
+						try: async (signal) => {
+							authorize(actor);
+							const { id, expectedVersion, confirmedReview } = review;
+							if (confirmedReview !== true || !expectedVersion)
+								throw failure('Review the current file before finishing recovery.');
+							const [row] = await readRows();
+							authorize(actor);
+							if (work || !row || row.id !== id || !matchesTarget(row))
+								throw failure('Choose the latest recovery operation.');
+							const record = recordOf(row);
+							if (record.phase === 'reviewed' && record.externalReview?.version === expectedVersion)
+								return { record, changed: false };
+							if (!mayReviewRepair(record))
+								throw failure('Check the saved file for outside changes first.');
+							const guard = { epoch: interlock.epoch, until: performance.now() + reviewWindowMs };
+							const config = await idle(signal, false);
+							if (!pendingCleared(config))
+								throw failure('Check pending calibration settings before finishing recovery.');
+							const server = await call('/server/info', signal);
+							if (server?.klippy_state !== 'ready')
+								throw failure(
+									'Wait for Moonraker to report Klipper ready before finishing recovery.'
+								);
+							const current = await Effect.runPromise(files.read(record.path, actor), { signal });
+							if (current.version !== expectedVersion)
+								throw failure(
+									'The saved file changed. Check the printer and review the file again.'
+								);
+							// A newly reviewed revision may match a different snapshot. Classify
+							// the bytes the owner actually reviewed, after the exact version check.
+							record.outcomeReason = fileMatch(current.text, row);
+							record.phase = 'reviewed';
+							record.externalReview = { version: expectedVersion, owner: actor.id };
+							record.writeVerified = false;
+							record.diagnostic = null;
+							record.updatedAt = Date.now();
+							record.message =
+								'An owner reviewed the saved file and printer. The original restart remains unverified.';
+							return { record, changed: true, guard };
+						},
+						catch: convert
+					}).pipe(Effect.flatMap(finishCheck(actor)))
+				),
 			check: (id, actor) =>
 				gate.withPermits(1)(
 					Effect.tryPromise({
 						try: async (signal) => {
 							authorize(actor);
-							const rows = await readRows(),
-								row = rows[0];
+							const [row] = await readRows();
+							authorize(actor);
 							if (!row || row.id !== id || !matchesTarget(row))
 								throw failure('Choose the latest recovery operation.');
 							const record = recordOf(row);
 							if (pending(record) || work)
 								throw failure('Wait for the active operation to finish.');
-							const current = await Effect.runPromise(files.read(record.path, actor));
+							// A late check must not downgrade a restart already witnessed by the worker.
+							// A fresh read can establish file contents, never a past startup transition.
+							if (
+								record.phase === 'ready' ||
+								record.phase === 'reviewed' ||
+								record.outcomeReason === 'not-dispatched'
+							)
+								return { record, changed: false };
+							const current = await Effect.runPromise(files.read(record.path, actor), { signal });
 							const state = await info(signal);
 							authorize(actor);
 							record.diagnostic = ['error', 'shutdown'].includes(state.state)
-								? String(state.state_message ?? '').slice(0, 32768)
-								: record.diagnostic;
+								? String(state.state_message || 'Klipper reported a startup error.').slice(0, 32768)
+								: null;
+							record.writeVerified = false;
+							delete record.outcomeReason;
 							if (record.mode === 'discard' && current.text === row.before_text) {
 								const latest = await idle(signal, false, true);
+								authorize(actor);
 								record.phase = pendingCleared(latest) ? 'ready' : 'unknown';
-								record.writeVerified = false;
+								if (record.phase === 'unknown') record.outcomeReason = 'pending-settings';
 								record.message = pendingCleared(latest)
-									? 'No pending settings remain and the saved file is unchanged. No restart was replayed.'
-									: 'Pending settings are not verified clear. No restart was replayed; inspect the printer before continuing.';
+									? 'No pending settings remain and the saved file is unchanged.'
+									: 'Check the pending settings on the printer. Perilune could not verify that they were cleared.';
+							} else if (state.state !== 'ready' && !record.diagnostic) {
+								record.writeVerified = current.text === row.after_text;
+								record.phase = 'unknown';
+								record.message =
+									'Wait for Klipper to finish starting, then check the printer and saved file again.';
 							} else if (current.text === row.after_text) {
 								record.writeVerified = true;
 								record.phase = 'error';
 								record.message =
-									'Saved bytes match this operation. A fresh successful restart has not been verified. You can restore the previous file.';
+									'The saved file matches the submitted changes. Perilune could not confirm a fresh Klipper startup.';
 							} else if (current.text === row.before_text) {
 								record.phase = 'error';
 								record.message =
-									'The previous file is currently on disk. No command was replayed. Review printer state before continuing.';
+									'The previous file is still saved. Check printer status before continuing.';
 							} else {
 								record.phase = 'unknown';
+								record.outcomeReason = 'external-edit';
 								record.message =
-									'The file differs from both snapshots. Recovery will not overwrite external edits. Export the snapshots and compare manually.';
+									'The saved file changed outside Perilune. Export both copies and compare them before making changes.';
 							}
+							if (state.state === 'ready' && record.phase === 'error')
+								record.outcomeReason = fileMatch(current.text, row);
 							record.updatedAt = Date.now();
-							await write(record);
-							await busy(record.phase === 'unknown');
-							return record;
+							return { record, changed: true };
 						},
 						catch: convert
-					})
+					}).pipe(Effect.flatMap(finishCheck(actor)))
 				)
 		};
 	})

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vite-plus/test';
-import { page } from 'vite-plus/test/browser';
+import { page, userEvent } from 'vite-plus/test/browser';
 import '#lib/styles.css';
 import { render } from 'vitest-browser-svelte';
 import {
@@ -40,11 +40,17 @@ test('shared status retains progress through reconnect, respects roles, and clea
 		.toHaveAttribute('value', '42');
 	await expect.element(screen.getByText('About 18 min remaining', { exact: true })).toBeVisible();
 	await screen.rerender({ available: false });
-	await expect.element(screen.getByRole('progressbar')).toHaveAttribute('value', '42');
+	await expect.element(screen.getByText('Last known print', { exact: true })).toBeVisible();
+	await expect.element(screen.getByText(/Live updates disconnected/)).toBeVisible();
+	await expect
+		.element(screen.getByRole('progressbar', { name: 'Last known print progress' }))
+		.toHaveAttribute('value', '42');
+	await expect.element(screen.getByText(/min remaining/)).not.toBeInTheDocument();
 	await expect
 		.element(screen.getByRole('button', { name: 'Pause print', exact: true }))
 		.toBeDisabled();
 	await screen.rerender({ available: true, role: 'viewer' });
+	await expect.element(screen.getByText('About 18 min remaining', { exact: true })).toBeVisible();
 	await expect
 		.element(screen.getByRole('button', { name: 'Pause print', exact: true }))
 		.not.toBeInTheDocument();
@@ -56,7 +62,7 @@ test('shared status retains progress through reconnect, respects roles, and clea
 		.element(screen.getByRole('region', { name: 'Print status' }))
 		.not.toBeInTheDocument();
 });
-test('stop review freezes job identity and keeps heater choices through updates', async () => {
+test('stop review keeps choices across reconnects but never transfers them to a new run', async () => {
 	const snapshot = printing();
 	const submitStop = vi.fn().mockResolvedValue({ id: 'receipt' });
 	const screen = await render(PrintNotice, {
@@ -66,35 +72,101 @@ test('stop review freezes job identity and keeps heater choices through updates'
 		submitStop
 	});
 	await screen.getByRole('button', { name: 'Stop print', exact: true }).click();
-	await screen.getByRole('checkbox', { name: 'Cool down bed', exact: true }).click();
+	const bed = screen.getByRole('checkbox', { name: 'Cool down bed', exact: true });
+	const confirm = screen
+		.getByRole('dialog')
+		.getByRole('button', { name: 'Stop print', exact: true });
+	await bed.click();
+	await screen.rerender({ available: false });
+	await expect.element(bed).not.toBeChecked();
+	await expect.element(bed).toBeDisabled();
+	await expect.element(confirm).toBeDisabled();
 	await screen.rerender({
+		available: true,
 		snapshot: {
 			...snapshot,
 			heaters: { ...snapshot.heaters, bed: { current: 60, target: 80 } },
 			job: { ...snapshot.job, progress: 43 }
 		}
 	});
-	await expect
-		.element(screen.getByRole('checkbox', { name: 'Cool down bed', exact: true }))
-		.not.toBeChecked();
+	await expect.element(bed).not.toBeChecked();
+	await expect.element(confirm).toBeEnabled();
+	await expect.element(screen.getByText('The bed will stay heated after stopping.')).toBeVisible();
 	await screen.rerender({ snapshot: { ...snapshot, job: { ...snapshot.job, runId: 'run-b' } } });
-	await expect
-		.element(screen.getByRole('dialog').getByRole('button', { name: 'Stop print', exact: true }))
-		.toBeDisabled();
+	await expect.element(confirm).toBeDisabled();
+	await expect.element(bed).toBeChecked();
 	await expect.element(screen.getByText(/The displayed print changed or ended/)).toBeVisible();
 	expect(submitStop).not.toHaveBeenCalled();
 	await screen.getByRole('button', { name: 'Keep printing', exact: true }).click();
 	await screen.getByRole('button', { name: 'Stop print', exact: true }).click();
-	await screen.getByRole('dialog').getByRole('button', { name: 'Stop print', exact: true }).click();
+	await expect.element(bed).toBeChecked();
+	await confirm.click();
 	expect(submitStop).toHaveBeenCalledWith(
 		expect.objectContaining({
+			accountId: 'owner',
 			command: expect.objectContaining({
 				type: 'cancel',
 				expectedJob: { filename: 'part.gcode', runId: 'run-b' },
-				coolBed: false
+				coolBed: true,
+				coolNozzle: true
 			})
 		})
 	);
+});
+test('Space opens the progressive stop link for a paused job and dismissing clears the choices', async () => {
+	const snapshot = printing();
+	snapshot.job.state = 'paused';
+	const submitStop = vi.fn();
+	const screen = await render(PrintNotice, {
+		snapshot,
+		role: 'owner',
+		userId: 'owner',
+		submitStop
+	});
+	const stop = screen.getByRole('button', { name: 'Stop print', exact: true });
+	await expect
+		.element(stop)
+		.toHaveAttribute('href', '/actions?intent=cancel&filename=part.gcode&runId=run-a');
+	(stop.element() as HTMLAnchorElement).focus();
+	await userEvent.keyboard(' ');
+	const nozzle = screen.getByRole('checkbox', { name: 'Cool down nozzle' });
+	await nozzle.click();
+	await screen.getByRole('button', { name: 'Keep paused' }).click();
+	await stop.click();
+	await expect.element(nozzle).toBeChecked();
+	await nozzle.click();
+	await screen.rerender({ userId: 'another-operator' });
+	await expect.element(screen.getByText(/The signed-in account changed/)).toBeVisible();
+	await expect.element(nozzle).toBeChecked();
+	await expect.element(nozzle).toBeDisabled();
+	await expect
+		.element(screen.getByRole('dialog').getByRole('button', { name: 'Stop print' }))
+		.toBeDisabled();
+	expect(submitStop).not.toHaveBeenCalled();
+});
+test('a disconnected printer keeps last known progress and a guide without implying live commands', async () => {
+	const snapshot = printing();
+	snapshot.mode = 'moonraker';
+	snapshot.liveControls = true;
+	snapshot.connection = 'reconnecting';
+	snapshot.telemetryReady = false;
+	const screen = await render(PrintNotice, {
+		snapshot,
+		role: 'owner',
+		userId: 'owner',
+		submitStop: vi.fn()
+	});
+	await expect.element(screen.getByText('Last known print', { exact: true })).toBeVisible();
+	await expect.element(screen.getByText(/Waiting for the printer connection/)).toBeVisible();
+	await expect
+		.element(screen.getByRole('link', { name: 'Filament guide →' }))
+		.toHaveAttribute('href', '/filament');
+	await expect.element(screen.getByText(/Change filament|min remaining/)).not.toBeInTheDocument();
+	const stop = screen.getByRole('button', { name: 'Stop print' });
+	await expect.element(stop).toHaveAttribute('aria-disabled', 'true');
+	(stop.element() as HTMLAnchorElement).focus();
+	await userEvent.keyboard(' ');
+	await expect.element(screen.getByRole('dialog')).not.toBeInTheDocument();
 });
 test('lost stop acknowledgement links its stable receipt without automatic resend', async () => {
 	const snapshot = printing();
@@ -201,7 +273,7 @@ test('explicit receipt reconciliation can close a never-accepted stop without re
 	let id = '';
 	const reconcile = vi.fn().mockImplementation(async (receiptId: string) => ({
 		id: receiptId,
-		label: 'Print submission',
+		label: 'Printer request',
 		status: 'failed',
 		createdAt: Date.now(),
 		message: 'ID closed'
@@ -245,9 +317,9 @@ test('an in-flight stop retains its original account across account changes', as
 	const id = submitStop.mock.calls[0][0].id;
 	await screen.rerender({ userId: 'other', role: 'viewer' });
 	fail(Error('Lost response'));
-	await expect
-		.element(screen.getByRole('dialog').getByText('Lost response', { exact: true }))
-		.toBeVisible();
+	await expect.element(screen.getByText(/The signed-in account changed/)).toBeVisible();
+	await expect.element(screen.getByRole('button', { name: 'Keep printing' })).toBeEnabled();
+	await expect.element(screen.getByText('Lost response')).not.toBeInTheDocument();
 	expect(printActionJournal.account).toBe('other');
 	expect(printActionJournal.entries).toEqual([]);
 	const restored = createPrintActionJournal(() => window.localStorage);
@@ -276,7 +348,7 @@ test('receipt reconciliation remains available after the print ends', async () =
 	snapshot.job.state = 'complete';
 	const reconcile = vi.fn().mockResolvedValue({
 		id,
-		label: 'Print submission',
+		label: 'Printer request',
 		status: 'failed',
 		createdAt: 1,
 		message: 'Closed'
@@ -318,6 +390,7 @@ test('start submission retains its exact ID and prevents a new-ID retry after a 
 		)
 	).rejects.toThrow(/pending print action/);
 	expect(send).toHaveBeenCalledOnce();
+	expect(send).toHaveBeenCalledWith(expect.objectContaining({ id, accountId: 'owner' }));
 });
 
 test.each([320, 601, 700, 800])(
@@ -338,6 +411,11 @@ test.each([320, 601, 700, 800])(
 			await expect
 				.element(screen.getByRole('button', { name: 'Resume print', exact: true }))
 				.toBeVisible();
+			await expect.element(screen.getByText('Print paused', { exact: true })).toBeVisible();
+			await expect
+				.element(screen.getByText('Check the printer and messages before resuming.'))
+				.toBeVisible();
+			await expect.element(screen.getByText(/min remaining/)).not.toBeInTheDocument();
 			await expect
 				.element(screen.getByRole('link', { name: 'Change filament…', exact: true }))
 				.toBeVisible();
@@ -372,12 +450,33 @@ for (const fault of [
 			userId: 'owner',
 			submitStop: vi.fn()
 		});
-		const before = document.body.textContent;
-		expect(before).toMatch(/shutdown|storage is recovering|configuration or calibration workflow/);
+		const reason = /shutdown|storage is recovering|configuration or calibration workflow/;
+		expect(document.body.textContent).toMatch(reason);
 		await screen.rerender({ available: false });
-		expect(document.body.textContent).toBe(before);
+		expect(document.body.textContent).toMatch(reason);
+		await expect.element(screen.getByText('Last known print', { exact: true })).toBeVisible();
+		await expect.element(screen.getByText(/min remaining/)).not.toBeInTheDocument();
 		await expect
 			.element(screen.getByRole('button', { name: 'Pause print', exact: true }))
 			.toBeDisabled();
 	});
 }
+
+test('paused jobs retain progress and disable both actions when the browser disconnects', async () => {
+	const snapshot = printing();
+	snapshot.job.state = 'paused';
+	const screen = await render(PrintNotice, {
+		snapshot,
+		userId: 'owner',
+		role: 'owner',
+		submitStop: vi.fn()
+	});
+	const resume = screen.getByRole('button', { name: 'Resume print' });
+	const stop = screen.getByRole('button', { name: 'Stop print' });
+	await expect.element(resume).toBeEnabled();
+	await expect.element(stop).toHaveAttribute('aria-disabled', 'false');
+	await screen.rerender({ available: false });
+	await expect.element(resume).toBeDisabled();
+	await expect.element(stop).toHaveAttribute('aria-disabled', 'true');
+	await expect.element(screen.getByRole('progressbar')).toHaveAttribute('value', '42');
+});

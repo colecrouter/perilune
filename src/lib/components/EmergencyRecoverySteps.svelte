@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { enhance, applyAction, type SubmitFunction } from '$app/forms';
+	import { isHttpError } from '@sveltejs/kit';
+	import { reviewSafety, submitSafetyAction } from '../../routes/safety/safety.remote.js';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
 	import ActionForm from './ActionForm.svelte';
 	let { snapshot }: { snapshot: PrinterSnapshot } = $props();
@@ -18,23 +19,24 @@
 			['shutdown', 'error'].includes(snapshot.klippy) &&
 			(!recovery?.restartId || restart?.status === 'failed')
 	);
-	const update: SubmitFunction = ({ cancel }) => {
-		if (working) {
-			cancel();
-			return;
-		}
+	const key = $props.id();
+	const verification = reviewSafety.for(key);
+	const name = (field: string) => verification.fields[field].as('text').name;
+	const verify = verification.enhance(async ({ submit }) => {
+		if (working) return;
 		pending = true;
 		failure = '';
-		return async ({ result }) => {
+		try {
+			await submit().updates();
+		} catch (cause) {
+			failure =
+				isHttpError(cause) && cause.status < 500
+					? cause.body.message
+					: 'Could not confirm this update. Check the recovery state before continuing. No firmware restart was submitted by this form.';
+		} finally {
 			pending = false;
-			if (result.type === 'redirect') await applyAction(result);
-			else if (result.type !== 'success')
-				failure =
-					result.type === 'failure' && typeof result.data?.message === 'string'
-						? result.data.message
-						: 'Could not confirm this update. Check the recovery state before continuing. No firmware restart was submitted by this form.';
-		};
-	};
+		}
+	});
 </script>
 
 {#if recovery}<section class="recovery" aria-label="Emergency recovery">
@@ -51,16 +53,16 @@
 					recorded when you submit the restart.
 				</p>
 				<ActionForm
-					action="/safety"
+					form={submitSafetyAction}
 					receiptBase="/safety"
 					receipts={snapshot.safety?.actions}
 					fields={{ intent: 'restart', recoveryOf: recovery.token }}
 				>
-					{#snippet children({ pending, uncertain })}
+					{#snippet children({ pending, uncertain, name })}
 						<label
 							><input
 								type="checkbox"
-								name="confirmed"
+								name={name('confirmed')}
 								value="true"
 								required
 								disabled={!canRestart || working || pending || uncertain}
@@ -87,19 +89,24 @@
 					acknowledgement was lost or firmware was restarted elsewhere, verify here without sending
 					another restart.
 				</p>
-				<form method="POST" action="/safety" use:enhance={update}>
-					<input type="hidden" name="intent" value="verify" /><input
+				<form {...verify}>
+					<input type="hidden" name={name('intent')} value="verify" /><input
 						type="hidden"
-						name="actionId"
+						name={name('actionId')}
 						value={recovery.token}
 					/>
 					{#if recovery.reviewedAt}<input
 							type="hidden"
-							name="confirmed"
+							name={name('confirmed')}
 							value="true"
 						/>{:else}<label
-							><input type="checkbox" name="confirmed" value="true" required disabled={working} /> I have
-							inspected the printer and resolved the hazard before unlocking controls</label
+							><input
+								type="checkbox"
+								name={name('confirmed')}
+								value="true"
+								required
+								disabled={working}
+							/> I have inspected the printer and resolved the hazard before unlocking controls</label
 						>{/if}
 					<button class="button secondary" disabled={!ready || working}
 						>{pending ? 'Checking…' : 'Verify readiness & unlock'}</button
