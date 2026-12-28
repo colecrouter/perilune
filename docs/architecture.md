@@ -1979,5 +1979,11 @@ and the safety lock reason. Unknown roles receive the viewer projection.
 
 Remote forms carry ordinary and safety submissions through `Operator` and `Owner`.
 Queueing, idempotency, expiry and unknown-outcome handling remain in the existing
-services. A page left open across this upgrade posts to a retired action, receives
-HTTP 405 and must be reloaded. This includes its emergency stop button.
+services. Pages left open across this upgrade must be reloaded. An ordinary form
+receives HTTP 405.
+
+The `/safety` page action remains only for an emergency stop from an older page.
+It checks the origin, body, confirmation and current operator, then submits the
+original ID through the same safety operation as `emergencyStop`. A repeated ID
+returns its receipt. Other safety intents are refused with a reload message.
+Remove the action once upgrades from alpha.2 are no longer supported.

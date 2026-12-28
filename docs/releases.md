@@ -75,6 +75,18 @@ docker build -t perilune:release-candidate --build-arg VERSION="$version" \
 node scripts/release/lifecycle.mjs perilune:release-previous perilune:release-candidate
 ```
 
+To check emergency stops from pages left open during an upgrade, build the
+previous tag in a separate directory. Then run:
+
+```sh
+node scripts/release/emergency-upgrade.mjs /path/to/previous-checkout
+```
+
+The previous build renders each page before the candidate starts with the same
+temporary database and port. The printer is synthetic. Emergency stops with and
+without JavaScript must each arrive once. A retained cooldown must be refused.
+Images are saved in `test-results/emergency-upgrade/`.
+
 The lifecycle script creates uniquely named disposable Docker containers/volumes,
 uses synthetic accounts, and removes only those resources. Never pass a production
 container or data volume to an isolated acceptance test.

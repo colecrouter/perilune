@@ -30,8 +30,10 @@ action details** and in **Activity**. Unlocking never repeats the stop.
 
 ## Emergency stop
 
-After installing the next release, reload every open tab before relying on its
-emergency stop (**unreleased**). A tab from the previous version cannot submit it.
+Reload every open tab after installing the next release (**unreleased**). A tab
+from alpha.2 can still send an emergency stop. Its other controls are refused.
+The old tab may keep showing **Stopping…**. Check the printer, then reload to see
+the receipt.
 
 Use emergency stop when the printer must stop immediately. After resolving the
 physical hazard, follow **Recover from emergency stop** to inspect the printer

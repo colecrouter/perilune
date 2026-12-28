@@ -50,7 +50,8 @@ adapters have separate lifetimes.
 Ordinary controls and safety confirmations use SvelteKit remote `form`
 functions. `submitActionForm` and `emergencyStop` require an operator.
 `submitSafetyAction` and `reviewSafety` require an owner. They replace the
-`/actions` and `/safety` page actions.
+`/actions` and `/safety` page actions. `/safety` still accepts an emergency stop
+from pages opened before the upgrade, with the same authority and validation.
 
 | Browser            | Accepted                              | Rejected                                                       |
 | ------------------ | ------------------------------------- | -------------------------------------------------------------- |

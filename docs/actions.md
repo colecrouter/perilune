@@ -50,9 +50,9 @@ reduced-motion preferences keep immediate scrolling.
 
 ## Forms after upgrading (unreleased)
 
-Reload every open Perilune tab after upgrading. Controls and the emergency stop
-in an older tab cannot submit to the new version. Without JavaScript, a rejected
-form opens a page with the reason. Go back to review the original form.
+Reload every open Perilune tab after upgrading. An older tab can still send an
+emergency stop. Its other forms cannot submit to the new version. Without
+JavaScript, a rejected form opens a page with the reason. Go back to review the original form.
 
 Failure notices now appear with the first Activity or Recovery page, before live
 updates connect.

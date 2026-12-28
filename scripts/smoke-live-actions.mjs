@@ -1,4 +1,4 @@
-import { remoteCommand, remoteResult } from './smoke-remote-helper.mjs';
+import { parseDevalue, remoteCommand, remoteResult } from './smoke-remote-helper.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -909,6 +909,43 @@ try {
 		cancelsBefore + 1
 	);
 	assert.equal(safetyRequests.filter((path) => path === '/printer/print/cancel').length, 2);
+
+	// Pages from alpha.2 post emergency stops to /safety. The release rehearsal uses
+	// that build's own pages. These are its two request formats.
+	const stops = () => safetyRequests.filter((path) => path === '/printer/emergency_stop').length;
+	const legacyStop = (id, headers) =>
+		context.request.post(base + '/safety', {
+			headers: { Origin: base, ...headers },
+			form: { id, intent: 'emergency', confirmed: 'true' },
+			maxRedirects: 0
+		});
+	const settledStop = async (id) => {
+		const read = () =>
+			JSON.parse(database.prepare('SELECT record FROM safety_actions WHERE id=?').get(id).record);
+		for (let i = 0; i < 100 && read().status !== 'completed'; i++)
+			await new Promise((r) => setTimeout(r, 50));
+		assert.equal(read().status, 'completed');
+	};
+	const stopsBefore = stops();
+	const enhancedStop = crypto.randomUUID();
+	const enhancedHeaders = { Accept: 'application/json', 'x-sveltekit-action': 'true' };
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const reply = await legacyStop(enhancedStop, enhancedHeaders);
+		assert.equal(reply.status(), 200);
+		const result = await reply.json();
+		assert.equal(result.type, 'success', JSON.stringify(result));
+		assert.equal(parseDevalue(result.data).receipt.id, enhancedStop);
+		await settledStop(enhancedStop);
+	}
+	assert.equal(stops(), stopsBefore + 1, 'A repeated legacy ID is not replayed');
+	const plainStop = crypto.randomUUID();
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const reply = await legacyStop(plainStop, { Accept: 'text/html' });
+		assert.equal(reply.status(), 303);
+		assert.equal(reply.headers().location, `/safety/${plainStop}`);
+		await settledStop(plainStop);
+	}
+	assert.equal(stops(), stopsBefore + 2);
 
 	database.close();
 	await native.close();

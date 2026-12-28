@@ -167,6 +167,32 @@ try {
 	// An operator is authorized to stop, but this simulator has no live safety service.
 	const stop = await post(operator, 'safety', 'emergencyStop', { id, confirmed: 'true' });
 	assert.equal(stop.status(), 409, await stop.text());
+	// Older pages keep only their emergency stop, with the same authority and checks.
+	const legacy = async (client, fields, headers) => {
+		const reply = await client.post(origin + '/safety', {
+			headers: { Origin: origin, Accept: 'text/html', ...headers },
+			form: fields,
+			maxRedirects: 0
+		});
+		return { status: reply.status(), text: await reply.text() };
+	};
+	const emergency = { id, intent: 'emergency', confirmed: 'true' };
+	assert.equal((await legacy(guest, emergency)).status, 401);
+	assert.equal((await legacy(viewer, emergency)).status, 403);
+	assert.equal((await legacy(operator, emergency, { Origin: 'https://evil.example' })).status, 403);
+	assert.equal((await legacy(operator, { ...emergency, confirmed: '' })).status, 400);
+	assert.equal((await legacy(operator, { ...emergency, id: 'invalid' })).status, 400);
+	for (const intent of ['stop', 'cooldown', 'abortProbe', 'restart', 'review', 'verify', '']) {
+		const refused = await legacy(owner, { ...emergency, intent, actionId: id, recoveryOf: id });
+		assert.equal(refused.status, 409, intent);
+		assert.match(refused.text, /Perilune was updated\. Nothing was submitted\./);
+	}
+	// The older client can only unlock its form when a refusal arrives as a failure.
+	const refused = await legacy(operator, emergency, {
+		Accept: 'application/json',
+		'x-sveltekit-action': 'true'
+	});
+	assert.equal(JSON.parse(refused.text).type, 'failure', refused.text);
 	assert.deepEqual(counts(), before);
 	console.log(
 		'Access smoke passed: viewer privacy in SSR and live queries, personal notices, page status codes, form roles, origins and validation.'

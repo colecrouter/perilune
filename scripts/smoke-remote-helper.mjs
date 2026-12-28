@@ -9,6 +9,7 @@ const { hash } = await import(new URL('./src/utils/hash.js', pathToFileURL(kit))
 const { stringify, parse } = await import(
 	pathToFileURL(require.resolve('devalue', { paths: [kit] })).href
 );
+export { parse as parseDevalue };
 export const remoteResult = (value, request) => {
 	const url = new URL(request.url());
 	const id = url.pathname.split('/_app/remote/')[1];

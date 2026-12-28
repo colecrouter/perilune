@@ -13,8 +13,8 @@ final visual and owner release review. These notes are provisional.
   dropped response. A stale tab cannot submit a heater change or movement
   under a replacement account. Z-offset and extrusion workshops keep the
   current step or measured result near the next action.
-- **Reload open tabs after upgrading.** Controls and emergency stop in a tab from
-  an earlier version cannot reach this one.
+- **Reload open tabs after upgrading.** A tab from alpha.2 can still send an
+  emergency stop. Its other forms cannot submit.
 - Viewers no longer receive command history, failure details or recovery steps.
   Restricted pages return HTTP 403 and explain which role is needed.
 - Failure notices appear on Activity and Recovery before live updates connect.

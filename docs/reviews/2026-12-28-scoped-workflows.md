@@ -50,17 +50,33 @@ the default environment and `NODE_ENV=production`. Neither run created a
 database. The upgrade tests also cover both snapshot matches with and without
 a retained diagnostic.
 
-This review predates the progressive forms, viewer projection and HTTP 403 pages
-described in [remote functions](../frontend-remote-functions.md). Those changes
-still need an independent review before merging.
+### Follow-up review of progressive forms
+
+An independent review of `37c1601` covered the
+[progressive forms, viewer projection and HTTP 403 pages](../frontend-remote-functions.md).
+It found one high-severity issue. An emergency stop confirmed in a page left open
+from alpha.2 posted to a removed action and never reached the printer.
+
+`/safety` now accepts that one legacy intent from a current operator. It uses the
+same validation and safety operation as the new form. A repeated ID returns its
+receipt without another stop. Other legacy intents submit nothing.
+
+The [upgrade rehearsal](../releases.md#local-verification) kept pages open from
+the built `v0.1.0-alpha.2` and `3f54595` versions while this candidate replaced
+them. Overview, the enhanced confirmation and the JavaScript-disabled
+confirmation each sent one stop to a synthetic printer. The account had become
+an operator during the upgrade. The same rehearsal failed against `37c1601`.
+The production smokes retain both request formats, replay and denied roles.
+
+An old enhanced tab cannot follow the new live updates. It may keep showing
+**Stopping…** until it is reloaded.
 
 ## Reproduction and limits
 
 The final working tree passed 908 Vitest tests, 76 Storybook checks, 15
 production smoke suites and 36 browser journeys. The readiness suite covered
-143 accessibility and reflow scans. The last validation machine had no Docker,
-so the install bundle's Compose test did not run there. Every other
-`pnpm validate` stage passed separately.
+143 accessibility and reflow scans. The complete `pnpm validate` run included the
+install bundle's Compose test.
 
 Before progressive forms and viewer privacy were added, a Linux amd64 candidate
 passed fresh installation, enrollment, backup, upgrade from `v0.1.0-alpha.2`
