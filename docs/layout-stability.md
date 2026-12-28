@@ -26,13 +26,12 @@ The fixed-frame convention covers updates within an existing state surface, not
 an empty permanent banner when no workflow is active. Emergency controls remain
 outside the scrolling notice details and are never suppressed as routine feedback.
 
-## Development gallery
+## Layout state gallery
 
-Run the source development server, sign in as an owner and open
-`/dev/layout-states`. Select Ready, Loading, Pending, Success, Error or Reconnect.
-The gallery uses synthetic local controls and sends no printer/configuration
-requests. It is unavailable in production builds. This provides a small visual
-fixture surface without introducing Storybook or another application framework.
+Run `pnpm storybook` and open **Components → Layout State Gallery**. Select
+Ready, Loading, Pending, Success, Error or Reconnect. The gallery uses synthetic
+local controls, sends no printer/configuration requests and is no longer served
+as a `/dev/layout-states` application route.
 
 Headless tests switch the same states at 1440, 390 and 320 CSS pixels, measuring
 control positions in document coordinates, checking for horizontal overflow and

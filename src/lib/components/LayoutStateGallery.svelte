@@ -124,4 +124,15 @@
 		gap: 0.5rem;
 		margin-bottom: 1rem;
 	}
+	label input {
+		min-width: 0;
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
+		padding: 0.5rem 0.65rem;
+		border: 1px solid var(--border-strong);
+		border-radius: 0.35rem;
+		color: var(--text);
+		background: var(--surface);
+	}
 </style>

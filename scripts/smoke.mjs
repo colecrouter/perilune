@@ -93,7 +93,7 @@ try {
 	assert.equal(
 		(await context.request.get(base + '/dev/layout-states')).status(),
 		404,
-		'Development gallery is not available in production'
+		'Removed /dev/layout-states route is not served'
 	);
 	const first = await context.newPage();
 	const heldStatusRequests = new Set();

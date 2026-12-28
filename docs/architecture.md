@@ -1798,8 +1798,8 @@ forms suppress routine progress/success receipt paragraphs, preserving failures,
 unknown outcomes and receipt links. Heater labels/hints and numeric readings stay
 stable; console/PID readiness and extrusion errors follow their controls.
 ReviewSkeleton is shared with the existing reserved pending-settings body.
-An owner-only development gallery provides synthetic state switches; production
-builds reject its route. See docs/layout-stability.md for scope and test cases.
+The synthetic layout state gallery is served in Storybook under Components rather
+than as an application route. See docs/layout-stability.md for scope and test cases.
 
 Browser transport feedback (unreleased): server snapshots remain the presentation
 source while live queries attach/reconnect. Browser stream availability gates

@@ -32,10 +32,12 @@ records implemented behavior and outstanding milestones.
 
 ## Layout state fixtures
 
-The owner-only `/dev/layout-states` page on `pnpm dev` exercises synthetic loading,
-pending, success, error and reconnect states. It sends no physical/configuration
-commands and is unavailable in production. See [layout conventions](layout-stability.md)
-for the shared components and desktop/phone measurement checks.
+Run `pnpm storybook` and open **Components → Layout State Gallery** to exercise
+synthetic ready, loading, pending, success, error and reconnect states without a
+running app server or owner login. It sends no physical/configuration commands
+and is not shipped in the application routes. See
+[layout conventions](layout-stability.md) for the shared components and
+desktop/phone measurement checks.
 
 The preferences ORM pilot uses the existing Effect SQLite client and migrator.
 See [persistence.md](persistence.md) before adding another migrated store; native

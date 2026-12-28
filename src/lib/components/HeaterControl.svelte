@@ -217,14 +217,15 @@
 		padding: 0.35rem 0.6rem;
 	}
 	@media (max-width: 400px) {
-		.heater:has(.heater-controls) {
+		.heater {
 			align-items: stretch;
 			flex-direction: column;
 		}
-		.heater-controls {
+		.heater-controls,
+		.heater > form {
 			max-width: none;
 		}
-		.heater-controls .heater-input input {
+		.heater-input input {
 			flex: 1;
 			width: 100%;
 		}
