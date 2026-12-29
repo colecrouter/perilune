@@ -16,7 +16,8 @@ to owners. Keep the existing printer interface available during alpha evaluation
 ### What viewers can see (unreleased)
 
 Viewers follow temperatures, print and calibration progress, the camera and
-whether controls are locked. Command receipts, failure details, safety history
+whether controls are locked. Calibration progress hides the operator’s name and
+account ID from viewers. Command receipts, failure details, safety history
 and recovery steps require an operator or owner. Configuration requires an owner.
 Restricted pages are omitted from a viewer's navigation. A direct link explains
 which role is needed.

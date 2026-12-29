@@ -87,3 +87,61 @@ test('an absent safety service stays absent', () => {
 	expect(view.safety).toBeUndefined();
 	expect(view.actionPending).toBe(false);
 });
+
+test('workflow progress survives serialization without disclosing operator identities', () => {
+	const state = initialLiveSnapshot();
+	const session = {
+		ownerId: 'private-account',
+		ownerName: 'private-name',
+		expiresAt: 100,
+		message: null
+	};
+	state.calibration.session = {
+		...session,
+		id: 'offset',
+		version: 1,
+		stage: 'adjusting',
+		startedAt: 1,
+		baseline: 0,
+		candidate: 0.1
+	};
+	state.meshProbe.session = {
+		...session,
+		id: 'mesh',
+		stage: 'probing',
+		startedAt: 1,
+		completedSamples: 3,
+		result: null
+	};
+	state.extrusion.session = {
+		...session,
+		id: 'feed',
+		stage: 'extruding',
+		completed: 5,
+		distance: 10,
+		rotationDistance: null,
+		before: null,
+		proposal: null
+	};
+	state.liveZ = {
+		session: {
+			...session,
+			id: 'z',
+			version: 1,
+			stage: 'active',
+			startedAt: 1,
+			method: 'probe',
+			z: 1,
+			candidate: null
+		}
+	};
+	const before = structuredClone(state);
+	const view = viewerSnapshot(state);
+	expect(JSON.stringify(view)).not.toContain('private-');
+	expect(view.calibration.session?.candidate).toBe(0.1);
+	expect(view.meshProbe.session?.completedSamples).toBe(3);
+	expect(view.extrusion.session?.completed).toBe(5);
+	expect(view.liveZ?.session?.stage).toBe('active');
+	expect(printerLockNotices(view)).toEqual(printerLockNotices(state));
+	expect(state).toEqual(before);
+});
