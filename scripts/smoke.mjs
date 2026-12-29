@@ -224,7 +224,16 @@ try {
 	await saved;
 	await first.goto(base);
 	// Empty libraries prioritize upload; table preferences belong to a populated library.
+	// The server renders the controls before their client handlers are attached.
+	// The printer subscription starts on mount. Listen before navigation.
+	const mountedPrinter = first.waitForResponse(
+		(response) =>
+			response.url().includes('/getPrinter') &&
+			response.request().method() === 'GET' &&
+			response.ok()
+	);
 	await first.goto(base + '/jobs');
+	await mountedPrinter;
 	assert.equal(await first.locator('details.columns').count(), 0);
 	await first.getByLabel('Upload G-code', { exact: true }).setInputFiles({
 		name: 'column-preferences.gcode',
@@ -356,6 +365,13 @@ try {
 		.getByRole('button', { name: 'Stop print', exact: true })
 		.getAttribute('href');
 	await second.goto(base + stopHref);
+	// The native form posts to a different URL than the enhanced submission intercepted below.
+	await second
+		.locator('form[data-enhanced="true"]')
+		.filter({
+			has: second.getByRole('checkbox', { name: 'Stop the displayed print' })
+		})
+		.waitFor();
 	await second.getByRole('checkbox', { name: 'Stop the displayed print' }).check();
 	let lostConfirmation;
 	await second.route('**/submitActionForm', async (route) => {

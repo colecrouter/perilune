@@ -169,7 +169,16 @@ try {
 	await second.getByText('3 / 10', { exact: true }).waitFor();
 	await mkdir('test-results', { recursive: true });
 	await first.screenshot({ path: 'test-results/live-fixture-desktop.png', fullPage: true });
+	// The server renders the controls before their client handlers are attached.
+	// The printer subscription starts on mount. Listen before navigation.
+	const mountedPrinter = second.waitForResponse(
+		(response) =>
+			response.url().includes('/getPrinter') &&
+			response.request().method() === 'GET' &&
+			response.ok()
+	);
 	await second.goto(base + '/calibration/mesh');
+	await mountedPrinter;
 	await second.getByRole('heading', { name: 'Bed mesh', exact: true }).waitFor();
 	await second.getByRole('button', { name: 'X 10.0, Y 20.0: -0.100 mm', exact: true }).waitFor();
 	await second.getByRole('combobox', { name: 'Compare with' }).selectOption('profile:cold');
