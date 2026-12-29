@@ -43,8 +43,8 @@
 
 <Dialog.Root bind:open>
 	<Dialog.Trigger class="button secondary" onclick={begin}>Customize</Dialog.Trigger>
-	<Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content
 			class="dialog-content overview-customizer"
 			onEscapeKeydown={(event) => {
 				if (saving) event.preventDefault();
@@ -54,10 +54,10 @@
 			}}
 		>
 			<Dialog.Title class="dialog-title">Customize Overview</Dialog.Title>
-			<Dialog.Description class="muted"
-				>Choose panels and their order. Saved to your account across devices. Job status, warnings
-				and heater readings always stay visible.</Dialog.Description
-			>
+			<Dialog.Description class="muted">
+				Choose panels and their order. Saved to your account across devices. Job status, warnings
+				and heater readings always stay visible.
+			</Dialog.Description>
 			<fieldset disabled={saving}>
 				<legend>Starting layout</legend>
 				<div class="presets">
@@ -66,16 +66,17 @@
 							class="button secondary"
 							aria-pressed={draft.preset === preset}
 							onclick={() => (draft = overviewPreset(preset as OverviewLayout['preset']))}
-							>{label}</button
-						>{/each}
+						>
+							{label}
+						</button>{/each}
 				</div>
 				<p class="muted small">
 					Use the arrows to move panels. Phones use the same order in one column.
 				</p>
 				<div class="panel-options">
 					{#each draft.order as panel, i (panel)}<div class="panel-option">
-							<label
-								><input
+							<label>
+								<input
 									type="checkbox"
 									checked={!draft.hidden.includes(panel)}
 									onchange={(event) => {
@@ -86,22 +87,26 @@
 												: [...draft.hidden, panel]
 										};
 									}}
-								/>{panelNames[panel]}</label
-							>
+								/>{panelNames[panel]}
+							</label>
 							<div class="moves">
 								<button
 									type="button"
 									class="button secondary"
 									aria-label={`Move ${panelNames[panel]} up`}
 									disabled={i === 0}
-									onclick={() => move(panel, -1)}>↑</button
-								><button
+									onclick={() => move(panel, -1)}
+								>
+									↑
+								</button><button
 									type="button"
 									class="button secondary"
 									aria-label={`Move ${panelNames[panel]} down`}
 									disabled={i === draft.order.length - 1}
-									onclick={() => move(panel, 1)}>↓</button
+									onclick={() => move(panel, 1)}
 								>
+									↓
+								</button>
 							</div>
 						</div>{/each}
 				</div>
@@ -109,15 +114,20 @@
 						{failure} Your choices are kept; try saving again.
 					</p>{/if}
 				<div class="dialog-actions">
-					<button class="button primary" onclick={save}>{saving ? 'Saving…' : 'Save layout'}</button
-					><button class="button secondary" onclick={() => (open = false)}>Cancel</button><button
+					<button class="button primary" onclick={save}>
+						{saving ? 'Saving…' : 'Save layout'}
+					</button><button class="button secondary" onclick={() => (open = false)}>
+						Cancel
+					</button><button
 						class="button subtle"
-						onclick={() => (draft = overviewPreset('balanced'))}>Reset to default</button
+						onclick={() => (draft = overviewPreset('balanced'))}
 					>
+						Reset to default
+					</button>
 				</div>
 			</fieldset>
-		</Dialog.Content></Dialog.Portal
-	>
+		</Dialog.Content>
+	</Dialog.Portal>
 </Dialog.Root>
 
 <style>

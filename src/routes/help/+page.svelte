@@ -3,16 +3,20 @@
 </script>
 
 <svelte:head><title>Help & setup · Perilune</title></svelte:head>
-<AppShell active="Help"
-	><div class="help-page page-frame serif">
+<AppShell active="Help">
+	<div class="help-page page-frame serif">
 		<h1>Help & setup</h1>
 		<p>Find the next step for your printer, slicer, or device.</p>
 		<nav aria-label="Help topics">
 			<a href="#connecting">Connect a printer</a><a href="#printing">Print & change filament</a><a
-				href="#slicers">Slicers & pairing</a
-			><a href="#phones">Phone notifications</a><a href="#updates">Update & backup</a><a
-				href="#access">Sign-in help</a
+				href="#slicers"
 			>
+				Slicers & pairing
+			</a><a href="#phones">Phone notifications</a><a href="#updates">Update & backup</a><a
+				href="#access"
+			>
+				Sign-in help
+			</a>
 		</nav>
 		<section id="connecting">
 			<h2>Connect a printer</h2>
@@ -31,8 +35,10 @@
 				<a
 					href="https://github.com/colecrouter/perilune/blob/main/docs/getting-started.md"
 					target="_blank"
-					rel="noreferrer">Installation and connection instructions ↗</a
+					rel="noreferrer"
 				>
+					Installation and connection instructions ↗
+				</a>
 			</details>
 		</section>
 		<section id="printing">
@@ -69,8 +75,10 @@
 				<a
 					href="https://www.klipper3d.org/G-Codes.html#pause_resume"
 					target="_blank"
-					rel="noreferrer">Klipper pause and resume reference ↗</a
+					rel="noreferrer"
 				>
+					Klipper pause and resume reference ↗
+				</a>
 			</details>
 		</section>
 		<section id="slicers">
@@ -81,10 +89,10 @@
 				Moonraker and enter this panel’s address and the key. Keep API keys private.
 			</p>
 			<p>
-				An embedded Device tab signs in separately: choose <a href="/pair/start"
-					>Sign in with another browser</a
-				>, then approve its code in a normal browser at <a href="/pair">Approve a browser</a>. You
-				can revoke a key, sign out a paired browser, or disconnect both through Account. Browser
+				An embedded Device tab signs in separately: choose <a href="/pair/start">
+					Sign in with another browser
+				</a>, then approve its code in a normal browser at <a href="/pair">Approve a browser</a>.
+				You can revoke a key, sign out a paired browser, or disconnect both through Account. Browser
 				sign-in expires 90 days after login or pairing; regular use does not extend it. Slicer key
 				expiry is a separate choice.
 			</p>
@@ -129,14 +137,18 @@
 			<a
 				href="https://github.com/colecrouter/perilune/blob/main/docs/getting-started.md#updating"
 				target="_blank"
-				rel="noreferrer">Update instructions ↗</a
+				rel="noreferrer"
 			>
+				Update instructions ↗
+			</a>
 			·
 			<a
 				href="https://github.com/colecrouter/perilune/blob/main/docs/deployment.md#backups-and-restore"
 				target="_blank"
-				rel="noreferrer">Backups and recovery ↗</a
+				rel="noreferrer"
 			>
+				Backups and recovery ↗
+			</a>
 		</section>
 		<section id="account-email">
 			<h2>Email & account recovery</h2>
@@ -155,31 +167,35 @@
 				<a
 					href="https://github.com/colecrouter/perilune/blob/main/docs/account-email.md"
 					target="_blank"
-					rel="noreferrer">SMTP setup and recovery instructions ↗</a
+					rel="noreferrer"
 				>
+					SMTP setup and recovery instructions ↗
+				</a>
 			</details>
 		</section>
 		<section id="access">
 			<h2>Need help signing in?</h2>
 			<p>
-				Try your password, a passkey, or <a href="/pair/start"
-					>approval from another signed-in browser</a
-				>. If none are available, ask the person hosting Perilune to recover your account.
+				Try your password, a passkey, or <a href="/pair/start">
+					approval from another signed-in browser
+				</a>. If none are available, ask the person hosting Perilune to recover your account.
 			</p>
 			<a
 				href="https://github.com/colecrouter/perilune/blob/main/docs/deployment.md"
 				target="_blank"
-				rel="noreferrer">Hosting and recovery guide ↗</a
+				rel="noreferrer"
 			>
+				Hosting and recovery guide ↗
+			</a>
 		</section>
 		<p>
-			<a href="https://github.com/colecrouter/perilune/issues" target="_blank" rel="noreferrer"
-				>Report a problem or follow development ↗</a
-			>. Include your app/browser versions and what happened; omit credentials, private addresses,
-			configuration, and camera images.
+			<a href="https://github.com/colecrouter/perilune/issues" target="_blank" rel="noreferrer">
+				Report a problem or follow development ↗
+			</a>. Include your app/browser versions and what happened; omit credentials, private
+			addresses, configuration, and camera images.
 		</p>
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	.help-page {

@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { chromium } from 'playwright';
 import { authenticate } from './smoke-auth-helper.mjs';
 
+const full = process.argv.includes('--full');
 const require = createRequire(import.meta.url);
 const axePath = require.resolve('axe-core/axe.min.js');
 const directory = await mkdtemp(join(tmpdir(), 'perilune-readiness-'));
@@ -71,9 +72,9 @@ try {
 	await authenticate(context, base, join(directory, 'state.sqlite'));
 	const page = await context.newPage();
 	page.on('pageerror', (error) => errors.push(String(error)));
-	async function audit(label) {
-		await page.addScriptTag({ path: axePath });
-		const result = await page.evaluate(async () => {
+	async function audit(label, target = page) {
+		await target.addScriptTag({ path: axePath });
+		const result = await target.evaluate(async () => {
 			await document.fonts.ready;
 			const results = await window.axe.run(document, {
 				runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] }
@@ -134,30 +135,33 @@ try {
 	await page.getByRole('button', { name: 'Disconnect', exact: true }).waitFor();
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	assert.equal(await frame.evaluate((node) => getComputedStyle(node).animationName), 'none');
-	for (const colorScheme of ['light', 'dark']) {
-		await page.emulateMedia({ colorScheme });
-		for (const width of [1440, 700, 390, 320]) {
-			await page.setViewportSize({ width, height: 900 });
-			for (const route of routes) {
-				await page.goto(base + route);
-				await page.locator('h1').waitFor();
-				assert.match(await page.title(), /Perilune/);
-				await audit(`${colorScheme}/${width}${route}`);
+	if (full) {
+		for (const colorScheme of ['light', 'dark']) {
+			await page.emulateMedia({ colorScheme });
+			for (const width of [1440, 700, 390, 320]) {
+				await page.setViewportSize({ width, height: 900 });
+				for (const route of routes) {
+					await page.goto(base + route);
+					await page.locator('h1').waitFor();
+					assert.match(await page.title(), /Perilune/);
+					await audit(`${colorScheme}/${width}${route}`);
+				}
 			}
 		}
-	}
-	// Text enlargement complements the narrow-viewport reflow checks.
-	await page.emulateMedia({ colorScheme: 'light' });
-	await page.setViewportSize({ width: 640, height: 900 });
-	for (const route of routes) {
-		await page.goto(base + route);
-		await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
-		await audit(`light/640/text-200${route}`);
+		// Text enlargement complements the narrow-viewport reflow checks.
+		await page.emulateMedia({ colorScheme: 'light' });
+		await page.setViewportSize({ width: 640, height: 900 });
+		for (const route of routes) {
+			await page.goto(base + route);
+			await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+			await audit(`light/640/text-200${route}`);
+		}
 	}
 	await page.emulateMedia({ colorScheme: 'dark' });
 	// Keyboard users can bypass the rail and return from modal review without a write.
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto(base);
+	if (!full) await audit('dark/1440/overview');
 	await page.keyboard.press('Tab');
 	assert.equal(
 		await page.evaluate(() => document.activeElement?.textContent),
@@ -194,6 +198,7 @@ try {
 	await page.waitForFunction(() => document.activeElement?.textContent === 'Customize');
 	// The compact navigation remains keyboard-operable without moving to a new page.
 	await page.setViewportSize({ width: 320, height: 900 });
+	if (!full) await audit('dark/320/overview');
 	const more = page.getByRole('button', { name: 'More navigation', exact: true });
 	await more.focus();
 	await page.keyboard.press('ArrowDown');
@@ -225,31 +230,15 @@ try {
 	});
 	const publicPage = await publicContext.newPage();
 	publicPage.on('pageerror', (error) => errors.push(String(error)));
-	for (const colorScheme of ['light', 'dark']) {
+	for (const colorScheme of full ? ['light', 'dark'] : ['light']) {
 		await publicPage.emulateMedia({ colorScheme });
-		for (const route of ['/login', '/forgot-password', '/pair/start']) {
-			await publicPage.goto(base + route);
-			await publicPage.locator('h1').waitFor();
-			await publicPage.addScriptTag({ path: axePath });
-			const result = await publicPage.evaluate(async () => {
-				await document.fonts.ready;
-				return {
-					overflow: document.documentElement.scrollWidth - innerWidth,
-					violations: (
-						await window.axe.run(document, {
-							runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa'] }
-						})
-					).violations.map((v) => ({
-						id: v.id,
-						nodes: v.nodes.map((n) => ({ target: n.target, summary: n.failureSummary }))
-					}))
-				};
-			});
-			if (result.overflow > 1)
-				overflows.push({ label: `${colorScheme}/320${route}`, overflow: result.overflow });
-			if (result.violations.length)
-				violations.push({ label: `${colorScheme}/320${route}`, violations: result.violations });
-			scans++;
+		for (const width of [1440, 320]) {
+			await publicPage.setViewportSize({ width, height: 900 });
+			for (const route of ['/login', '/forgot-password', '/pair/start']) {
+				await publicPage.goto(base + route);
+				await publicPage.locator('h1').waitFor();
+				await audit(`${colorScheme}/${width}${route}`, publicPage);
+			}
 		}
 	}
 	assert.deepEqual(overflows, [], 'Core routes reflow without document overflow');
@@ -260,7 +249,7 @@ try {
 	);
 	assert.deepEqual(errors, [], 'No uncaught page errors');
 	console.log(
-		`Readiness smoke passed: ${scans} route/state scans, light/dark 320/390/700/1440px, keyboard skip/menu/dialog focus, public recovery and no page errors.`
+		`Readiness ${full ? 'sweep' : 'gate'} passed: ${scans} route/state scans, keyboard skip/menu/dialog focus, public recovery and no page errors.`
 	);
 } catch (error) {
 	console.error(JSON.stringify({ violations, overflows, errors }));

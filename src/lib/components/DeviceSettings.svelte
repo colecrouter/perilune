@@ -133,8 +133,10 @@
 						await installation.prompt!.prompt();
 						await installation.prompt!.userChoice;
 						installation.prompt = null;
-					})}>Install Perilune</button
-			>{:else if ios}<p class="help">
+					})}
+			>
+				Install Perilune
+			</button>{:else if ios}<p class="help">
 				Open your browser’s Share menu, then choose <strong>Add to Home Screen</strong>. Enable Open
 				as Web App if offered.
 			</p>{:else}<p class="help">
@@ -158,13 +160,13 @@
 		</p>
 	{:else}
 		<p class="help">
-			Browser permission: <strong
-				>{permission === 'granted'
+			Browser permission: <strong>
+				{permission === 'granted'
 					? 'allowed'
 					: permission === 'denied'
 						? 'blocked'
-						: 'not requested'}</strong
-			>
+						: 'not requested'}
+			</strong>
 			· {subscribed ? 'This device is registered.' : 'This device is not registered.'}
 		</p>
 		{#if permission === 'denied'}<p class="help">
@@ -179,33 +181,33 @@
 					By default, notices follow prints started by your account, including your slicer
 					integrations. Unattributed prints are skipped.
 				</p>
-				<label
-					><SettingSwitch bind:checked={preferences.allPrints} />Include prints started by anyone</label
-				>
-				<label
-					><SettingSwitch bind:checked={preferences.sharedErrors} />Include printer errors when I
-					have no active print</label
-				>
-				<label
-					><SettingSwitch bind:checked={preferences.paused} />Paused prints · may need filament or
-					attention</label
-				>
+				<label>
+					<SettingSwitch bind:checked={preferences.allPrints} />Include prints started by anyone
+				</label>
+				<label>
+					<SettingSwitch bind:checked={preferences.sharedErrors} />Include printer errors when I
+					have no active print
+				</label>
+				<label>
+					<SettingSwitch bind:checked={preferences.paused} />Paused prints · may need filament or
+					attention
+				</label>
 				<label><SettingSwitch bind:checked={preferences.complete} />Completed prints</label>
 				<label><SettingSwitch bind:checked={preferences.failed} />Failed prints</label>
 				<label><SettingSwitch bind:checked={preferences.printerError} />Printer errors</label>
-				<label
-					><SettingSwitch bind:checked={preferences.snapshot} />Include a camera snapshot when
-					available</label
-				>
+				<label>
+					<SettingSwitch bind:checked={preferences.snapshot} />Include a camera snapshot when
+					available
+				</label>
 				<p class="help">
 					Notifications use generic text. Snapshots may appear on your lock screen on supported
 					devices; private images expire after five minutes.
 				</p>
 				<label><SettingSwitch bind:checked={preferences.quiet} />Quiet hours</label>
 				{#if preferences.quiet}<div class="quiet">
-						<label>From<input type="time" bind:value={preferences.quietStart} /></label><label
-							>Until<input type="time" bind:value={preferences.quietEnd} /></label
-						>
+						<label>From<input type="time" bind:value={preferences.quietStart} /></label><label>
+							Until<input type="time" bind:value={preferences.quietEnd} />
+						</label>
 					</div>
 					<label class="timezone">Time zone<input bind:value={preferences.timezone} /></label>
 					<p class="help">
@@ -221,8 +223,10 @@
 						run(async () => {
 							await request('save');
 							message = 'Device preferences saved.';
-						})}>Save preferences</button
-				><button
+						})}
+				>
+					Save preferences
+				</button><button
 					class="button secondary"
 					disabled={pending}
 					onclick={() =>
@@ -230,14 +234,18 @@
 							await request('test');
 							message =
 								'Test accepted by the push service. Confirm it appears in your device’s notifications.';
-						})}>Send a test</button
-				><button class="button secondary" disabled={pending} onclick={() => run(disable)}
-					>Disable notifications</button
-				>{:else if permission !== 'denied'}<button
+						})}
+				>
+					Send a test
+				</button><button class="button secondary" disabled={pending} onclick={() => run(disable)}>
+					Disable notifications
+				</button>{:else if permission !== 'denied'}<button
 					class="button primary"
 					disabled={pending}
-					onclick={() => run(enable)}>{pending ? 'Enabling…' : 'Enable notifications'}</button
-				>{/if}
+					onclick={() => run(enable)}
+				>
+					{pending ? 'Enabling…' : 'Enable notifications'}
+				</button>{/if}
 		</div>
 	{/if}
 	{#if message}<p role="status">{message}</p>{/if}

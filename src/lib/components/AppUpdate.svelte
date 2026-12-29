@@ -63,8 +63,9 @@
 			<strong>A new Perilune is ready</strong>
 			<p>Save your edits before reloading.</p>
 		</div>
-		<button disabled={pending} onclick={reload}>{pending ? 'Updating…' : 'Reload to update'}</button
-		><button onclick={() => (dismissed = true)}>Later</button>
+		<button disabled={pending} onclick={reload}>
+			{pending ? 'Updating…' : 'Reload to update'}
+		</button><button onclick={() => (dismissed = true)}>Later</button>
 	</aside>
 {/if}
 

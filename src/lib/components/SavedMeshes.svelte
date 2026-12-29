@@ -78,11 +78,9 @@
 		<div>
 			<h2 id="saved-meshes-title">Saved meshes</h2>
 			<p class="muted">
-				Active now: <strong
-					>{snapshot.bedMesh.active
-						? label(snapshot.bedMesh.active.name)
-						: 'No compensation'}</strong
-				>
+				Active now: <strong>
+					{snapshot.bedMesh.active ? label(snapshot.bedMesh.active.name) : 'No compensation'}
+				</strong>
 			</p>
 		</div>
 		<div class="actions">
@@ -93,13 +91,17 @@
 						submitting ||
 						!connected ||
 						(snapshot.mode === 'moonraker' && !snapshot.liveMesh.enabled)}
-					onclick={onNew}>New calibration…</button
-				>{/if}
+					onclick={onNew}
+				>
+					New calibration…
+				</button>{/if}
 			{#if snapshot.bedMesh.active}<button
 					class="button secondary"
 					disabled={!allowed || !connected || Boolean(blocked) || submitting}
-					onclick={() => review('clear', snapshot.bedMesh.active)}>Clear active mesh…</button
-				>{/if}
+					onclick={() => review('clear', snapshot.bedMesh.active)}
+				>
+					Clear active mesh…
+				</button>{/if}
 		</div>
 	</header>
 	{#if blocked}<p class="muted" role="status">{blocked}</p>{/if}
@@ -111,24 +113,30 @@
 		</p>{/if}
 	{#if !snapshot.bedMesh.profiles.length}<p>No saved meshes are reported.</p>{/if}
 	<ul>
-		{#each snapshot.bedMesh.profiles.filter((p) => !p.name.startsWith('perilune_')) as mesh (mesh.name)}<li
-			>
+		{#each snapshot.bedMesh.profiles.filter((p) => !p.name.startsWith('perilune_')) as mesh (mesh.name)}<li>
 				<div>
 					<strong>{label(mesh.name)}</strong>{#if snapshot.bedMesh.active?.name === mesh.name}<span
-							class="active-tag">Active</span
-						>{/if}<span class="muted">{mesh.points[0].length} × {mesh.points.length} samples</span>
+							class="active-tag"
+						>
+							Active
+						</span>{/if}<span class="muted">
+						{mesh.points[0].length} × {mesh.points.length} samples
+					</span>
 				</div>
 				<div class="actions">
-					<button class="button secondary" onclick={() => onInspect(mesh.name)}>Inspect</button
-					><button
+					<button class="button secondary" onclick={() => onInspect(mesh.name)}>
+						Inspect
+					</button><button
 						class="button secondary"
 						disabled={!allowed ||
 							!connected ||
 							Boolean(blocked) ||
 							submitting ||
 							!supported(mesh.name)}
-						onclick={() => review('load', mesh)}>Use…</button
-					><button
+						onclick={() => review('load', mesh)}
+					>
+						Use…
+					</button><button
 						class="button secondary"
 						disabled={role !== 'owner' ||
 							!connected ||
@@ -137,8 +145,10 @@
 						title={!meshCalibrationTargetSupported(mesh.name, snapshot.mode === 'simulator')
 							? 'Replacement requires a name of 1–40 letters, numbers, underscores or hyphens (spaces are also supported in the simulator).'
 							: undefined}
-						onclick={() => onReplace(mesh.name)}>Replace…</button
-					><button
+						onclick={() => onReplace(mesh.name)}
+					>
+						Replace…
+					</button><button
 						class="button secondary"
 						disabled={role !== 'owner' ||
 							!connected ||
@@ -149,8 +159,10 @@
 						title={snapshot.bedMesh.active?.name === mesh.name
 							? 'Clear or replace the active mesh before deleting it.'
 							: undefined}
-						onclick={() => review('delete', mesh)}>Delete…</button
+						onclick={() => review('delete', mesh)}
 					>
+						Delete…
+					</button>
 				</div>
 			</li>{/each}
 	</ul>
@@ -168,34 +180,36 @@
 		<pre>BED_MESH_PROFILE LOAD=default</pre>
 		<p>
 			If you calibrate a fresh mesh for every print, keep that workflow instead. <a
-				href="/configuration">Review your start configuration →</a
+				href="/configuration"
 			>
+				Review your start configuration →
+			</a>
 		</p>
 		<p class="muted">
-			The usual mesh uses Klipper’s <code>default</code> identifier internally. Selecting a saved mesh
-			here only changes compensation now.
+			The usual mesh uses Klipper’s <code>default</code> identifier internally. Selecting a saved
+			mesh here only changes compensation now.
 		</p>
 	</details>
 </section>
-<Dialog.Root bind:open
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content"
-			><Dialog.Title class="dialog-title"
-				>{reviewed?.operation === 'delete'
+<Dialog.Root bind:open>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
+			<Dialog.Title class="dialog-title">
+				{reviewed?.operation === 'delete'
 					? 'Delete saved mesh?'
 					: reviewed?.operation === 'clear'
 						? 'Clear active compensation?'
-						: 'Use saved mesh?'}</Dialog.Title
-			><Dialog.Description
-				>{reviewed?.operation === 'delete'
+						: 'Use saved mesh?'}
+			</Dialog.Title><Dialog.Description>
+				{reviewed?.operation === 'delete'
 					? `Permanently delete “${label(reviewed.mesh?.name ?? '')}” and restart Klipper. Known macro references block deletion. Clear or replace any references in slicer start G-code before continuing.`
 					: reviewed?.operation === 'clear'
 						? 'Turn off mesh compensation now. Saved meshes and print-start configuration are unchanged.'
-						: `Activate “${label(reviewed?.mesh?.name ?? '')}” now. This does not move the printer or change what its start procedure selects.`}</Dialog.Description
-			>{#if reviewed?.operation === 'delete'}<label class="review-check"
-					><input type="checkbox" bind:checked={referencesChecked} /> I checked my print-start and slicer
-					settings for references to this mesh.</label
-				>{/if}{#if failure}<p role="alert">{failure}</p>{/if}
+						: `Activate “${label(reviewed?.mesh?.name ?? '')}” now. This does not move the printer or change what its start procedure selects.`}
+			</Dialog.Description>{#if reviewed?.operation === 'delete'}<label class="review-check">
+					<input type="checkbox" bind:checked={referencesChecked} /> I checked my print-start and
+					slicer settings for references to this mesh.
+				</label>{/if}{#if failure}<p role="alert">{failure}</p>{/if}
 			<div class="dialog-actions">
 				<Dialog.Close class="button secondary" disabled={submitting}>Cancel</Dialog.Close><button
 					class="button"
@@ -207,18 +221,19 @@
 						!allowed ||
 						(reviewed?.operation === 'delete' && !referencesChecked)}
 					onclick={confirm}
-					>{submitting
+				>
+					{submitting
 						? 'Submitting…'
 						: reviewed?.operation === 'delete'
 							? 'Delete and restart'
 							: reviewed?.operation === 'clear'
 								? 'Clear compensation'
-								: 'Use mesh'}</button
-				>
-			</div></Dialog.Content
-		></Dialog.Portal
-	></Dialog.Root
->
+								: 'Use mesh'}
+				</button>
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
 
 <style>
 	.saved-meshes {

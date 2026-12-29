@@ -173,11 +173,11 @@
 {#if needsRecovery}
 	<aside class="print-recovery" aria-label="Print recovery">
 		<div role="status">
-			<strong
-				>{(recoveryReceipt ?? receipt ?? journalEntry)?.label === 'Stop print'
+			<strong>
+				{(recoveryReceipt ?? receipt ?? journalEntry)?.label === 'Stop print'
 					? 'Stop print could not be confirmed'
-					: 'Print controls are locked'}</strong
-			>
+					: 'Print controls are locked'}
+			</strong>
 			<p>
 				{snapshot.liveRecovery
 					? role === 'owner'
@@ -219,13 +219,11 @@
 							aria-label={fresh ? 'Print progress' : 'Last known print progress'}
 							max="100"
 							value={job.progress === null ? undefined : Math.max(0, Math.min(100, job.progress))}
-						></progress><span
-							>{job.progress === null
-								? 'Progress unavailable'
-								: `${Math.round(job.progress)}%`}</span
-						>{#if fresh && !paused && !priority && job.remainingMinutes !== null}<span
-								>About {job.remainingMinutes} min remaining</span
-							>{:else if updatesLost}<span class="muted">Live updates disconnected</span>{/if}
+						></progress><span>
+							{job.progress === null ? 'Progress unavailable' : `${Math.round(job.progress)}%`}
+						</span>{#if fresh && !paused && !priority && job.remainingMinutes !== null}<span>
+								About {job.remainingMinutes} min remaining
+							</span>{:else if updatesLost}<span class="muted">Live updates disconnected</span>{/if}
 					</div>{/if}
 				{#if !fresh}
 					{#if !updatesLost}<p class="muted">{staleReason}</p>{/if}
@@ -265,8 +263,10 @@
 				{#if showSubmission && reconcile}<button
 						class="button secondary"
 						disabled={checking || !available}
-						onclick={checkReceipt}>{checking ? 'Checking…' : 'Check submission outcome'}</button
-					>{/if}
+						onclick={checkReceipt}
+					>
+						{checking ? 'Checking…' : 'Check submission outcome'}
+					</button>{/if}
 				{#if !active && !needsRecovery}<a href="/jobs">Job library →</a>{/if}
 			{/snippet}
 		</WorkflowNotice>

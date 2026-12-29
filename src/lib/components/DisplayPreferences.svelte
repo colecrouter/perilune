@@ -11,33 +11,36 @@
 			Display choices are saved to your account and used on your other devices when you open
 			Perilune. Notification permissions remain specific to each device.
 		</p>
-		<label
-			><SettingSwitch
+		<label>
+			<SettingSwitch
 				checked={preferences.values.serif}
 				onchange={(event) => preferences.update({ serif: event.currentTarget.checked })}
-			/>Serif headings</label
-		>
-		<label
-			>Default files per page<select
+			/>Serif headings
+		</label>
+		<label>
+			Default files per page<select
 				value={preferences.values.jobsPageSize}
 				onchange={(event) =>
 					preferences.update({ jobsPageSize: Number(event.currentTarget.value) as 10 | 25 | 50 })}
-				><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option
-				></select
-			></label
-		>
-		<label
-			>Temperature history window<select
+			>
+				<option value={10}>10</option><option value={25}>25</option><option value={50}>50</option>
+			</select>
+		</label>
+		<label>
+			Temperature history window<select
 				value={preferences.values.temperatureMinutes}
 				onchange={(event) =>
 					preferences.update({
 						temperatureMinutes: Number(event.currentTarget.value) as 5 | 15 | 60
 					})}
-				><option value={5}>5 minutes</option><option value={15}>15 minutes</option><option
-					value={60}>1 hour</option
-				></select
-			></label
-		>
+			>
+				<option value={5}>5 minutes</option><option value={15}>15 minutes</option><option
+					value={60}
+				>
+					1 hour
+				</option>
+			</select>
+		</label>
 		<p class="muted" role={preferences.saving || preferences.error ? 'status' : undefined}>
 			{preferences.saving
 				? 'Saving preferences…'

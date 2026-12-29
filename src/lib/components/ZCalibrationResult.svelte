@@ -126,9 +126,9 @@
 			</dt>
 			<dd>
 				{session.previousOffset?.toFixed(3) ?? '—'} →
-				<strong>{session.candidate?.toFixed(3) ?? '—'} mm</strong>{#if changed !== null}<span
-						>Change {changed > 0 ? '+' : ''}{changed.toFixed(3)} mm</span
-					>{/if}
+				<strong>{session.candidate?.toFixed(3) ?? '—'} mm</strong>{#if changed !== null}<span>
+						Change {changed > 0 ? '+' : ''}{changed.toFixed(3)} mm
+					</span>{/if}
 			</dd>
 		</div>
 	</dl>
@@ -138,7 +138,8 @@
 			The paper-test coordinate locates the nozzle. Klipper calculates a separate {session.method ===
 			'probe'
 				? 'probe offset'
-				: 'endstop position'} from that observation; these numbers do not represent the same measurement.
+				: 'endstop position'} from that observation; these numbers do not represent the same
+			measurement.
 		</p>
 	</details>
 	{#if discarded}<p role="status">
@@ -185,15 +186,19 @@
 					reviewMode = 'save';
 					refreshPendingSettings();
 					reviewOpen = true;
-				}}>Save…</button
-			><button
+				}}
+			>
+				Save…
+			</button><button
 				class="button secondary"
 				onclick={() => {
 					reviewMode = 'discard';
 					refreshPendingSettings();
 					reviewOpen = true;
-				}}>Discard…</button
+				}}
 			>
+				Discard…
+			</button>
 		</div>
 		<p class="muted">Both actions review all pending settings and restart Klipper.</p>
 	{/if}
@@ -201,8 +206,9 @@
 			class="button secondary"
 			href="/configuration#configuration-recovery"
 			data-sveltekit-reset="false"
-			>{saved ? 'Review save or revert…' : 'Review configuration & recovery'}</a
-		>{:else}<p class="muted">
+		>
+			{saved ? 'Review save or revert…' : 'Review configuration & recovery'}
+		</a>{:else}<p class="muted">
 			An owner can review saving and snapshot recovery in Configuration.
 		</p>{/if}
 </section>

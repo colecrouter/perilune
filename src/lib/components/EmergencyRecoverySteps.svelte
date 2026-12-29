@@ -59,18 +59,21 @@
 					fields={{ intent: 'restart', recoveryOf: recovery.token }}
 				>
 					{#snippet children({ pending, uncertain, name })}
-						<label
-							><input
+						<label>
+							<input
 								type="checkbox"
 								name={name('confirmed')}
 								value="true"
 								required
 								disabled={!canRestart || working || pending || uncertain}
-							/> I have inspected the printer and resolved the hazard</label
+							/> I have inspected the printer and resolved the hazard
+						</label>
+						<button
+							class="button primary"
+							disabled={!canRestart || working || pending || uncertain}
 						>
-						<button class="button primary" disabled={!canRestart || working || pending || uncertain}
-							>{pending ? 'Restarting firmware…' : 'Restart firmware'}</button
-						>
+							{pending ? 'Restarting firmware…' : 'Restart firmware'}
+						</button>
 					{/snippet}
 				</ActionForm>
 				{#if !canRestart}<p class="muted">
@@ -99,18 +102,18 @@
 							type="hidden"
 							name={name('confirmed')}
 							value="true"
-						/>{:else}<label
-							><input
+						/>{:else}<label>
+							<input
 								type="checkbox"
 								name={name('confirmed')}
 								value="true"
 								required
 								disabled={working}
-							/> I have inspected the printer and resolved the hazard before unlocking controls</label
-						>{/if}
-					<button class="button secondary" disabled={!ready || working}
-						>{pending ? 'Checking…' : 'Verify readiness & unlock'}</button
-					>
+							/> I have inspected the printer and resolved the hazard before unlocking controls
+						</label>{/if}
+					<button class="button secondary" disabled={!ready || working}>
+						{pending ? 'Checking…' : 'Verify readiness & unlock'}
+					</button>
 				</form>
 				{#if !ready}<p class="muted">
 						Waiting for a connected printer with fresh ready telemetry. If the printer is powered

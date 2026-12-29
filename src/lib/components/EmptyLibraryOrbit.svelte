@@ -3,16 +3,11 @@
 </script>
 
 <svg viewBox="0 0 100 70" width="100" height="70" aria-hidden="true" class="empty-library-orbit">
-	<defs
-		><mask id={maskId}
-			><rect width="100" height="70" fill="white" /><circle
-				cx="52"
-				cy="33"
-				r="22"
-				fill="black"
-			/></mask
-		></defs
-	>
+	<defs>
+		<mask id={maskId}>
+			<rect width="100" height="70" fill="white" /><circle cx="52" cy="33" r="22" fill="black" />
+		</mask>
+	</defs>
 	<ellipse
 		cx="50"
 		cy="36"

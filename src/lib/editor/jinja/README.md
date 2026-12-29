@@ -12,7 +12,7 @@ comma-separated expressions accept trailing commas; capture blocks accept filter
 percent-brace insertion are deliberately omitted. Configuration comments are
 masked before analysis, following Klipper's configuration reader.
 
-Run `pnpm generate:config-language` with the frozen lockfile to reproduce parser.ts
+Run `vp run generate:config-language` with the frozen lockfile to reproduce parser.ts
 and parser.terms.ts. Generated files are committed; deployment does not generate
 or download a parser. The generator is a development dependency.
 

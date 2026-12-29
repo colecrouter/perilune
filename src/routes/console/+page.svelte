@@ -4,14 +4,14 @@
 </script>
 
 <svelte:head><title>Macros & console · Perilune</title></svelte:head>
-<AppShell active="Console"
-	><div class="page page-frame serif">
+<AppShell active="Console">
+	<div class="page page-frame serif">
 		<header>
 			<h1>Macros & console</h1>
 		</header>
 		<ConsoleWorkspace />
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	header {

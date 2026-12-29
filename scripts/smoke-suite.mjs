@@ -1,41 +1,51 @@
 import { spawn } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { tasks } from './tasks.mjs';
 
-// Each group runs serially; CI gives groups separate runners and isolated ports/data.
+// Local smoke groups run serially against isolated test installations.
 const groups = {
 	platform: [
 		'test:smoke',
 		'test:smoke:live',
 		'test:smoke:camera',
 		'test:smoke:auth',
-		'test:smoke:access',
 		'test:smoke:account-email',
 		'test:smoke:readiness'
 	],
 	calibration: ['test:smoke:calibration', 'test:smoke:mesh-probe', 'test:smoke:live-mesh'],
-	workspaces: ['test:smoke:jobs', 'test:smoke:configuration'],
+	workspaces: ['test:smoke:jobs'],
 	actions: ['test:smoke:console', 'test:smoke:progressive', 'test:smoke:live-actions']
 };
-const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const listed = Object.values(groups).flat();
-const expected = Object.keys(scripts).filter((name) => /^test:smoke(?::|$)/.test(name));
+const routine = ['test:smoke', 'test:smoke:readiness'];
+const expected = Object.keys(tasks).filter((name) => /^test:smoke(?::|$)/.test(name));
 if (
+	new Set(routine).size !== routine.length ||
+	routine.some((name) => !listed.includes(name)) ||
 	new Set(listed).size !== listed.length ||
 	listed.length !== expected.length ||
 	expected.some((name) => !listed.includes(name)) ||
-	listed.some((name) => !/^node scripts\/smoke[\w-]*\.mjs$/.test(scripts[name] ?? ''))
+	listed.some((name) => !/^node scripts\/smoke[\w-]*\.mjs$/.test(tasks[name] ?? ''))
 )
-	throw new Error('Every production smoke script must belong to exactly one CI group.');
-const selected = process.argv[2] ?? 'all';
+	throw new Error('Every production smoke script must belong to exactly one group.');
+const [selected = 'all', option] = process.argv.slice(2);
+if (option !== undefined && (selected !== 'all' || option !== '--full'))
+	throw new Error('The --full option only applies to the all group.');
+const full = option === '--full';
 if (selected === '--check') {
-	console.log(`Smoke inventory: ${listed.length} suites in ${Object.keys(groups).length} groups.`);
+	console.log(
+		`Smoke inventory: ${listed.length} suites in ${Object.keys(groups).length} groups, ${routine.length} in the short local group.`
+	);
 } else {
-	if (selected !== 'all' && !Object.hasOwn(groups, selected))
+	if (selected !== 'all' && selected !== 'routine' && !Object.hasOwn(groups, selected))
 		throw new Error(`Unknown smoke group: ${selected}`);
-	for (const name of selected === 'all' ? listed : groups[selected]) {
+	const selectedTasks =
+		selected === 'routine' ? routine : selected === 'all' ? listed : groups[selected];
+	for (const name of selectedTasks) {
 		console.log(`\nRunning ${name}`);
 		const status = await new Promise((resolve, reject) => {
-			const child = spawn(process.execPath, [scripts[name].slice('node '.length)], {
+			const args = [tasks[name].slice('node '.length)];
+			if (full && routine.includes(name)) args.push('--full');
+			const child = spawn(process.execPath, args, {
 				stdio: 'inherit'
 			});
 			child.once('error', reject);

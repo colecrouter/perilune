@@ -36,8 +36,8 @@
 </script>
 
 <svelte:head><title>PID heater calibration · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Calibration"
-	><div class="pid-page page-frame serif">
+<AppShell {snapshot} active="Calibration">
+	<div class="pid-page page-frame serif">
 		<header>
 			<h1>PID heater calibration</h1>
 			<p>Give your heater a steadier orbit.</p>
@@ -58,8 +58,8 @@
 				combined
 			/>
 		</section>
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	.pid-page {

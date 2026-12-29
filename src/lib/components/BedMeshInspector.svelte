@@ -83,31 +83,34 @@
 			Illustrative simulator meshes · not measurements from your printer
 		</p>{/if}
 	{#if selectedMissing}<p class="notice">
-			The selected profile is no longer available. Showing {choice?.label ?? 'no mesh'} until you choose
-			another profile.
+			The selected profile is no longer available. Showing {choice?.label ?? 'no mesh'} until you
+			choose another profile.
 		</p>{/if}
 	{#if showProfiles}
 		<div class="view-controls">
-			<label
-				>Inspect mesh<select bind:value={selected} disabled={!options.length}
-					>{#if !options.some((option) => option.id === selected)}<option value={selected}
-							>Unavailable selection</option
-						>{/if}{#each options as option}<option value={option.id}>{option.label}</option
-						>{/each}</select
-				></label
-			>
-			<label
-				>Compare with<select bind:value={comparison} disabled={!options.length}
-					><option value="none">No comparison</option>{#each options as option}<option
-							value={option.id}>{option.label}</option
-						>{/each}</select
-				></label
-			>
+			<label>
+				Inspect mesh<select bind:value={selected} disabled={!options.length}>
+					{#if !options.some((option) => option.id === selected)}<option value={selected}>
+							Unavailable selection
+						</option>{/if}{#each options as option}<option value={option.id}>
+							{option.label}
+						</option>{/each}
+				</select>
+			</label>
+			<label>
+				Compare with<select bind:value={comparison} disabled={!options.length}>
+					<option value="none">No comparison</option>{#each options as option}<option
+							value={option.id}
+						>
+							{option.label}
+						</option>{/each}
+				</select>
+			</label>
 		</div>
 	{/if}
 	{#if meshState.omittedProfiles}<p class="notice">
-			{meshState.omittedProfiles} profile(s) could not be displayed because their data is invalid or exceeds
-			inspection limits.
+			{meshState.omittedProfiles} profile(s) could not be displayed because their data is invalid or
+			exceeds inspection limits.
 		</p>{/if}
 	{#if comparison !== 'none' && !reference}<p class="notice">
 			The comparison profile is no longer available. Showing the selected mesh.
@@ -125,34 +128,36 @@
 			</p>{/if}
 		<div class="mesh-summary">
 			<div>
-				<span>{difference ? 'Difference range' : 'Height range'}</span><strong
-					>{stats.range.toFixed(3)} <small>mm</small></strong
-				>
+				<span>{difference ? 'Difference range' : 'Height range'}</span><strong>
+					{stats.range.toFixed(3)} <small>mm</small>
+				</strong>
 			</div>
 			<div>
-				<span>Lowest {difference ? 'difference' : 'value'}</span><strong
-					>{signed(stats.minimum)} <small>mm</small></strong
-				>
+				<span>Lowest {difference ? 'difference' : 'value'}</span><strong>
+					{signed(stats.minimum)} <small>mm</small>
+				</strong>
 			</div>
 			<div>
-				<span>Highest {difference ? 'difference' : 'value'}</span><strong
-					>{signed(stats.maximum)} <small>mm</small></strong
-				>
+				<span>Highest {difference ? 'difference' : 'value'}</span><strong>
+					{signed(stats.maximum)} <small>mm</small>
+				</strong>
 			</div>
 			<div>
-				<span>Reported grid</span><strong
-					>{displayed.points[0].length} × {displayed.points.length}</strong
-				>
+				<span>Reported grid</span><strong>
+					{displayed.points[0].length} × {displayed.points.length}
+				</strong>
 			</div>
 		</div>
 		<div class="view-switch" role="group" aria-label="Mesh visualization">
-			<button class="button secondary" aria-pressed={view === 'top'} onclick={() => (view = 'top')}
-				>Top-down</button
-			><button
+			<button class="button secondary" aria-pressed={view === 'top'} onclick={() => (view = 'top')}>
+				Top-down
+			</button><button
 				class="button secondary"
 				aria-pressed={view === 'surface'}
-				onclick={() => (view = 'surface')}>Isometric</button
+				onclick={() => (view = 'surface')}
 			>
+				Isometric
+			</button>
 		</div>
 		<div class="mesh-layout">
 			<div class="map-area">
@@ -185,12 +190,13 @@
 										column = x;
 									}}
 									title={`${signed(value)} mm`}
-									><span
-										>{displayed.points[0].length <= 7 && displayed.points.length <= 7
-											? signed(value)
-											: ''}</span
-									></button
 								>
+									<span>
+										{displayed.points[0].length <= 7 && displayed.points.length <= 7
+											? signed(value)
+											: ''}
+									</span>
+								</button>
 							{/each}
 						{/each}
 					</div>
@@ -206,8 +212,8 @@
 				<h2>{signed(point.z)} <small>mm</small></h2>
 				<p>X {point.x.toFixed(1)} · Y {point.y.toFixed(1)} mm</p>
 				<div class="sample-fields">
-					<label
-						>Row (Y)<input
+					<label>
+						Row (Y)<input
 							type="number"
 							min="1"
 							max={displayed.points.length}
@@ -217,9 +223,9 @@
 								if (Number.isInteger(v))
 									row = Math.max(0, Math.min(displayed.points.length - 1, v - 1));
 							}}
-						/></label
-					><label
-						>Column (X)<input
+						/>
+					</label><label>
+						Column (X)<input
 							type="number"
 							min="1"
 							max={displayed.points[0].length}
@@ -229,8 +235,8 @@
 								if (Number.isInteger(v))
 									column = Math.max(0, Math.min(displayed.points[0].length - 1, v - 1));
 							}}
-						/></label
-					>
+						/>
+					</label>
 				</div>
 				<p class="muted">
 					Tap a cell, use the map’s arrow keys, or select a row and column. Row 1 starts at minimum
@@ -249,22 +255,22 @@
 			<summary>All sample values</summary>
 			<div class="table-scroll">
 				<table>
-					<caption
-						>{difference ? 'Mesh differences' : 'Reported mesh samples'} in millimetres · rows shown from
-						maximum Y</caption
-					><thead
-						><tr
-							><th scope="col">Y / X</th>{#each displayed.points[0] as _, x}<th scope="col"
-									>{meshPoint(displayed, 0, x).x.toFixed(1)}</th
-								>{/each}</tr
-						></thead
-					><tbody
-						>{#each [...displayed.points].reverse() as values, r}<tr
-								><th scope="row"
-									>{meshPoint(displayed, displayed.points.length - 1 - r, 0).y.toFixed(1)}</th
-								>{#each values as value}<td>{signed(value)}</td>{/each}</tr
-							>{/each}</tbody
-					>
+					<caption>
+						{difference ? 'Mesh differences' : 'Reported mesh samples'} in millimetres · rows shown
+						from maximum Y
+					</caption><thead>
+						<tr>
+							<th scope="col">Y / X</th>{#each displayed.points[0] as _, x}<th scope="col">
+									{meshPoint(displayed, 0, x).x.toFixed(1)}
+								</th>{/each}
+						</tr>
+					</thead><tbody>
+						{#each [...displayed.points].reverse() as values, r}<tr>
+								<th scope="row">
+									{meshPoint(displayed, displayed.points.length - 1 - r, 0).y.toFixed(1)}
+								</th>{#each values as value}<td>{signed(value)}</td>{/each}
+							</tr>{/each}
+					</tbody>
 				</table>
 			</div>
 		</details>

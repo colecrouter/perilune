@@ -71,8 +71,8 @@
 	/><meta name="theme-color" content="#15182b" /><meta
 		name="apple-mobile-web-app-title"
 		content="Perilune"
-	/>{#if !data.user}<link rel="icon" href={favicon} />{/if}</svelte:head
->
+	/>{#if !data.user}<link rel="icon" href={favicon} />{/if}
+</svelte:head>
 {#if data.user}{#key page.url.pathname === '/'}<PrintFavicon
 			overview={page.url.pathname === '/'}
 		/>{/key}{/if}
@@ -89,9 +89,9 @@
 		</p>{/if}
 	{#if preferences.error}<div class="preference-error" role="alert">
 			{preferences.error}
-			<button onclick={() => preferences.retry()} disabled={preferences.saving}
-				>Retry saving preferences</button
-			>
+			<button onclick={() => preferences.retry()} disabled={preferences.saving}>
+				Retry saving preferences
+			</button>
 		</div>{/if}
 </div>
 

@@ -140,8 +140,8 @@
 						void action('inspect');
 					}}
 				>
-					<label
-						>Pairing code<input
+					<label>
+						Pairing code<input
 							disabled={!hydrated || pending || retrySeconds > 0}
 							bind:value={code}
 							autocomplete="off"
@@ -151,41 +151,47 @@
 								inspectedCode = '';
 							}}
 							required
-						/></label
-					>
-					<button class="button primary" disabled={!hydrated || pending || retrySeconds > 0}
-						>Check code</button
-					>
+						/>
+					</label>
+					<button class="button primary" disabled={!hydrated || pending || retrySeconds > 0}>
+						Check code
+					</button>
 				</form>
 				{#if request}
 					<div class="request-review">
 						<p class="eyebrow">Browser requesting access</p>
 						<h2>{request.name}</h2>
-						{#if integrations.length}<label
-								>Link to an integration<select
+						{#if integrations.length}<label>
+								Link to an integration<select
 									aria-label="Link to an integration"
 									disabled={!hydrated || pending || retrySeconds > 0}
 									bind:value={integrationId}
-									><option value="">Standalone browser</option
-									>{#each integrations as integration}<option value={integration.id}
-											>{integration.name}</option
-										>{/each}</select
-								></label
-							>{/if}
+								>
+									<option value="">
+										Standalone browser
+									</option>{#each integrations as integration}<option value={integration.id}>
+											{integration.name}
+										</option>{/each}
+								</select>
+							</label>{/if}
 						<p>
-							Compare code <strong>{inspectedCode}</strong> with the requesting browser. Browser names
-							are supplied by the requester.
+							Compare code <strong>{inspectedCode}</strong> with the requesting browser. Browser
+							names are supplied by the requester.
 						</p>
 						<div class="pair-actions">
 							<button
 								class="button primary"
 								disabled={!hydrated || pending || retrySeconds > 0}
-								onclick={() => action('approve')}>Approve browser</button
-							><button
+								onclick={() => action('approve')}
+							>
+								Approve browser
+							</button><button
 								class="button secondary"
 								disabled={!hydrated || pending || retrySeconds > 0}
-								onclick={() => action('deny')}>Deny</button
+								onclick={() => action('deny')}
 							>
+								Deny
+							</button>
 						</div>
 					</div>
 				{/if}
@@ -195,8 +201,10 @@
 				In a browser where you can sign in, open <a
 					href={grant.url}
 					target="_blank"
-					rel="noreferrer">{grant.url}</a
-				> and enter:
+					rel="noreferrer"
+				>
+					{grant.url}
+				</a> and enter:
 			</p>
 			<div class="pair-code">
 				<p class="code">{grant.code}</p>
@@ -209,8 +217,10 @@
 						} catch {
 							message = 'Select the code to copy it.';
 						}
-					}}>Copy code</button
+					}}
 				>
+					Copy code
+				</button>
 			</div>
 			<p class="waiting" role="status">Waiting for approval</p>
 			<p class="pair-help">
@@ -228,8 +238,10 @@
 						void api('cancel', { token: current.token }).catch(() => {
 							message = 'Could not cancel. The code expires after five minutes.';
 						});
-				}}>Cancel</button
+				}}
 			>
+				Cancel
+			</button>
 		{:else}
 			<p>Use your normal browser or phone to approve this browser. No passkey is needed here.</p>
 			<form
@@ -238,17 +250,17 @@
 					void action('start');
 				}}
 			>
-				<label
-					>Browser name<input
+				<label>
+					Browser name<input
 						disabled={!hydrated || pending || retrySeconds > 0}
 						bind:value={name}
 						maxlength="80"
 						required
-					/></label
-				>
-				<button class="button primary" disabled={!hydrated || pending || retrySeconds > 0}
-					>Get pairing code</button
-				>
+					/>
+				</label>
+				<button class="button primary" disabled={!hydrated || pending || retrySeconds > 0}>
+					Get pairing code
+				</button>
 			</form>
 		{/if}
 		<div

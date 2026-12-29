@@ -29,7 +29,7 @@ outside the scrolling notice details and are never suppressed as routine feedbac
 
 ## Layout state gallery
 
-Run `pnpm storybook` and open **Components → Layout State Gallery**. Select
+Run `vp run storybook` and open **Components → Layout State Gallery**. Select
 Ready, Loading, Pending, Success, Error or Reconnect. The gallery uses synthetic
 local controls, sends no printer/configuration requests and is no longer served
 as a `/dev/layout-states` application route. Use [Storybook](scenarios.md)
@@ -56,13 +56,15 @@ sample labels use ordinary text color with decorative sensor-color markers, so
 readings remain legible independently of chart colors. Dark-theme teal text and
 the movement destination legend also retain readable contrast.
 
-`pnpm test:smoke:readiness` runs an isolated simulator with synthetic accounts. Its
-143 route/state checks cover light/dark core routes at 320, 390, 700 and 1440 CSS
+After a build, `vp run test:smoke:readiness` checks keyboard behavior, Overview
+layout and public recovery at desktop and 320px. `vp run test:accessibility` runs
+the full sweep in an isolated simulator with synthetic accounts. Its
+149 route/state checks cover light/dark core routes at 320, 390, 700 and 1440 CSS
 pixels, plus 200% root text enlargement at 640px. It checks document overflow,
 automated WCAG 2 A/AA and 2.1 AA rules, page identity and uncaught page errors.
 Keyboard checks cover skip-to-main, entering the Overview dialog, forward/backward
 focus wrapping, entering/navigating compact menus and Escape focus return. Public
-sign-in, password recovery and browser pairing are scanned at 320px in both themes.
+sign-in, password recovery and browser pairing are scanned at 320px and 1440px in both themes.
 
 These are default synthetic states, not a complete accessibility certification.
 Existing component and production suites cover retained server state, permission

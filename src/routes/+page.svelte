@@ -176,12 +176,12 @@
 	}
 </script>
 
-<svelte:head
-	><title>Overview · Perilune</title><meta
+<svelte:head>
+	<title>Overview · Perilune</title><meta
 		name="description"
 		content="Perilune printer control development preview"
-	/></svelte:head
->
+	/>
+</svelte:head>
 <AppShell
 	{snapshot}
 	onRecovery={(recovery) => {
@@ -204,10 +204,10 @@
 			</div>
 			<div class="header-tools">
 				<OverviewCustomizer value={layout} onSave={saveLayout} />
-				<span class="connection-status"
-					><span class="status-dot" class:offline={connectionLabel !== 'Connected'}
-					></span>{connectionLabel}</span
-				>
+				<span class="connection-status">
+					<span class="status-dot" class:offline={connectionLabel !== 'Connected'}
+					></span>{connectionLabel}
+				</span>
 			</div>
 		</header>
 		{#if !live && !readOnly}<section class="simulator-banner" aria-label="Simulator controls">
@@ -219,26 +219,29 @@
 					<button
 						class="button secondary"
 						onclick={() => control(() => setSimulatorConnection(!connected))}
-						>{connected ? 'Disconnect' : 'Reconnect'}</button
-					><button
+					>
+						{connected ? 'Disconnect' : 'Reconnect'}
+					</button><button
 						class="button subtle"
 						disabled={busy || data.user?.role === 'viewer'}
-						onclick={() => control(() => resetSimulator())}>Reset demo</button
+						onclick={() => control(() => resetSimulator())}
 					>
+						Reset demo
+					</button>
 				</div>
 			</section>{/if}
 		{#if !active && !thermalReady && !configurationAttention}<div
 				class="reconnect-banner"
 				role="status"
 			>
-				<strong>{connectionLabel}</strong><span
-					>Last known values remain visible. Your inputs are preserved.</span
-				>
+				<strong>{connectionLabel}</strong><span>
+					Last known values remain visible. Your inputs are preserved.
+				</span>
 			</div>{/if}
 		{#if snapshot.storage === 'degraded'}<div class="reconnect-banner" role="status">
-				<strong>Action history storage is recovering</strong><span
-					>Commands are paused. Uncertain actions will not be replayed.</span
-				>
+				<strong>Action history storage is recovering</strong><span>
+					Commands are paused. Uncertain actions will not be replayed.
+				</span>
 			</div>{/if}
 		{#if errorMessage}<p class="error-text" role="alert">{errorMessage}</p>{/if}
 		<div
@@ -256,32 +259,33 @@
 						await tick();
 						document.getElementById('temperature-controls')?.focus();
 					}}
-					><span>{sensor.label}</span><strong
-						>{sensor.current === null ? 'Unknown' : `${Math.round(sensor.current)}°C`}</strong
-					><small
-						>{#if !thermalReady}<span>Last known</span>{/if}Target: {sensor.target === null
-							? 'unknown'
-							: `${sensor.target}°C`}</small
-					></a
 				>
+					<span>{sensor.label}</span><strong>
+						{sensor.current === null ? 'Unknown' : `${Math.round(sensor.current)}°C`}
+					</strong><small>
+						{#if !thermalReady}<span>Last known</span>{/if}Target: {sensor.target === null
+							? 'unknown'
+							: `${sensor.target}°C`}
+					</small>
+				</a>
 			{/each}
 			{#if active && snapshot.job.layer !== null}
-				<a href="/jobs" class="job-layer"
-					><span>Layer</span><strong
-						>{snapshot.job.layer}{snapshot.job.totalLayers !== null
+				<a href="/jobs" class="job-layer">
+					<span>Layer</span><strong>
+						{snapshot.job.layer}{snapshot.job.totalLayers !== null
 							? ` / ${snapshot.job.totalLayers}`
-							: ''}</strong
-					><small
-						>{#if !thermalReady}<span>Last known</span>{/if}Job library&nbsp;→</small
-					></a
-				>
+							: ''}
+					</strong><small>
+						{#if !thermalReady}<span>Last known</span>{/if}Job library&nbsp;→
+					</small>
+				</a>
 			{/if}
 			{#if snapshot.motion.position.z !== null && snapshot.motion.homed.includes('z')}
-				<a href="/controls"
-					><span>Z position</span><strong>{snapshot.motion.position.z.toFixed(2)} mm</strong><small
-						>{#if !thermalReady}<span>Last known</span>{/if}Controls&nbsp;→</small
-					></a
-				>
+				<a href="/controls">
+					<span>Z position</span><strong>{snapshot.motion.position.z.toFixed(2)} mm</strong><small>
+						{#if !thermalReady}<span>Last known</span>{/if}Controls&nbsp;→
+					</small>
+				</a>
 			{/if}
 		</div>
 		{#if !active && ((thermalReady && !configurationAttention) || ['complete', 'cancelled', 'error'].includes(snapshot.job.state))}
@@ -308,7 +312,8 @@
 									accountId={data.user!.id}
 									receipts={snapshot.actions}
 									fields={{ intent: 'cooldown' }}
-									>{#snippet children({ pending, uncertain })}<button
+								>
+									{#snippet children({ pending, uncertain })}<button
 											class="button secondary"
 											disabled={!thermalReady ||
 												busy ||
@@ -316,15 +321,19 @@
 												!!thermalReason ||
 												alreadyOff ||
 												pending ||
-												uncertain}>Cool down nozzle &amp; bed</button
-										>{/snippet}</ActionForm
-								>
+												uncertain}
+										>
+											Cool down nozzle &amp; bed
+										</button>{/snippet}
+								</ActionForm>
 							</div>
 							{#if thermalReason}<p class="muted">
 									{thermalReason}
 									{#if readOnly && controlLock && canReviewPrinterLock(controlLock, data.user?.role)}<a
-											href={controlLock.href}>{controlLock.label} →</a
-										>{/if}
+											href={controlLock.href}
+										>
+											{controlLock.label} →
+										</a>{/if}
 								</p>{/if}
 							{#if alreadyOff}<p class="muted">
 									Both heater targets are already off. The heaters may still be cooling.
@@ -417,13 +426,14 @@
 									</dd>
 								</div>
 							</dl>
-							<small class="snapshot-meta"
-								>{!thermalReady ? 'Last known state' : live ? 'Live state' : 'Simulated state'} · revision
+							<small class="snapshot-meta">
+								{!thermalReady ? 'Last known state' : live ? 'Live state' : 'Simulated state'} ·
+								revision
 								{snapshot.revision}{#if live}<br />{snapshot.telemetryAt === null
 										? 'Awaiting telemetry'
 										: `Last telemetry ${new Date(snapshot.telemetryAt).toLocaleTimeString()}`} · {snapshot
-										.availableObjects.length} available objects{/if}</small
-							>
+										.availableObjects.length} available objects{/if}
+							</small>
 						</details>{/if}
 				</div>
 			{/each}

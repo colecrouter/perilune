@@ -40,7 +40,7 @@ server?.stderr.on('data', (chunk) => {
 });
 let browser;
 let failurePage;
-try {
+production: try {
 	for (let attempt = 0; ; attempt++) {
 		try {
 			const response = await fetch(`${base}/health`);
@@ -308,6 +308,19 @@ try {
 		(before) => document.querySelector('link[rel="icon"]')?.href === before,
 		printingIcon
 	);
+	const polyfills = await fetch(`${base}/legacy-polyfills.js`);
+	assert.equal(polyfills.status, 200, 'Polyfills are served');
+	assert.ok(
+		!polyfills.headers.get('cache-control')?.includes('immutable'),
+		'Stable polyfills must remain revalidatable'
+	);
+	if (!process.argv.includes('--full')) {
+		assert.deepEqual(errors, [], 'Production browser errors');
+		console.log(
+			'Production gate passed: public assets, hydration, service worker and shared reconnect.'
+		);
+		break production;
+	}
 	await first.getByRole('button', { name: 'Pause print', exact: true }).click();
 	await second.getByRole('button', { name: 'Resume print', exact: true }).waitFor();
 	await second.goto(base + '/account');
@@ -714,12 +727,7 @@ try {
 		'Recovery fits a narrow phone'
 	);
 	assert.deepEqual(errors, [], 'Production browser errors');
-	const polyfills = await fetch(`${base}/legacy-polyfills.js`);
-	assert.equal(polyfills.status, 200, 'Polyfills are served');
-	assert.ok(
-		!polyfills.headers.get('cache-control')?.includes('immutable'),
-		'Stable polyfills must remain revalidatable'
-	);
+
 	console.log(
 		'Production smoke passed: shared state, queue, reconnect, draft preservation, cooldown, responsive layout, typography, hydration.'
 	);

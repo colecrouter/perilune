@@ -44,13 +44,13 @@
 	<Dialog.Portal>
 		<Dialog.Overlay class="dialog-overlay" />
 		<Dialog.Content class="dialog-content pending-dialog">
-			<Dialog.Title class="dialog-title"
-				>{hasResult
+			<Dialog.Title class="dialog-title">
+				{hasResult
 					? 'Pending settings'
 					: mode === 'discard'
 						? 'Discard pending settings?'
-						: 'Save pending settings?'}</Dialog.Title
-			>
+						: 'Save pending settings?'}
+			</Dialog.Title>
 			<Dialog.Description class="muted" hidden={hasResult}>
 				{mode === 'discard'
 					? 'This discards every pending change, including other calibrations, and restarts Klipper. Your saved settings stay unchanged. Motors may release.'

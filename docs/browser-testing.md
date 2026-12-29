@@ -7,12 +7,12 @@ file and check the result in the editor and on Overview.
 
 ## A repeatable review
 
-1. Run `pnpm exec playwright install chromium` after installing dependencies.
-   Use `pnpm storybook` to try a [synthetic state](scenarios.md). For repeatable
-   captures use `pnpm build:storybook` and `pnpm test:stories`.
-2. Build the app with `pnpm build`. Run the [production journeys](../e2e/README.md)
-   with `pnpm test:e2e`. To focus on one flow and retain the first run, use
-   `pnpm test:e2e configuration-recovery --output=test-results/before`.
+1. Run `vp exec playwright install chromium` after installing dependencies.
+   Use `vp run storybook` to try a [synthetic state](scenarios.md). For repeatable
+   captures use `vp run build:storybook` and `vp run test:stories`.
+2. Build the app with `vp run build`. Run the [production journeys](../e2e/README.md)
+   with `vp run test:e2e`. To focus on one flow and retain the first run, use
+   `vp run test:e2e configuration-recovery --output=test-results/before`.
 3. **Open the images.** Check desktop, 390px and 320px. Inspect the first screen
    before Playwright scrolls to a control, then the rest of the page. Can you
    identify the printer state, the next action and the consequences of that action?
@@ -26,7 +26,7 @@ file and check the result in the editor and on Overview.
 5. Fix problems and rebuild. Capture the same scenario with
    `--output=test-results/after`. Include comparable images and observed results
    in the review. Separate unresolved physical or device questions from synthetic
-   flows the contributor can verify. Run `pnpm validate` before handoff.
+   flows the contributor can verify. Run `vp run validate` before handoff.
 
 All automation runs headlessly. Use temporary SQLite installations and loopback
 printer or camera fixtures. Never aim a test at an existing installation. Keep
@@ -60,38 +60,47 @@ application URLs are required. New journeys use the app's own remote client.
 
 ## Production regression inventory
 
-`node scripts/smoke-suite.mjs --check` compares package scripts to the four CI
-groups and rejects missing or duplicate entries. To repeat a group after a build,
-run e.g. `node scripts/smoke-suite.mjs workspaces`. The inventory below identifies
-the behavior to keep as more journeys move out of those scripts.
+On the unreleased validation path, PR and main CI run Node and Browser Mode
+Vitest, Storybook scenarios, and source and container builds. The production
+simulator checks run locally after `vp run build`.
 
-| Group       | pnpm script                | Retained coverage                                                                                              |
-| ----------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Platform    | `test:smoke`               | Built simulator, shared updates, preferences, operator controls, navigation, reconnects and container boot     |
-| Platform    | `test:smoke:live`          | Read-only Moonraker connection, telemetry, privacy and disconnect handling                                     |
-| Platform    | `test:smoke:camera`        | Media transport, bounded playback, quality selection, snapshots and failure states                             |
-| Platform    | `test:smoke:auth`          | Account, pairing, invitations, revocation, recovery, private routes and removed endpoint checks                |
-| Platform    | `test:smoke:access`        | Viewer privacy in pages and live queries, personal notices, page status and form roles, origins and validation |
-| Platform    | `test:smoke:account-email` | Account mail, verification and password recovery                                                               |
-| Platform    | `test:smoke:readiness`     | Responsive layout, accessibility and keyboard navigation on core pages                                         |
-| Calibration | `test:smoke:calibration`   | Simulator Z adjustment, competing sessions, saved and temporary outcomes                                       |
-| Calibration | `test:smoke:mesh-probe`    | Simulator probing, interruption and profile management                                                         |
-| Calibration | `test:smoke:live-mesh`     | Stateful synthetic Moonraker probing, calibration lifecycle and persistence                                    |
-| Workspaces  | `test:smoke:jobs`          | Upload, inspection, active-file protection, history, shared print controls and slicer contracts                |
-| Workspaces  | `test:smoke:configuration` | Reference artifact, authorization, cross-origin rejection and read-only enforcement                            |
-| Actions     | `test:smoke:console`       | Console permissions, history, pins and connectivity                                                            |
-| Actions     | `test:smoke:progressive`   | JavaScript-disabled forms, server-rendered review and duplicate prevention                                     |
-| Actions     | `test:smoke:live-actions`  | Simulated live controls, calibration, filament, emergency stop and uncertain outcomes                          |
+Run `vp run validate` for automated checks and the app build. The opt-in local
+command `vp run test:simulator` builds the app and runs all four smoke groups
+with the full platform and accessibility sweeps, built-server integration,
+Playwright journeys including real-time extrusion, and camera setup.
+Use `vp run test:production:all` for the smoke groups alone, or
+`node scripts/smoke-suite.mjs workspaces` for one group after a build.
+
+| Group       | Vite+ task                 | Retained coverage                                                                               |
+| ----------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
+| Platform    | `test:smoke`               | Built simulator assets, hydration, service worker and shared reconnect                          |
+| Platform    | `test:smoke:live`          | Read-only Moonraker connection, telemetry, privacy and disconnect handling                      |
+| Platform    | `test:smoke:camera`        | Media transport, bounded playback, quality selection, snapshots and failure states              |
+| Platform    | `test:smoke:auth`          | Account, pairing, invitations, revocation, recovery, private routes and removed endpoint checks |
+| Platform    | `test:smoke:account-email` | Account mail, verification and password recovery                                                |
+| Platform    | `test:smoke:readiness`     | Desktop and 320px keyboard, shell fit and public recovery gate                                  |
+| Calibration | `test:smoke:calibration`   | Simulator Z adjustment, competing sessions, saved and temporary outcomes                        |
+| Calibration | `test:smoke:mesh-probe`    | Simulator probing, interruption and profile management                                          |
+| Calibration | `test:smoke:live-mesh`     | Stateful synthetic Moonraker probing, calibration lifecycle and persistence                     |
+| Workspaces  | `test:smoke:jobs`          | Upload UI, inspection, active-file protection, history, shared print controls and slicer setup  |
+| Actions     | `test:smoke:console`       | Console permissions, history, pins and connectivity                                             |
+| Actions     | `test:smoke:progressive`   | JavaScript-disabled forms, server-rendered review and duplicate prevention                      |
+| Actions     | `test:smoke:live-actions`  | Simulated live controls, calibration, filament, emergency stop and uncertain outcomes           |
 
 Configuration editor, read-only and recovery interactions now live in named
 Playwright tests. The former extrusion smoke has been retired in favor of a
 measurement, review, save and export journey. Overview, movement and authorization
 journeys supplement the integration checks. Keep the old assertion until its
-replacement proves the same behavior. The camera setup check, companion probes,
-Compose validation and native image rehearsals remain separate CI jobs.
+replacement proves the same behavior. The local accessibility task `vp run test:accessibility` runs the full theme,
+viewport and text enlargement sweep. Use `vp run test:e2e:slow` for real-time
+extrusion and `vp run test:production:extended` for the longer platform workflow.
+Camera setup runs through `vp run test:camera:setup` after a build. The synthetic
+media probes use Docker and run through `vp run test:camera:media`.
 
-CI saves Storybook evidence with the checks job and app evidence with the smoke
-groups. Local defaults are `test-results/stories/` and `test-results/e2e/`.
-Playwright retains traces on failure. Use `pnpm exec playwright show-trace`
+CI saves Storybook evidence from the checks job. Live-app browser evidence is
+available locally under `test-results/`. Native image install, backup, upgrade
+and rollback remain on the tag-triggered release workflow.
+
+Playwright retains traces on failure. Use `vp exec playwright show-trace`
 with a local trace file to inspect the failed step. A green run still needs
 a visual review.

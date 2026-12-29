@@ -11,9 +11,9 @@
 		<span class="orbit"><span class="orbiter"></span></span>
 	</div>
 	<main class="entry-card">
-		<a class="entry-brand" href="/"
-			><span class="entry-mark"><MoonMark /></span><span>Perilune</span></a
-		>{@render children()}
+		<a class="entry-brand" href="/">
+			<span class="entry-mark"><MoonMark /></span><span>Perilune</span>
+		</a>{@render children()}
 	</main>
 	<aside class="entry-context">
 		<p class="eyebrow">A little closer to your printer</p>

@@ -10,6 +10,7 @@ import { makeSignature } from 'better-auth/crypto';
 import { getCookies } from 'better-auth/cookies';
 import accountSchema from './005.sql?raw';
 import ownerResetSchema from './006.sql?raw';
+import verificationDatesSchema from './007.sql?raw';
 import { hashPassword } from 'better-auth/crypto';
 import pairingSchema from './004.sql?raw';
 import { passkey } from '@better-auth/passkey';
@@ -52,7 +53,8 @@ export function createAuthService(
 		[3, processSchema],
 		[4, pairingSchema],
 		[5, accountSchema],
-		[6, ownerResetSchema]
+		[6, ownerResetSchema],
+		[7, verificationDatesSchema]
 	] as const) {
 		db.exec('BEGIN IMMEDIATE');
 		try {

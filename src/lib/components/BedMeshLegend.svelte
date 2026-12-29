@@ -11,9 +11,9 @@
 
 <div class="mesh-legend" aria-label={difference ? 'Mesh difference legend' : 'Mesh height legend'}>
 	<div class="legend-heading">
-		<span>{difference ? 'Difference (mm)' : 'Height (mm)'}</span><span
-			>Selected <strong>{signed(selected)}</strong></span
-		>
+		<span>{difference ? 'Difference (mm)' : 'Height (mm)'}</span><span>
+			Selected <strong>{signed(selected)}</strong>
+		</span>
 	</div>
 	<div
 		class="legend-track"
@@ -26,8 +26,9 @@
 		></span>
 	</div>
 	<div class="legend-labels">
-		<span>{signed(-scale)}</span><strong>{difference ? '0 · no change' : '0 · reference'}</strong
-		><span>{signed(scale)}</span>
+		<span>{signed(-scale)}</span><strong>
+			{difference ? '0 · no change' : '0 · reference'}
+		</strong><span>{signed(scale)}</span>
 	</div>
 </div>
 

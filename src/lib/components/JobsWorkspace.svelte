@@ -241,19 +241,19 @@
 </script>
 
 <svelte:head><title>Jobs · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Jobs"
-	><div class="jobs-page page-frame page-frame--wide serif">
+<AppShell {snapshot} active="Jobs">
+	<div class="jobs-page page-frame page-frame--wide serif">
 		<header>
 			<div>
 				<h1>Jobs</h1>
 			</div>
-			<span class="mode-label"
-				>{live
+			<span class="mode-label">
+				{live
 					? snapshot.liveControls
 						? 'Live printer library'
 						: 'Live library · read-only'
-					: 'Simulator · no physical printer is controlled'}</span
-			>
+					: 'Simulator · no physical printer is controlled'}
+			</span>
 		</header>
 		{#if failure && !startOpen && !removeOpen}<p role="alert" class="notice error-text">
 				{failure}
@@ -285,24 +285,27 @@
 						action={resolve('/jobs')}
 						data-sveltekit-reset="false"
 					>
-						<label class="search-label"
-							>Find a file<input
+						<label class="search-label">
+							Find a file<input
 								name="q"
 								type="search"
 								placeholder="Search filenames…"
 								bind:value={search}
-							/></label
-						>
-						<label class="search-label"
-							>Material<select
+							/>
+						</label>
+						<label class="search-label">
+							Material<select
 								name="material"
 								bind:value={material}
 								disabled={!catalog.metadataComplete}
-								><option value="">All materials</option>{#each catalog.materials as value}<option
-										{value}>{value}</option
-									>{/each}</select
-							></label
-						>
+							>
+								<option value="">All materials</option>{#each catalog.materials as value}<option
+										{value}
+									>
+										{value}
+									</option>{/each}
+							</select>
+						</label>
 						<input type="hidden" name="sort" value={catalog.query.sort} />
 						<input type="hidden" name="direction" value={catalog.query.direction} />
 						<input type="hidden" name="size" value={catalog.query.pageSize} />
@@ -322,19 +325,23 @@
 							aria-label="Upload G-code"
 							disabled={uploading}
 							onchange={(event) => void upload(event.currentTarget.files?.[0])}
-						/><button class="button primary" disabled={uploading} onclick={() => fileInput?.click()}
-							>{uploading ? 'Uploading…' : 'Upload G-code'}</button
-						>{#if uploading}<div class="upload-status">
+						/><button
+							class="button primary"
+							disabled={uploading}
+							onclick={() => fileInput?.click()}
+						>
+							{uploading ? 'Uploading…' : 'Upload G-code'}
+						</button>{#if uploading}<div class="upload-status">
 								<progress max="100" value={uploadProgress ?? undefined} aria-label="Upload progress"
-								></progress><span
-									>{uploadProgress === 100
+								></progress><span>
+									{uploadProgress === 100
 										? 'Saving and inspecting…'
 										: uploadProgress === null
 											? 'Uploading…'
-											: `${uploadProgress}%`}</span
-								><button class="button secondary" onclick={() => uploadRequest?.abort()}
-									>Cancel upload</button
-								>
+											: `${uploadProgress}%`}
+								</span><button class="button secondary" onclick={() => uploadRequest?.abort()}>
+									Cancel upload
+								</button>
 							</div>{/if}
 					</div>{:else}<p class="muted">
 						{live
@@ -349,9 +356,9 @@
 						{catalog}
 						selectedId={selected?.id}
 					/>{:else}<p class="muted">
-						Upload your first sliced file, or <a href="/account?section=integrations"
-							>connect your slicer</a
-						>.
+						Upload your first sliced file, or <a href="/account?section=integrations">
+							connect your slicer
+						</a>.
 					</p>{/if}
 			</section>
 			<aside
@@ -428,8 +435,10 @@
 									: 'Ready to start?'}
 						</h3>
 						{#if snapshot.liveRecovery || snapshot.safety?.halted || (printActionJournal.account === account && printActionJournal.entries.length)}<a
-								href="/recovery">Restore print controls →</a
-							>{/if}
+								href="/recovery"
+							>
+								Restore print controls →
+							</a>{/if}
 						{#if inUse}
 							<p id="file-in-use">This file is protected while the print is active.</p>
 						{:else}
@@ -467,8 +476,10 @@
 								if (cannotStart) return;
 								startOpen = true;
 								failure = '';
-							}}>{live ? 'Start print…' : 'Start simulation…'}</a
-						>{/if}
+							}}
+						>
+							{live ? 'Start print…' : 'Start simulation…'}
+						</a>{/if}
 					{#if canOperate && (!live || snapshot.liveControls)}<button
 							class="button secondary start-button"
 							disabled={submitting || missing || inUse}
@@ -476,8 +487,10 @@
 							onclick={() => {
 								removeOpen = true;
 								failure = '';
-							}}>Remove file…</button
+							}}
 						>
+							Remove file…
+						</button>
 					{/if}
 				{:else}<div class="empty-inspection">
 						<h2>
@@ -505,12 +518,11 @@
 				</p>{/if}
 			<div class="run-list">
 				{#each historyExpanded ? pastRuns : pastRuns.slice(0, 5) as run (run.id)}<div class="run">
-						<span
-							><strong>{run.filename}</strong><small>{new Date(run.started).toLocaleString()}</small
-							></span
-						><span class="run-state">{run.state}</span><span class="muted"
-							>{run.progress === null ? '—' : `${Math.round(run.progress)}%`}</span
-						>
+						<span>
+							<strong>{run.filename}</strong><small>{new Date(run.started).toLocaleString()}</small>
+						</span><span class="run-state">{run.state}</span><span class="muted">
+							{run.progress === null ? '—' : `${Math.round(run.progress)}%`}
+						</span>
 					</div>{:else}<p>No past prints yet.</p>{/each}
 			</div>
 			{#if pastRuns.length > 5}<button
@@ -518,10 +530,9 @@
 					onclick={() => {
 						historyExpanded = !historyExpanded;
 					}}
-					>{historyExpanded
-						? 'Show recent five'
-						: `Show all ${pastRuns.length} retained prints`}</button
-				>{/if}
+				>
+					{historyExpanded ? 'Show recent five' : `Show all ${pastRuns.length} retained prints`}
+				</button>{/if}
 		</section>
 		{#if canOperate}
 			<nav class="library-links" aria-label="Related tools">
@@ -529,45 +540,53 @@
 				<a href="/activity">Review printer activity →</a>
 			</nav>
 		{/if}
-	</div></AppShell
->
-<Dialog.Root bind:open={startOpen}
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content"
-			><Dialog.Title class="dialog-title"
-				>{live ? 'Start this print?' : 'Start this simulated print?'}</Dialog.Title
-			><Dialog.Description class="muted"
-				>{selected?.name}. {live
+	</div>
+</AppShell>
+<Dialog.Root bind:open={startOpen}>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
+			<Dialog.Title class="dialog-title">
+				{live ? 'Start this print?' : 'Start this simulated print?'}
+			</Dialog.Title><Dialog.Description class="muted">
+				{selected?.name}. {live
 					? 'This starts the job on your physical printer. Check that the bed and toolhead path are clear.'
-					: 'This changes simulator state only. It will not move or heat your real printer.'}</Dialog.Description
-			><JobInterventions inspection={selected?.metadata?.manualInterventions} />{#if reason}<p
-					class="error-text"
-				>
+					: 'This changes simulator state only. It will not move or heat your real printer.'}
+			</Dialog.Description><JobInterventions
+				inspection={selected?.metadata?.manualInterventions}
+			/>{#if reason}<p class="error-text">
 					{reason}
 				</p>
 				{#if snapshot.liveRecovery || snapshot.safety?.halted || (printActionJournal.account === account && printActionJournal.entries.length)}<a
-						href="/recovery">Restore print controls →</a
-					>{/if}{/if}{#if failure}<p role="alert" class="error-text">
+						href="/recovery"
+					>
+						Restore print controls →
+					</a>{/if}{/if}{#if failure}<p role="alert" class="error-text">
 					{failure}
 				</p>{/if}
 			<div class="dialog-actions">
-				<Dialog.Close class="button secondary" disabled={submitting}>Keep reviewing</Dialog.Close
-				><button class="button primary" disabled={cannotStart} onclick={() => void start()}
-					>{submitting ? 'Submitting…' : live ? 'Start print' : 'Start simulated print'}</button
+				<Dialog.Close class="button secondary" disabled={submitting}>
+					Keep reviewing
+				</Dialog.Close><button
+					class="button primary"
+					disabled={cannotStart}
+					onclick={() => void start()}
 				>
-			</div></Dialog.Content
-		></Dialog.Portal
-	></Dialog.Root
->
-<Dialog.Root bind:open={removeOpen}
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content"
-			><Dialog.Title class="dialog-title">Remove this file?</Dialog.Title><Dialog.Description
+					{submitting ? 'Submitting…' : live ? 'Start print' : 'Start simulated print'}
+				</button>
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
+<Dialog.Root bind:open={removeOpen}>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
+			<Dialog.Title class="dialog-title">Remove this file?</Dialog.Title><Dialog.Description
 				class="muted"
-				>Remove {selected?.name} from {live
-					? 'the printer’s G-code library'
-					: 'the simulator library'}. Its print history will remain.</Dialog.Description
 			>
+				Remove {selected?.name} from {live
+					? 'the printer’s G-code library'
+					: 'the simulator library'}. Its print history will remain.
+			</Dialog.Description>
 			{#if inUse}<p role="alert">
 					This file is in use by the current print. Stop or finish it first.
 				</p>{/if}
@@ -576,12 +595,14 @@
 				<Dialog.Close class="button secondary" disabled={submitting}>Keep file</Dialog.Close><button
 					class="button danger"
 					disabled={submitting || inUse}
-					onclick={() => void remove()}>Remove file</button
+					onclick={() => void remove()}
 				>
-			</div></Dialog.Content
-		></Dialog.Portal
-	></Dialog.Root
->
+					Remove file
+				</button>
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
 
 <style>
 	header {

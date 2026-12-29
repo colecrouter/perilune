@@ -84,18 +84,18 @@
 	{#each status?.links ?? [] as link (link.id)}
 		<div class="reset-row">
 			<div>
-				<strong>{link.target}</strong><small
-					>{link.status} · Created by {link.actor} · {new Date(
-						link.created
-					).toLocaleString()}</small
-				>
+				<strong>{link.target}</strong><small>
+					{link.status} · Created by {link.actor} · {new Date(link.created).toLocaleString()}
+				</small>
 			</div>
 			{#if link.status === 'active'}<button
 					class="button secondary"
 					disabled={busy}
 					onclick={() => revoke(link.id)}
-					aria-label={`Revoke reset link for ${link.target}`}>Revoke link</button
-				>{/if}
+					aria-label={`Revoke reset link for ${link.target}`}
+				>
+					Revoke link
+				</button>{/if}
 		</div>
 	{:else}<p class="help">No owner-generated reset links.</p>{/each}
 </section>
@@ -110,24 +110,24 @@
 		<Dialog.Overlay class="dialog-overlay" />
 		<Dialog.Content class="dialog-content owner-reset-dialog">
 			<Dialog.Title class="dialog-title">Reset {target?.name}’s password</Dialog.Title>
-			<Dialog.Description class="muted"
-				>Create a private, single-use link for {target?.email}. Share it directly with this person.
-				It expires in 10 minutes.</Dialog.Description
-			>
+			<Dialog.Description class="muted">
+				Create a private, single-use link for {target?.email}. Share it directly with this person.
+				It expires in 10 minutes.
+			</Dialog.Description>
 			{#if revealed}
 				<p>
 					Link ready. Creating it has not changed the password or signed out any browsers. The link
 					is shown only here; closing this dialog hides it.
 				</p>
-				<label
-					>Reset link<input
+				<label>
+					Reset link<input
 						class="reset-link"
 						readonly
 						value={revealed.url}
 						onfocus={(event) => event.currentTarget.select()}
 						autocomplete="off"
-					/></label
-				>
+					/>
+				</label>
 				<p class="muted">Expires {new Date(revealed.expires).toLocaleTimeString()}.</p>
 				<button class="button primary" onclick={copy}>Copy reset link</button>
 			{:else}
@@ -137,13 +137,13 @@
 					verification status stays unchanged.
 				</p>
 				{#if status?.recent}
-					<label class="reset-confirm"
-						><input type="checkbox" bind:checked={confirmed} disabled={busy} />I checked this
-						account and will share the link only with its owner.</label
-					>
-					<button class="button primary" disabled={!confirmed || busy} onclick={create}
-						>{busy ? 'Creating…' : 'Create reset link'}</button
-					>
+					<label class="reset-confirm">
+						<input type="checkbox" bind:checked={confirmed} disabled={busy} />I checked this account
+						and will share the link only with its owner.
+					</label>
+					<button class="button primary" disabled={!confirmed || busy} onclick={create}>
+						{busy ? 'Creating…' : 'Create reset link'}
+					</button>
 				{:else}
 					<p>
 						Confirm a recent password or passkey sign-in before creating a reset link.

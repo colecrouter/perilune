@@ -5,7 +5,14 @@ import {
 	startupDiagnostic,
 	repairedSource
 } from '../stories/fixtures/klipper.ts';
-import { test, expect, capture, expectContentsFit, register } from './fixtures/test.ts';
+import {
+	test,
+	expect,
+	capture,
+	captureDesktop,
+	expectContentsFit,
+	register
+} from './fixtures/test.ts';
 import { download, openConfiguration, rawEditor, reviewDraft } from './configuration.ts';
 
 test.use({ connection: 'configuration' });
@@ -21,115 +28,105 @@ async function applyInvalidChange(page: Page) {
 	await apply.click();
 }
 
-for (const width of [1280, 390, 320]) {
-	test.describe(`Recovery at ${width}px`, () => {
-		test.use({ viewport: { width, height: width === 1280 ? 900 : 800 } });
-		test('recover a failed Klipper startup from Overview', async ({ owner: page, printer }) => {
-			printer.holdStartup = true;
-			await applyInvalidChange(page);
-			const panel = page.getByRole('region', { name: 'Configuration recovery' });
-			const restarting = panel.getByRole('heading', { name: 'Restarting Klipper' });
-			const failed = panel.getByRole('heading', { name: 'Klipper couldn’t start' });
-			const restore = panel.getByRole('button', { name: 'Revert changes and restart' });
+test.describe('Recovery at 320px', () => {
+	test.use({ viewport: { width: 320, height: 800 } });
+	test('recover a failed Klipper startup from Overview', async ({ owner: page, printer }) => {
+		printer.holdStartup = true;
+		await applyInvalidChange(page);
+		const panel = page.getByRole('region', { name: 'Configuration recovery' });
+		const restarting = panel.getByRole('heading', { name: 'Restarting Klipper' });
+		const failed = panel.getByRole('heading', { name: 'Klipper couldn’t start' });
+		const restore = panel.getByRole('button', { name: 'Revert changes and restart' });
 
-			await expect(restarting).toBeInViewport();
-			await expect(panel).toBeFocused();
-			await expect(restore).toHaveCount(0);
-			await capture(page, 'restart');
-			printer.holdStartup = false;
-			await expect(failed).toBeInViewport();
-			await expect(
-				panel.getByText(startupDiagnostic.split('\n')[0], { exact: true })
-			).toBeVisible();
-			await expect(restore).toBeDisabled();
-			await expect(page.getByText('Unsaved draft', { exact: true })).toHaveCount(0);
-			await capture(page, 'failure');
-			await capture(page, 'failure-page', true);
-			if (width === 1280)
-				await panel.screenshot({
-					path: test.info().outputPath('recovery-panel.png'),
-					animations: 'disabled'
-				});
-			expect(printer.uploads).toEqual([invalidSource]);
-			expect(printer.restarts).toBe(1);
+		await expect(restarting).toBeInViewport();
+		await expect(panel).toBeFocused();
+		await expect(restore).toHaveCount(0);
+		await capture(page, 'restart');
+		printer.holdStartup = false;
+		await expect(failed).toBeInViewport();
+		await expect(panel.getByText(startupDiagnostic.split('\n')[0], { exact: true })).toBeVisible();
+		await expect(restore).toBeDisabled();
+		await expect(page.getByText('Unsaved draft', { exact: true })).toHaveCount(0);
+		await capture(page, 'failure');
+		await captureDesktop(page, 'failure');
+		await capture(page, 'failure-page', true);
+		expect(printer.uploads).toEqual([invalidSource]);
+		expect(printer.restarts).toBe(1);
 
-			await page.reload();
-			await expect(failed).toBeVisible();
-			await panel.getByText('Full Klipper diagnostic', { exact: true }).click();
-			const diagnostic = panel.getByLabel('Klipper startup diagnostic');
-			await expect(diagnostic).toBeVisible();
-			expect(await diagnostic.textContent()).toBe(startupDiagnostic);
-			expect(await diagnostic.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
-			await capture(page, 'diagnostic', true);
-			await panel.getByText('Saved files & recovery', { exact: true }).click();
-			expect(await download(page, 'Export previous file', 'configuration-before.cfg')).toBe(
-				previousSource
-			);
-			expect(await download(page, 'Export reviewed file', 'configuration-after.cfg')).toBe(
-				invalidSource
-			);
+		await page.reload();
+		await expect(failed).toBeVisible();
+		await panel.getByText('Full Klipper diagnostic', { exact: true }).click();
+		const diagnostic = panel.getByLabel('Klipper startup diagnostic');
+		await expect(diagnostic).toBeVisible();
+		expect(await diagnostic.textContent()).toBe(startupDiagnostic);
+		expect(await diagnostic.evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0);
+		await capture(page, 'diagnostic', true);
+		await panel.getByText('Saved files & recovery', { exact: true }).click();
+		expect(await download(page, 'Export previous file', 'configuration-before.cfg')).toBe(
+			previousSource
+		);
+		expect(await download(page, 'Export reviewed file', 'configuration-after.cfg')).toBe(
+			invalidSource
+		);
 
-			await panel.getByRole('link', { name: 'Open printer.cfg in the editor' }).click();
-			await expect(page).toHaveURL(/\/configuration\?file=printer\.cfg#configuration-editor$/);
-			await expect(page.locator('#configuration-editor')).toBeFocused();
-			await expect(
-				page.getByRole('heading', { name: 'printer.cfg', exact: true })
-			).toBeInViewport();
-			await capture(page, 'editor');
-			expect(await download(page, 'Export draft', 'printer.cfg')).toBe(invalidSource);
-			await rawEditor(page);
-			await expect(page.getByText('Editor checks · 0 findings', { exact: true })).toBeVisible();
-			const report = page.getByRole('link', { name: 'Review startup error' });
-			await report.scrollIntoViewIfNeeded();
-			await capture(page, 'editor-checks');
-			await report.click();
-			await expect(failed).toBeInViewport();
+		await panel.getByRole('link', { name: 'Open printer.cfg in the editor' }).click();
+		await expect(page).toHaveURL(/\/configuration\?file=printer\.cfg#configuration-editor$/);
+		await expect(page.locator('#configuration-editor')).toBeFocused();
+		await expect(page.getByRole('heading', { name: 'printer.cfg', exact: true })).toBeInViewport();
+		await capture(page, 'editor');
+		expect(await download(page, 'Export draft', 'printer.cfg')).toBe(invalidSource);
+		await rawEditor(page);
+		await expect(page.getByText('Editor checks · 0 findings', { exact: true })).toBeVisible();
+		const report = page.getByRole('link', { name: 'Review startup error' });
+		await report.scrollIntoViewIfNeeded();
+		await capture(page, 'editor-checks');
+		await report.click();
+		await expect(failed).toBeInViewport();
 
-			await page.goto('/');
-			const entry = panel.getByRole('link', { name: 'Open configuration recovery →' });
-			await expect(entry).toBeInViewport();
-			await capture(page, 'overview');
-			await capture(page, 'overview-page', true);
-			const readings = page
-				.getByRole('region', { name: 'Printer summary' })
-				.getByRole('link', { name: /Nozzle|Bed/ });
-			await expect(readings).toHaveCount(2);
-			await expectContentsFit(readings);
-			await entry.click();
-			await expect(page).toHaveURL(/\/configuration#configuration-recovery$/);
-			await expect(failed).toBeInViewport();
-			await expect(restore).toBeDisabled();
-			const confirm = panel.getByRole('checkbox', {
-				name: /Restore the snapshot and restart Klipper/
-			});
-			await expect(confirm).toBeInViewport();
-			await capture(page, 'restore');
-			await capture(page, 'restore-page', true);
-			await confirm.check();
-			expect(printer.restarts).toBe(1);
-			await restore.click();
-			await expect(panel.getByRole('heading', { name: 'Configuration restored' })).toBeInViewport({
-				ratio: 1
-			});
-			await capture(page, 'restored');
-			await panel.getByText('Saved files & recovery', { exact: true }).click();
-			expect(await download(page, 'Export pre-restore file', 'configuration-pre-restore.cfg')).toBe(
-				invalidSource
-			);
-			expect(await download(page, 'Export restored file', 'configuration-restored.cfg')).toBe(
-				previousSource
-			);
-			await expect.poll(() => download(page, 'Export draft', 'printer.cfg')).toBe(previousSource);
-			await panel.getByRole('link', { name: 'Back to Overview' }).click();
-			await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
-			await expect(panel).toHaveCount(0);
-			expect(printer.source).toBe(previousSource);
-			expect(printer.uploads).toEqual([invalidSource, previousSource]);
-			expect(printer.restarts).toBe(2);
-			printer.assertTraffic([...uploadAndRestart, ...uploadAndRestart]);
+		await page.goto('/');
+		const entry = panel.getByRole('link', { name: 'Open configuration recovery →' });
+		await expect(entry).toBeInViewport();
+		await capture(page, 'overview');
+		await capture(page, 'overview-page', true);
+		const readings = page
+			.getByRole('region', { name: 'Printer summary' })
+			.getByRole('link', { name: /Nozzle|Bed/ });
+		await expect(readings).toHaveCount(2);
+		await expectContentsFit(readings);
+		await entry.click();
+		await expect(page).toHaveURL(/\/configuration#configuration-recovery$/);
+		await expect(failed).toBeInViewport();
+		await expect(restore).toBeDisabled();
+		const confirm = panel.getByRole('checkbox', {
+			name: /Restore the snapshot and restart Klipper/
 		});
+		await expect(confirm).toBeInViewport();
+		await capture(page, 'restore');
+		await capture(page, 'restore-page', true);
+		await confirm.check();
+		expect(printer.restarts).toBe(1);
+		await restore.click();
+		await expect(panel.getByRole('heading', { name: 'Configuration restored' })).toBeInViewport({
+			ratio: 1
+		});
+		await capture(page, 'restored');
+		await panel.getByText('Saved files & recovery', { exact: true }).click();
+		expect(await download(page, 'Export pre-restore file', 'configuration-pre-restore.cfg')).toBe(
+			invalidSource
+		);
+		expect(await download(page, 'Export restored file', 'configuration-restored.cfg')).toBe(
+			previousSource
+		);
+		await expect.poll(() => download(page, 'Export draft', 'printer.cfg')).toBe(previousSource);
+		await panel.getByRole('link', { name: 'Back to Overview' }).click();
+		await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+		await expect(panel).toHaveCount(0);
+		expect(printer.source).toBe(previousSource);
+		expect(printer.uploads).toEqual([invalidSource, previousSource]);
+		expect(printer.restarts).toBe(2);
+		printer.assertTraffic([...uploadAndRestart, ...uploadAndRestart]);
 	});
-}
+});
 
 test('a lost restart response can be checked without replaying the operation', async ({
 	owner: page,

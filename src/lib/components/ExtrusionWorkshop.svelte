@@ -189,8 +189,10 @@
 				class="ruler"
 			/><text x="60" y="30">Your mark</text><text x="113" y="133">Measure here</text><text
 				x="199"
-				y="119">Intake</text
+				y="119"
 			>
+				Intake
+			</text>
 		</svg>
 	</details>
 {/snippet}
@@ -219,22 +221,22 @@
 					<a href="/">Review current job →</a>
 				</div>
 				<div>
-					<strong
-						>Nozzle {snapshot.heaters.nozzle.current?.toFixed(1) ?? '—'}°C
-						<span class="muted">/ {snapshot.heaters.nozzle.target ?? '—'}°C</span></strong
-					>
+					<strong>
+						Nozzle {snapshot.heaters.nozzle.current?.toFixed(1) ?? '—'}°C
+						<span class="muted">/ {snapshot.heaters.nozzle.target ?? '—'}°C</span>
+					</strong>
 					<p>Choose the printing temperature recommended for your filament.</p>
 					{#if thermalReason && !active}<p class="muted">{thermalReason}</p>{/if}
 					<div class="temperature">
-						<label
-							>Target (°C)<input
+						<label>
+							Target (°C)<input
 								type="number"
 								min="170"
 								max="280"
 								step="1"
 								bind:value={temperature}
-							/></label
-						><button
+							/>
+						</label><button
 							disabled={!operator ||
 								!ready ||
 								pending ||
@@ -246,22 +248,21 @@
 								temperature === snapshot.heaters.nozzle.target ||
 								Boolean(thermalReason)}
 							onclick={() => send({ type: 'temperature', heater: 'nozzle', target: temperature! })}
-							>{temperature === snapshot.heaters.nozzle.target
-								? 'Target already set'
-								: 'Set target'}</button
 						>
+							{temperature === snapshot.heaters.nozzle.target ? 'Target already set' : 'Set target'}
+						</button>
 					</div>
 				</div>
 			</div>
 			{#if reason}<p class="readiness muted" role="status">{reason}</p>{/if}
-			<label class="check"
-				><input type="checkbox" bind:checked={loaded} />Filament is loaded, gripped, and can feed
-				freely.</label
-			>
-			<label class="check"
-				><input type="checkbox" bind:checked={clear} />The nozzle has clearance and extruded
-				filament has somewhere to go.</label
-			>
+			<label class="check">
+				<input type="checkbox" bind:checked={loaded} />Filament is loaded, gripped, and can feed
+				freely.
+			</label>
+			<label class="check">
+				<input type="checkbox" bind:checked={clear} />The nozzle has clearance and extruded filament
+				has somewhere to go.
+			</label>
 			<details class="handling">
 				<summary>Load or adjust filament</summary>
 				<ManualExtrusionControls
@@ -307,13 +308,13 @@
 					<p class="muted">
 						{live
 							? 'Waiting for the printer to finish feeding'
-							: `${session!.completed} / ${Math.abs(session!.distance)} mm`} · 1 mm/s. Closing this page
-						does not stop the workflow.
+							: `${session!.completed} / ${Math.abs(session!.distance)} mm`} · 1 mm/s. Closing this
+						page does not stop the workflow.
 					</p>
 				{:else if session!.stage === 'measure'}<p>
-						Measure from the same fixed intake point to your mark. The initial distance was <strong
-							>{session!.before} mm</strong
-						>. {live
+						Measure from the same fixed intake point to your mark. The initial distance was <strong>
+							{session!.before} mm
+						</strong>. {live
 							? 'Measure the actual filament travel; the printer has no filament-distance encoder.'
 							: 'Enter an example measurement for this simulator; no real filament moved.'}
 					</p>
@@ -323,8 +324,8 @@
 							void send({ type: 'extrusionMeasure', runId: session!.id, after: after ?? NaN });
 						}}
 					>
-						<label
-							>Remaining distance (mm)<input
+						<label>
+							Remaining distance (mm)<input
 								type="number"
 								min="0"
 								max={session!.before!}
@@ -332,10 +333,13 @@
 								bind:value={after}
 								required
 								disabled={!owns || pending}
-							/></label
-						><button class="primary" disabled={!owns || !ready || pending || after === undefined}
-							>Calculate proposal</button
+							/>
+						</label><button
+							class="primary"
+							disabled={!owns || !ready || pending || after === undefined}
 						>
+							Calculate proposal
+						</button>
 					</form>{/if}
 			{:else}
 				<p>
@@ -358,34 +362,34 @@
 					}}
 				>
 					<div class="fields">
-						<label
-							>Current rotation distance (mm)<input
+						<label>
+							Current rotation distance (mm)<input
 								type="number"
 								min="0.001"
 								max="1000"
 								step="any"
 								bind:value={rotationDistance}
 								required
-							/></label
-						><label
-							>Initial mark distance (mm)<input
+							/>
+						</label><label>
+							Initial mark distance (mm)<input
 								type="number"
 								min="50"
 								max="200"
 								step="0.1"
 								bind:value={before}
 								required
-							/></label
-						>{#if !interactive}<label
-								>Remaining after 50 mm (mm)<input
+							/>
+						</label>{#if !interactive}<label>
+								Remaining after 50 mm (mm)<input
 									type="number"
 									min="0"
 									max="199.9"
 									step="0.1"
 									bind:value={after}
 									required
-								/></label
-							>{/if}
+								/>
+							</label>{/if}
 					</div>
 					{#if !interactive}<p>
 							Perform your manual test slowly at 1 mm/s using a suitable filament temperature, then
@@ -395,12 +399,13 @@
 						class="primary"
 						disabled={!validStart ||
 							(interactive && (!connected || Boolean(reason) || pending || !loaded || !clear))}
-						>{!interactive
+					>
+						{!interactive
 							? 'Calculate proposal'
 							: live
 								? 'Extrude 50 mm · live printer'
-								: 'Extrude 50 mm · simulator'}</button
-					>
+								: 'Extrude 50 mm · simulator'}
+					</button>
 				</form>
 			{/if}
 			{#if interactive && session?.stage === 'interrupted'}
@@ -411,22 +416,24 @@
 			{/if}
 			{#if interactive && active}
 				<div class="finish">
-					<label class="check"
-						><input type="checkbox" bind:checked={coolNozzle} />Cool down the nozzle when finishing
-						or cancelling</label
-					>
+					<label class="check">
+						<input type="checkbox" bind:checked={coolNozzle} />Cool down the nozzle when finishing
+						or cancelling
+					</label>
 					<div class="button-row">
 						{#if session!.stage === 'review'}<button
 								class="primary"
 								disabled={!owns || !ready || pending}
 								onclick={() => send({ type: 'extrusionFinish', runId: session!.id, coolNozzle })}
-								>Finish measurement</button
-							>{/if}<button
+							>
+								Finish measurement
+							</button>{/if}<button
 							disabled={(!owns && role !== 'owner') || !ready || pending || (live && running)}
 							onclick={() =>
 								send({ type: 'extrusionCancel', runId: session!.id, coolNozzle, force: !owns })}
-							>{owns ? 'Cancel workflow' : 'End operator’s workflow'}</button
 						>
+							{owns ? 'Cancel workflow' : 'End operator’s workflow'}
+						</button>
 					</div>
 				</div>
 			{:else if interactive && session?.stage === 'finished' && !finishedProposal}
@@ -447,8 +454,10 @@
 		<a
 			href="https://www.klipper3d.org/Rotation_Distance.html#calibrating-rotation_distance-on-extruders"
 			target="_blank"
-			rel="noreferrer">Klipper’s extrusion-distance guide ↗</a
+			rel="noreferrer"
 		>
+			Klipper’s extrusion-distance guide ↗
+		</a>
 	</details>
 </div>
 

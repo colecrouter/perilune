@@ -1,15 +1,17 @@
 # Contributing to Perilune
 
 Start with [development setup](docs/development.md) and [architecture](docs/architecture.md).
-Use Node.js 24.13+, pnpm 12.11.2, the local Vite+ commands, and headless browser tests.
-`pnpm format` formats supported files with Oxfmt and Svelte with Prettier.
+Use Node.js 24.13+, Vite+ and npm, and headless browser tests.
+`vp run format` formats supported files with Oxfmt and Svelte with rsvelte.
 
 For UI changes, follow the [browser testing guide](docs/browser-testing.md).
 Include the path you used, before/after screenshots with synthetic data, failure
 and reconnect behavior, and any remaining device-specific limits in the review.
 
-Before a PR, run `pnpm validate`. CI also verifies the container and native
-x86-64/ARM64 installation, upgrade and rollback. Substantial features and backend
+Before a PR, run `vp run validate` locally. Use `vp run test:simulator` for
+changes that need production simulator coverage. PR CI builds the container, and the
+release workflow verifies native x86-64/ARM64 install, upgrade and rollback.
+Substantial features and backend
 lifecycle changes need independent code review before merge. Record findings and
 resolutions in the PR. Explain behavior, validation and material limitations.
 

@@ -47,7 +47,8 @@ test.beforeAll(async () => {
 test.afterAll(async () => server?.close());
 
 for (const { id, type } of Object.values(entries)) {
-	if (type !== 'story') continue;
+	// The dedicated gallery spec checks this story in every viewport.
+	if (type !== 'story' || id === 'components-layout-state-gallery--default') continue;
 	test(id, async ({ page }) => {
 		const base = server.resolvedUrls!.local[0]!;
 		const errors: string[] = [];
@@ -181,8 +182,8 @@ for (const { id, type } of Object.values(entries)) {
 			await expect(canvas.getByRole('button', { name: 'Export restored file' })).toBeVisible();
 		}
 		if (
-			id === 'configuration-recovery--applied' ||
-			id === 'configuration-recovery--startup-failure'
+			test.info().project.name === 'desktop' &&
+			(id === 'configuration-recovery--applied' || id === 'configuration-recovery--startup-failure')
 		) {
 			const preceding = id === 'configuration-recovery--applied' ? appliedSource : invalidSource;
 			const files = recovery.getByText('Saved files & recovery', { exact: true });

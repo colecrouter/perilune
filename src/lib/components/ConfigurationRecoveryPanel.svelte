@@ -237,8 +237,9 @@
 				onchange={(e) => (confirmedFor = e.currentTarget.checked ? revision : '')}
 				disabled={!!busy}
 			/>
-			<span>Restore the snapshot and restart Klipper. Unsaved calibration changes may be lost.</span
-			>
+			<span>
+				Restore the snapshot and restart Klipper. Unsaved calibration changes may be lost.
+			</span>
 		</label>
 		<button
 			type="button"
@@ -248,10 +249,9 @@
 			aria-busy={busy === 'restore'}
 			disabled={!!busy || !confirmed}
 			onclick={() => run('restore')}
-			>{application?.mode === 'revert'
-				? 'Retry restore and restart'
-				: 'Revert changes and restart'}</button
 		>
+			{application?.mode === 'revert' ? 'Retry restore and restart' : 'Revert changes and restart'}
+		</button>
 	</div>
 {/snippet}
 
@@ -264,8 +264,9 @@
 		aria-busy={busy === 'check'}
 		disabled={!!busy}
 		onclick={() => run('check')}
-		>{busy === 'check' ? 'Checking…' : 'Check printer and saved settings'}</button
 	>
+		{busy === 'check' ? 'Checking…' : 'Check printer and saved settings'}
+	</button>
 {/snippet}
 
 {#if networkFailure || (application && (!compact || (!resolved && !unsent)))}
@@ -308,8 +309,10 @@
 							{#if attention && !embedded}
 								<a
 									href={`/configuration?file=${encodeURIComponent(application.path)}#configuration-editor`}
-									aria-label={`Open ${application.path} in the editor`}>{application.path}</a
+									aria-label={`Open ${application.path} in the editor`}
 								>
+									{application.path}
+								</a>
 							{:else}{application.path}{/if}
 							· {new Date(application.updatedAt).toLocaleString()}
 						</p>{/if}
@@ -323,8 +326,10 @@
 							class="button secondary"
 							aria-busy={busy === 'refresh'}
 							disabled={!!busy}
-							onclick={() => run('refresh')}>Refresh recovery status</button
+							onclick={() => run('refresh')}
 						>
+							Refresh recovery status
+						</button>
 						<p class="muted" role="status">
 							{busy === 'refresh'
 								? 'Checking for the latest recovery status…'
@@ -335,9 +340,9 @@
 					</div>
 				{/if}
 			{:else if compact}
-				<a class="button primary" href="/configuration#configuration-recovery"
-					>Open configuration recovery →</a
-				>
+				<a class="button primary" href="/configuration#configuration-recovery">
+					Open configuration recovery →
+				</a>
 			{:else if !embedded && (application?.phase === 'reviewed' || (application?.phase === 'ready' && application.mode === 'revert'))}
 				<a class="button primary" href="/">Back to Overview</a>
 			{:else if attention && !current && (!unsent || primaryRestore)}
@@ -352,8 +357,9 @@
 								disabled={!!busy}
 								aria-busy={busy === 'review'}
 								onclick={() => run('review')}
-								>{busy === 'review' ? 'Reading file…' : 'Review current file'}</button
 							>
+								{busy === 'review' ? 'Reading file…' : 'Review current file'}
+							</button>
 						{/if}
 						{@render check()}
 						<p class="muted">Checking won’t change files or restart Klipper.</p>
@@ -368,10 +374,10 @@
 				<h3>Current saved file · {current.path}</h3>
 				<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the entire saved file.) -->
 				<pre tabindex="0" role="region" aria-label="Current saved file">{current.text}</pre>
-				<label
-					><input type="checkbox" bind:checked={reviewed} disabled={!!busy} />
-					I reviewed this file and verified the repair on the printer.</label
-				>
+				<label>
+					<input type="checkbox" bind:checked={reviewed} disabled={!!busy} />
+					I reviewed this file and verified the repair on the printer.
+				</label>
 				<p class="muted">
 					Perilune will recheck the file and printer before releasing controls. This won’t write a
 					file or restart Klipper.
@@ -382,14 +388,17 @@
 					aria-busy={busy === 'accept'}
 					disabled={!!busy || !reviewed}
 					onclick={() => run('accept')}
-					>{busy === 'accept' ? 'Finishing…' : 'Finish recovery'}</button
 				>
+					{busy === 'accept' ? 'Finishing…' : 'Finish recovery'}
+				</button>
 				<button
 					type="button"
 					class="button subtle"
 					disabled={!!busy}
-					onclick={() => (review = null)}>Cancel review</button
+					onclick={() => (review = null)}
 				>
+					Cancel review
+				</button>
 			</div>
 		{/if}
 		{#if application && !compact}
@@ -423,14 +432,18 @@
 							type="button"
 							class="button secondary"
 							disabled={!!busy}
-							onclick={() => run('before')}>{snapshotExport(application, 'before').label}</button
+							onclick={() => run('before')}
 						>
+							{snapshotExport(application, 'before').label}
+						</button>
 						<button
 							type="button"
 							class="button secondary"
 							disabled={!!busy}
-							onclick={() => run('after')}>{snapshotExport(application, 'after').label}</button
+							onclick={() => run('after')}
 						>
+							{snapshotExport(application, 'after').label}
+						</button>
 					</div>
 					{#if canRestore && !primaryRestore && !current}{@render restore()}{/if}
 				</details>

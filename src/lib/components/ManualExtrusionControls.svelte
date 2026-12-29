@@ -12,8 +12,10 @@
 				class="button secondary"
 				{disabled}
 				onclick={() => onMove(distance)}
-				>{distance < 0 ? 'Retract' : 'Feed'} {Math.abs(distance)} mm</button
-			>{/each}
+			>
+				{distance < 0 ? 'Retract' : 'Feed'}
+				{Math.abs(distance)} mm
+			</button>{/each}
 	</div>
 </div>
 

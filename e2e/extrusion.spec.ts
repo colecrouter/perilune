@@ -1,7 +1,7 @@
 import { download, openConfiguration, reviewDraft } from './configuration.ts';
 import { capture, expect, test } from './fixtures/test.ts';
 
-test('measures simulator extrusion and saves the reviewed rotation distance', async ({
+test('measures simulator extrusion and saves the reviewed rotation distance @slow', async ({
 	owner: page,
 	context
 }) => {

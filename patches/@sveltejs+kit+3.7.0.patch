@@ -1,0 +1,39 @@
+diff --git a/node_modules/@sveltejs/kit/src/runtime/client/client.js b/node_modules/@sveltejs/kit/src/runtime/client/client.js
+index a8199a3..1e0f90b 100644
+--- a/node_modules/@sveltejs/kit/src/runtime/client/client.js
++++ b/node_modules/@sveltejs/kit/src/runtime/client/client.js
+@@ -752,7 +752,7 @@ export async function _goto(url, options = {}, redirect_count = 0, nav_token = {
+ 				}
+ 				for (const [key, { resource }] of cache_entries(live_query_map)) {
+ 					if (live_query_keys?.has(key)) {
+-						void resource.reconnect();
++						void resource.reconnect().catch(noop);
+ 					}
+ 				}
+ 			});
+diff --git a/node_modules/@sveltejs/kit/src/runtime/client/remote-functions/query-live/index.js b/node_modules/@sveltejs/kit/src/runtime/client/remote-functions/query-live/index.js
+index 6e8e952..85fd3ef 100644
+--- a/node_modules/@sveltejs/kit/src/runtime/client/remote-functions/query-live/index.js
++++ b/node_modules/@sveltejs/kit/src/runtime/client/remote-functions/query-live/index.js
+@@ -17,7 +17,7 @@ export function query_live(id) {
+ 
+ 		if (entries) {
+ 			for (const { resource } of entries.values()) {
+-				void resource.reconnect();
++				void resource.reconnect().catch(() => {});
+ 			}
+ 		}
+ 	}
+diff --git a/node_modules/@sveltejs/kit/src/runtime/client/remote-functions/shared.svelte.js b/node_modules/@sveltejs/kit/src/runtime/client/remote-functions/shared.svelte.js
+index 36958be..72e3741 100644
+--- a/node_modules/@sveltejs/kit/src/runtime/client/remote-functions/shared.svelte.js
++++ b/node_modules/@sveltejs/kit/src/runtime/client/remote-functions/shared.svelte.js
+@@ -183,7 +183,7 @@ export async function remote_request(url, init, refreshes) {
+ 			// reconnecting after a hard failure would wipe the error state and
+ 			// restart the stream (see commit 63a3e83 regression).
+ 			if (!data.l[key].e) {
+-				void entry?.resource.reconnect();
++				void entry?.resource.reconnect().catch(() => {});
+ 			}
+ 		}
+ 	}

@@ -1,9 +1,9 @@
 # Perilune development
 
 - Stack: SvelteKit 3, Effect 4, Vite+, Node 24, SQLite via Effect SQL, Bits UI.
-- Use pnpm scripts / local Vite+ commands. Keep all automated browser tests headless.
-- Formatting uses tabs, Oxfmt for supported files, Prettier for Svelte.
-- Validate with `pnpm validate`; CI also verifies the Docker image.
+- Use Vite+ commands. Keep all automated browser tests headless.
+- Formatting uses tabs, Oxfmt for supported files, rsvelte for Svelte.
+- Validate with `vp run validate`; CI also verifies the Docker image.
 - Use the software before handing off UX work. Drive the task in the headless
   built app and inspect first-viewport and full-page images at desktop and phone
   widths, including 320px. Capture comparable before/after states, fix what you

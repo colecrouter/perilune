@@ -41,8 +41,8 @@
 </script>
 
 <svelte:head><title>Bed mesh · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Calibration"
-	><div class="mesh-page page-frame serif">
+<AppShell {snapshot} active="Calibration">
+	<div class="mesh-page page-frame serif">
 		<header>
 			<div>
 				<h1>Bed mesh</h1>
@@ -134,12 +134,12 @@
 				compensation. The usual-mesh calibration replaces its saved result only after acceptance.
 				Live save and discard restart Klipper; review any pending settings first.
 			</p>
-			<a href="https://www.klipper3d.org/Bed_Mesh.html" target="_blank" rel="noreferrer"
-				>Understanding bed mesh in Klipper ↗</a
-			>
+			<a href="https://www.klipper3d.org/Bed_Mesh.html" target="_blank" rel="noreferrer">
+				Understanding bed mesh in Klipper ↗
+			</a>
 		</details>
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	.mesh-guide summary {

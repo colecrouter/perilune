@@ -42,16 +42,18 @@
 		spellcheck="false"
 	/>
 	<div class="secret-actions">
-		<button class="button secondary" disabled={copying} onclick={copy}
-			>{copied ? 'Copied' : 'Copy key'}</button
-		>
+		<button class="button secondary" disabled={copying} onclick={copy}>
+			{copied ? 'Copied' : 'Copy key'}
+		</button>
 		<button
 			class="button secondary"
 			aria-pressed={revealed}
 			onclick={() => {
 				revealed = !revealed;
-			}}>{revealed ? 'Hide' : 'Reveal'} key</button
+			}}
 		>
+			{revealed ? 'Hide' : 'Reveal'} key
+		</button>
 		<button class="button secondary" onclick={onDismiss}>Dismiss key</button>
 	</div>
 	<div class="secret-feedback" role="status" aria-live="polite">{feedback}</div>

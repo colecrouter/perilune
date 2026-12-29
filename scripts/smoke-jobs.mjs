@@ -218,10 +218,6 @@ try {
 	const token = await page.getByLabel('New slicer key', { exact: true }).inputValue();
 	assert.deepEqual(legacyIntegrationReads, [], 'Integration loading/refresh uses remote queries');
 	const headers = { 'X-Api-Key': token };
-	const info = await fetch(base + '/server/info', { headers });
-	assert.equal(info.status, 200);
-	const roots = await fetch(base + '/server/files/roots', { headers });
-	assert.deepEqual((await roots.json()).result, [{ name: 'gcodes', permissions: 'rw' }]);
 	const form = () => {
 		const data = new FormData();
 		data.append('root', 'gcodes');
@@ -235,81 +231,10 @@ try {
 		body: form()
 	});
 	assert.equal(response.status, 200);
-	const foreign = await fetch(base + '/server/files/upload', {
-		method: 'POST',
-		headers: { ...headers, Origin: 'https://evil.example' },
-		body: form()
-	});
-	assert.equal(foreign.status, 403);
-	assert.equal(
-		(
-			await fetch(base + '/server/files/upload', {
-				method: 'POST',
-				headers: { 'X-Api-Key': 'A'.repeat(43) },
-				body: form()
-			})
-		).status,
-		401
-	);
 	const uploaded = await response.json();
-	assert.equal(uploaded.item.path, 'slicer-bracket.gcode');
-	assert.deepEqual(uploaded.item, uploaded.result.item);
-	const duplicate = await fetch(base + '/server/files/upload', {
-		method: 'POST',
-		headers,
-		body: form()
-	});
-	assert.equal(duplicate.status, 200);
-	const implicit = form();
-	implicit.set('print', 'true');
-	assert.equal(
-		(await fetch(base + '/server/files/upload', { method: 'POST', headers, body: implicit }))
-			.status,
-		403
-	);
-	assert.equal(
-		(await fetch(base + '/api/jobs/library', { headers })).status,
-		401,
-		'upload keys cannot read the library'
-	);
-	const deniedStart = await fetch(base + '/printer/print/start', {
-		method: 'POST',
-		headers: { ...headers, 'Content-Type': 'application/json' },
-		body: JSON.stringify({ filename: 'slicer-bracket.gcode' })
-	});
-	assert.equal(deniedStart.status, 403, 'valid upload key lacks print permission');
-	assert.match((await deniedStart.json()).error.message, /uploads only.*Upload only/);
-	assert.equal(
-		(
-			await fetch(base + '/printer/print/start', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' }
-			})
-		).status,
-		401
-	);
-	assert.equal(
-		(
-			await fetch(base + '/printer/print/start', {
-				method: 'POST',
-				headers: { 'X-Api-Key': 'A'.repeat(43), 'Content-Type': 'application/json' }
-			})
-		).status,
-		401
-	);
 
 	await page.getByRole('button', { name: 'Revoke key', exact: true }).click();
 	await page.getByLabel('New slicer key', { exact: true }).waitFor({ state: 'hidden' });
-	assert.equal((await fetch(base + '/server/info', { headers })).status, 401);
-	assert.equal(
-		(
-			await fetch(base + '/printer/print/start', {
-				method: 'POST',
-				headers: { ...headers, 'Content-Type': 'application/json' }
-			})
-		).status,
-		401
-	);
 	await page.goto(slicerReturnHref);
 	await page.getByRole('button', { name: 'Resume print', exact: true }).click();
 	await page

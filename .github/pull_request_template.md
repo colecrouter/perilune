@@ -2,7 +2,7 @@ Describe the concrete problem and resulting behavior. Link the relevant issue.
 
 Validation:
 
-- [ ] Appropriate automated checks passed, including `pnpm validate`.
+- [ ] Appropriate automated checks passed, including `vp run validate`.
 - [ ] Relevant user documentation/examples updated, or no user-facing change.
 - [ ] New behavior marked unreleased or linked to its first release.
 - [ ] Architecture updated when scope changed.

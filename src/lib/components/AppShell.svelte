@@ -53,12 +53,13 @@
 		<nav aria-label="Main navigation">
 			{#each visibleNavigation as item}
 				{#if item.label === 'Calibration'}
-					<DropdownMenu.Root
-						><DropdownMenu.Trigger
+					<DropdownMenu.Root>
+						<DropdownMenu.Trigger
 							class={`nav-trigger secondary-destination ${active === 'Calibration' ? 'active' : ''}`}
 							aria-label="Calibration"
-							><Icon name="calibration" /><span class="calibration-label"
-								>Calibration<svg
+						>
+							<Icon name="calibration" /><span class="calibration-label">
+								Calibration<svg
 									class="calibration-chevron"
 									width="12"
 									height="12"
@@ -68,23 +69,25 @@
 									stroke-width="2"
 									stroke-linecap="round"
 									stroke-linejoin="round"
-									aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg
-								></span
-							></DropdownMenu.Trigger
-						><DropdownMenu.Portal
-							><DropdownMenu.Content
+									aria-hidden="true"
+								>
+									<path d="m6 9 6 6 6-6" />
+								</svg>
+							</span>
+						</DropdownMenu.Trigger><DropdownMenu.Portal>
+							<DropdownMenu.Content
 								class="calibration-menu"
 								side="bottom"
 								align="start"
 								sideOffset={6}
 							>
-								<DropdownMenu.Group
-									><DropdownMenu.GroupHeading class="calibration-menu-heading"
-										>Calibration workflows</DropdownMenu.GroupHeading
-									>
+								<DropdownMenu.Group>
+									<DropdownMenu.GroupHeading class="calibration-menu-heading">
+										Calibration workflows
+									</DropdownMenu.GroupHeading>
 									{#each [{ href: '/calibration', title: 'Z-offset workshop', description: 'Understand nozzle clearance' }, { href: '/calibration/mesh', title: 'Bed mesh', description: 'Inspect height grids and profiles' }, { href: '/calibration/extrusion', title: 'Filament & extrusion', description: 'Measure extruder travel' }, { href: '/calibration/pid', title: 'PID heater calibration', description: 'Tune temperature control' }] as workflow}
-										<DropdownMenu.Item
-											>{#snippet child({ props })}<a
+										<DropdownMenu.Item>
+											{#snippet child({ props })}<a
 													{...props}
 													href={resolve(
 														workflow.href as
@@ -95,14 +98,15 @@
 													)}
 													class="calibration-menu-item"
 													aria-current={page.url.pathname === workflow.href ? 'page' : undefined}
-													><strong>{workflow.title}</strong><small>{workflow.description}</small></a
-												>{/snippet}</DropdownMenu.Item
-										>
-									{/each}</DropdownMenu.Group
-								>
-							</DropdownMenu.Content></DropdownMenu.Portal
-						></DropdownMenu.Root
-					>
+												>
+													<strong>{workflow.title}</strong><small>{workflow.description}</small>
+												</a>{/snippet}
+										</DropdownMenu.Item>
+									{/each}
+								</DropdownMenu.Group>
+							</DropdownMenu.Content>
+						</DropdownMenu.Portal>
+					</DropdownMenu.Root>
 				{:else}<a
 						href={item.href}
 						class:secondary-destination={!'Overview Controls Jobs Console'
@@ -110,8 +114,9 @@
 							.includes(item.label)}
 						class:active={active === item.label}
 						aria-current={active === item.label ? 'page' : undefined}
-						><Icon name={item.icon} /><span>{item.label}</span></a
-					>{/if}
+					>
+						<Icon name={item.icon} /><span>{item.label}</span>
+					</a>{/if}
 			{/each}
 
 			<DropdownMenu.Root>
@@ -121,47 +126,50 @@
 				>
 					<Icon name="more" /><span>More</span>
 				</DropdownMenu.Trigger>
-				<DropdownMenu.Portal
-					><DropdownMenu.Content
+				<DropdownMenu.Portal>
+					<DropdownMenu.Content
 						class="calibration-menu mobile-navigation-menu"
 						side="bottom"
 						align="end"
 						sideOffset={6}
 					>
-						<DropdownMenu.Group
-							><DropdownMenu.GroupHeading class="calibration-menu-heading"
-								>Workshops</DropdownMenu.GroupHeading
-							>
+						<DropdownMenu.Group>
+							<DropdownMenu.GroupHeading class="calibration-menu-heading">
+								Workshops
+							</DropdownMenu.GroupHeading>
 							{#each [{ href: '/calibration', title: 'Z-offset' }, { href: '/calibration/mesh', title: 'Bed mesh' }, { href: '/calibration/extrusion', title: 'Filament & extrusion' }, { href: '/calibration/pid', title: 'PID heater tuning' }] as item}
-								<DropdownMenu.Item
-									>{#snippet child({ props })}<a
+								<DropdownMenu.Item>
+									{#snippet child({ props })}<a
 											{...props}
 											href={item.href}
 											class="calibration-menu-item"
 											aria-current={page.url.pathname === item.href ? 'page' : undefined}
-											>{item.title}</a
-										>{/snippet}</DropdownMenu.Item
-								>
+										>
+											{item.title}
+										</a>{/snippet}
+								</DropdownMenu.Item>
 							{/each}
 						</DropdownMenu.Group>
 						<DropdownMenu.Separator class="menu-divider" />
-						<DropdownMenu.Group
-							><DropdownMenu.GroupHeading class="calibration-menu-heading"
-								>Manage & help</DropdownMenu.GroupHeading
-							>
-							{#each visibleNavigation.filter( (item) => ['Activity', 'Configuration', 'Account', 'Help'].includes(item.label) ) as item}
-								<DropdownMenu.Item
-									>{#snippet child({ props })}<a
+						<DropdownMenu.Group>
+							<DropdownMenu.GroupHeading class="calibration-menu-heading">
+								Manage & help
+							</DropdownMenu.GroupHeading>
+							{#each visibleNavigation.filter((item) => ['Activity', 'Configuration', 'Account', 'Help'].includes(item.label)) as item}
+								<DropdownMenu.Item>
+									{#snippet child({ props })}<a
 											{...props}
 											href={item.href}
 											class="calibration-menu-item"
-											aria-current={active === item.label ? 'page' : undefined}>{item.label}</a
-										>{/snippet}</DropdownMenu.Item
-								>
+											aria-current={active === item.label ? 'page' : undefined}
+										>
+											{item.label}
+										</a>{/snippet}
+								</DropdownMenu.Item>
 							{/each}
 						</DropdownMenu.Group>
-					</DropdownMenu.Content></DropdownMenu.Portal
-				>
+					</DropdownMenu.Content>
+				</DropdownMenu.Portal>
 			</DropdownMenu.Root>
 		</nav>
 		<a
@@ -169,8 +177,9 @@
 			href="https://github.com/colecrouter/perilune"
 			target="_blank"
 			rel="noreferrer"
-			>Built in the open<small>{page.data.buildInfo?.version ?? 'Development'}</small></a
 		>
+			Built in the open<small>{page.data.buildInfo?.version ?? 'Development'}</small>
+		</a>
 	</aside>
 	<main id="main-content" tabindex="-1">
 		<PrinterSafetyRegion {snapshot} initial={page.data.initial?.printer} />

@@ -30,13 +30,14 @@
 					'The action could not be completed. Review its details before trying again.'}
 			</p>
 			<a href={`${latest.path}/${latest.id}`}>Review action</a>
-			{#if failures.length > 1}<a href="/activity">{failures.length} recent failures · Activity</a
-				>{/if}
+			{#if failures.length > 1}<a href="/activity">
+					{failures.length} recent failures · Activity
+				</a>{/if}
 		</div>
 		{#if failure}<p role="status">{failure}</p>{/if}
-		<button type="button" aria-label="Dismiss failure notice" disabled={pending} onclick={dismiss}
-			>×</button
-		>
+		<button type="button" aria-label="Dismiss failure notice" disabled={pending} onclick={dismiss}>
+			×
+		</button>
 	</aside>
 {/if}
 

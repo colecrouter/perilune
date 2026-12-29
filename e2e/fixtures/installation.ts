@@ -82,6 +82,6 @@ export async function startInstallation(connection: Connection) {
 		return { origin, database, printer, close: () => resources.disposeAsync(), logs: () => logs };
 	} catch (cause) {
 		await resources.disposeAsync();
-		throw Error(`Could not start Perilune. Run pnpm build first.\n${logs}`, { cause });
+		throw Error(`Could not start Perilune. Run vp run build first.\n${logs}`, { cause });
 	}
 }

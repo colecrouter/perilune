@@ -136,9 +136,9 @@
 	{#if entry && entry.id !== snapshot.liveRecovery?.id}<section class="panel">
 			<h2>Resolve the pending print submission</h2>
 			<p>{entry.label} has not been confirmed in this browser.</p>
-			<button class="button primary" disabled={pending} onclick={reconcile}
-				>Check submission outcome</button
-			>
+			<button class="button primary" disabled={pending} onclick={reconcile}>
+				Check submission outcome
+			</button>
 			<details>
 				<summary>Technical details</summary><a href={`/actions/${entry.id}`}>Action record</a>
 			</details>
