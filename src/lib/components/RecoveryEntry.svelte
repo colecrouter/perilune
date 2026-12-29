@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { accountEntry } from '../../routes/access.remote.js';
 	import EntryFrame from './EntryFrame.svelte';
-	let { mode, enabled }: { mode: 'verify' | 'forgot'; enabled: boolean } = $props();
+	let { mode, enabled = false }: { mode: 'verify' | 'forgot'; enabled?: boolean } = $props();
 	let revision = 0;
 	let hydrated = $state(false),
 		token = $state(''),

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actionPending } from '#lib/domain/pending-action.js';
 	import { tick } from 'svelte';
 	import { allAxesHomed, motionReason } from '#lib/domain/motion.js';
 	import ZCalibrationResult from './ZCalibrationResult.svelte';
@@ -41,11 +42,7 @@
 		cap = $derived(snapshot.zProbe),
 		owns = $derived(session?.ownerId === userId),
 		operator = $derived(['owner', 'operator'].includes(role));
-	const pending = $derived(
-		submitting ||
-			uncertain ||
-			snapshot.actions.some((a) => ['queued', 'sending'].includes(a.status))
-	);
+	const pending = $derived(submitting || uncertain || actionPending(snapshot));
 	const reason = $derived(
 		!operator
 			? 'An operator account is required.'
@@ -302,8 +299,7 @@
 					This is the printer’s coordinate, not the measured gap. Judge the final gap with paper.
 				</p>
 				<p class="muted">
-					Z + raises the nozzle; Z − lowers it. Each command waits for acknowledgement and fresh
-					position before another step.
+					Z + raises the nozzle. Z − lowers it. Wait for the position to update before each step.
 				</p>
 			</div>
 			<div class="accept">

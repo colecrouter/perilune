@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { readActionBody } from './action-body.js';
+import { boundedForm } from './action-body.js';
 const request = (body: BodyInit) =>
 	new Request('http://localhost/actions', {
 		method: 'POST',
@@ -7,7 +7,14 @@ const request = (body: BodyInit) =>
 		body
 	});
 test('parses small bounded action bodies without file transfer services', async () => {
-	expect((await readActionBody(request('intent=pause&id=example'))).get('intent')).toBe('pause');
+	const bounded = await boundedForm(request('intent=pause&id=example'));
+	expect((await bounded.formData()).get('intent')).toBe('pause');
+});
+test('rejects repeated fields and other encodings before Kit reads the form', async () => {
+	await expect(boundedForm(request('axes=all&axes=z'))).rejects.toMatchObject({ status: 400 });
+	await expect(
+		boundedForm(new Request('http://localhost/', { method: 'POST', body: new FormData() }))
+	).rejects.toMatchObject({ status: 415 });
 });
 test('oversized action bodies are cancelled and rejected', async () => {
 	let cancelled = false;
@@ -20,7 +27,7 @@ test('oversized action bodies are cancelled and rejected', async () => {
 		}
 	});
 	await expect(
-		readActionBody(
+		boundedForm(
 			new Request('http://localhost/actions', {
 				method: 'POST',
 				headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -41,7 +48,7 @@ test('aborted pending body reads cancel their iterator and reject without submit
 			throw new Error('already closed');
 		}
 	});
-	const pending = readActionBody(
+	const pending = boundedForm(
 		new Request('http://localhost/actions', {
 			method: 'POST',
 			headers: { 'content-type': 'application/x-www-form-urlencoded' },

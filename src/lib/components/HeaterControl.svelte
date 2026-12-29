@@ -10,6 +10,7 @@
 		target,
 		pending,
 		readOnly = false,
+		accountId,
 		progressive = false,
 		available = true,
 		receipts,
@@ -20,11 +21,12 @@
 		target: number | null;
 		pending: boolean;
 		readOnly?: boolean;
-		progressive?: boolean;
 		available?: boolean;
 		receipts?: ActionRecord[];
 		onSet: (target: number) => Promise<void>;
-	} = $props();
+	} & (
+		{ progressive: true; accountId: string } | { progressive?: false; accountId?: never }
+	) = $props();
 	// A draft belongs to this input, not to the incoming printer snapshot.
 	let enhanced = $state(false);
 	onMount(() => {
@@ -49,7 +51,16 @@
 	});
 	const unchanged = $derived(available && target !== null && draft === target);
 	const alreadyOff = $derived(available && target === 0);
-	const thermalState = $derived(heaterState(current, target, available));
+	const hintId = $props.id();
+	const hint = $derived(
+		alreadyOff && unchanged
+			? 'Target off. The heater may still be cooling.'
+			: unchanged
+				? `Target already set to ${target}°C.`
+				: undefined
+	);
+	const retained = $derived(!available && (current !== null || target !== null));
+	const thermalState = $derived(retained ? 'Last known' : heaterState(current, target, available));
 	const title = $derived(heater === 'bed' ? 'Bed' : 'Nozzle');
 	async function submit(event: SubmitEvent) {
 		event.preventDefault();
@@ -68,7 +79,8 @@
 </script>
 
 <div class="heater">
-	<div class="heater-reading">
+	{#if hint}<span id={hintId} hidden>{hint}</span>{/if}
+	<div class="heater-reading" class:retained>
 		<Icon name={heater} size={28} />
 		<div>
 			<span class="muted">{title}</span><strong
@@ -80,18 +92,20 @@
 	</div>
 	{#if progressive}<div class="heater-controls">
 			<ActionForm
+				accountId={accountId ?? ''}
 				{receipts}
 				fields={{ intent: 'temperature', heater }}
 				onAccepted={(_, submitted) => {
-					submittedTarget = Number(submitted.get('target'));
+					submittedTarget = Number(submitted.target);
 				}}
-				>{#snippet children({ pending: submitting, uncertain })}
+				>{#snippet children({ pending: submitting, uncertain, name })}
 					<label for={`${heater}-target`}>Target (°C)</label>
 					<div class="heater-input">
 						<input
 							id={`${heater}-target`}
-							name="target"
+							name={name('target')}
 							aria-label={`${title} target`}
+							aria-describedby={hint ? hintId : undefined}
 							type="number"
 							min="0"
 							max={heater === 'bed' ? 120 : 300}
@@ -106,6 +120,7 @@
 							}
 						/><button
 							class="button primary"
+							title={hint}
 							disabled={pending ||
 								readOnly ||
 								!available ||
@@ -119,32 +134,27 @@
 				{/snippet}</ActionForm
 			>
 			<ActionForm
+				accountId={accountId ?? ''}
 				{receipts}
 				fields={{ intent: 'temperature', heater, target: '0' }}
 				onAccepted={(_, submitted) => {
-					if (String(draft ?? '') === submitted.get('previousDraft')) {
+					if (String(draft ?? '') === submitted.previousDraft) {
 						draft = 0;
 						dirty = true;
 					}
 					submittedTarget = 0;
 				}}
-				>{#snippet children({ pending: submitting, uncertain })}<input
+				>{#snippet children({ pending: submitting, uncertain, name })}<input
 						type="hidden"
-						name="previousDraft"
+						name={name('previousDraft')}
 						value={draft ?? ''}
 					/><button
 						class="button secondary"
+						title={alreadyOff ? hint : undefined}
 						disabled={pending || readOnly || !available || submitting || uncertain || alreadyOff}
 						>Cool down {title.toLowerCase()}</button
 					>{/snippet}</ActionForm
 			>
-			<div class="target-hint-space">
-				{#if unchanged && !alreadyOff}<small class="target-hint"
-						>Target already set to {target}°C.</small
-					>{/if}{#if alreadyOff}<small class="target-hint"
-						>Target is already off; the {title.toLowerCase()} may still be cooling.</small
-					>{/if}
-			</div>
 		</div>
 	{:else}
 		<form onsubmit={submit}>
@@ -153,6 +163,7 @@
 				<input
 					id={`${heater}-target`}
 					aria-label={`${title} target`}
+					aria-describedby={hint ? hintId : undefined}
 					type="number"
 					min="0"
 					max={heater === 'bed' ? 120 : 300}
@@ -163,7 +174,7 @@
 				/><button
 					class="button primary"
 					disabled={pending || readOnly || !available || submitting || unchanged}
-					title={unchanged ? `Target already set to ${target}°C.` : undefined}
+					title={hint}
 					type="submit">{readOnly ? 'Read-only' : 'Set'}</button
 				>
 			</div>
@@ -171,7 +182,7 @@
 				class="button secondary"
 				type="button"
 				disabled={pending || readOnly || !available || submitting || alreadyOff}
-				title={alreadyOff ? 'Heater target is already off; it may still be cooling.' : undefined}
+				title={alreadyOff ? hint : undefined}
 				onclick={async () => {
 					error = '';
 					submitting = true;
@@ -187,19 +198,14 @@
 					}
 				}}>Cool down {title.toLowerCase()}</button
 			>
-			<div class="target-hint-space">
-				{#if unchanged && !alreadyOff}<small class="target-hint"
-						>Target already set to {target}°C.</small
-					>{/if}
-				{#if alreadyOff}<small class="target-hint"
-						>Target is already off; the {title.toLowerCase()} may still be cooling.</small
-					>{/if}
-			</div>
 		</form>{/if}
 </div>
 {#if error}<p class="error-text" role="alert">{error}</p>{/if}
 
 <style>
+	.heater {
+		padding-block: 0.9rem;
+	}
 	.heater-controls {
 		min-width: 0;
 		max-width: 210px;
@@ -217,36 +223,31 @@
 		padding: 0.35rem 0.6rem;
 	}
 	@media (max-width: 400px) {
-		.heater:has(.heater-controls) {
+		.heater {
 			align-items: stretch;
 			flex-direction: column;
 		}
-		.heater-controls {
+		.heater-controls,
+		.heater > form {
 			max-width: none;
 		}
-		.heater-controls .heater-input input {
+		.heater-input input {
 			flex: 1;
 			width: 100%;
 		}
 	}
 
-	.target-hint {
-		display: block;
-		color: var(--muted);
-		font-size: 0.75rem;
-		margin-top: 0.5rem;
-	}
-	.target-hint-space {
-		block-size: 5rem;
-		overflow-y: auto;
-		scrollbar-gutter: stable;
-	}
 	.heater-reading strong {
 		font-variant-numeric: tabular-nums;
 		min-inline-size: 5ch;
 	}
+	.retained strong,
+	.retained .thermal-state {
+		color: var(--muted);
+	}
 	.thermal-state {
-		min-block-size: 2.4em;
+		min-block-size: 1.35em;
+		font-size: 0.8rem;
 		display: block;
 		color: var(--accent);
 		font-weight: 600;

@@ -132,13 +132,14 @@ export const ConsoleServiceLive = Layer.effect(
 			}));
 		});
 		yield* publish;
+		const refresh = publish.pipe(
+			Effect.catch(() => Effect.logWarning('Console state could not refresh.'))
+		);
 		const streams = [SubscriptionRef.changes(printer.state).pipe(Stream.map(() => null))];
 		if (Option.isSome(upstream))
 			streams.push(SubscriptionRef.changes(upstream.value.state).pipe(Stream.map(() => null)));
 		yield* Stream.mergeAll(streams, { concurrency: 'unbounded' }).pipe(
-			Stream.runForEach(() =>
-				publish.pipe(Effect.catch(() => Effect.logWarning('Console state could not refresh.')))
-			),
+			Stream.runForEach(() => refresh),
 			Effect.forkScoped
 		);
 		const finish = (
@@ -150,14 +151,14 @@ export const ConsoleServiceLive = Layer.effect(
 			Effect.gen(function* () {
 				yield* sql`UPDATE console_commands SET status=${status},message=${message},output=${JSON.stringify(output)} WHERE id=${id}`;
 				actors.delete(id);
-				yield* publish;
+				yield* refresh;
 			});
 		const work = Effect.gen(function* () {
 			if (unhealthy) {
 				yield* sql`UPDATE console_commands SET status='unknown',message='Console storage failed. This command was not replayed.' WHERE status IN ('queued','sending')`;
 				actors.clear();
 				unhealthy = false;
-				yield* publish;
+				yield* refresh;
 			}
 			const row = yield* lock.withPermits(1)(
 				Effect.gen(function* () {
@@ -180,7 +181,7 @@ export const ConsoleServiceLive = Layer.effect(
 						return;
 					}
 					yield* sql`UPDATE console_commands SET status='sending' WHERE id=${next.id}`;
-					yield* publish;
+					yield* refresh;
 					return { row: next, generation: snapshot.connectionGeneration };
 				})
 			);
@@ -309,9 +310,13 @@ export const ConsoleServiceLive = Layer.effect(
 									failure('Console queue is full. Wait for pending commands.')
 								);
 							const now = Date.now();
-							yield* sql`INSERT INTO console_commands VALUES(${id},${actor.id},${text},'queued',${now},NULL,'[]')`;
-							actors.set(id, actor);
-							yield* publish;
+							// A durable command must retain its actor for execution even if the caller disconnects.
+							yield* Effect.gen(function* () {
+								yield* sql`INSERT INTO console_commands VALUES(${id},${actor.id},${text},'queued',${now},NULL,'[]')`;
+								actors.set(id, actor);
+								// The worker reads the committed row even if this first history refresh fails.
+								yield* refresh;
+							}).pipe(Effect.uninterruptible);
 							return {
 								id,
 								script: text,
@@ -364,7 +369,7 @@ export const ConsoleServiceLive = Layer.effect(
 									return yield* Effect.fail(failure('Keep up to 24 macro shortcuts.'));
 								yield* sql`INSERT OR IGNORE INTO macro_shortcuts VALUES(${actor.id},${name})`;
 							}
-							yield* publish;
+							yield* refresh;
 						})
 					)
 				)

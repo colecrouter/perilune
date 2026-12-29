@@ -290,7 +290,6 @@ protocol.on('connection', (socket) => {
 });
 const app = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: '4188',
 		PERILUNE_ORIGIN: base,

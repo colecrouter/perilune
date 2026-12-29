@@ -13,6 +13,7 @@
 		canDiscard = $state(false);
 	let submittedId = $state<string | null>(null);
 	let recovery = $state<ConfigRecovery | null>(null);
+	const hasResult = $derived(!!submittedId && recovery?.application?.id === submittedId);
 	$effect(() => {
 		if (!open) {
 			canSave = false;
@@ -44,24 +45,31 @@
 		<Dialog.Overlay class="dialog-overlay" />
 		<Dialog.Content class="dialog-content pending-dialog">
 			<Dialog.Title class="dialog-title"
-				>{mode === 'discard' ? 'Discard pending settings?' : 'Save pending settings?'}</Dialog.Title
+				>{hasResult
+					? 'Pending settings'
+					: mode === 'discard'
+						? 'Discard pending settings?'
+						: 'Save pending settings?'}</Dialog.Title
 			>
-			<Dialog.Description class="muted">
+			<Dialog.Description class="muted" hidden={hasResult}>
 				{mode === 'discard'
 					? 'This discards every pending change, including other calibrations, and restarts Klipper. Your saved settings stay unchanged. Motors may release.'
 					: 'Review every pending change, including other calibrations. Saving keeps a recovery copy and restarts Klipper.'}
 			</Dialog.Description>
-			<div class="pending-dialog-body">
+			<div class="pending-dialog-body" class:result={hasResult}>
 				{#if open}{#key mode}<svelte:boundary>
-							<PendingConfiguration
-								autoInspect
-								compact
-								{mode}
-								saveEnabled={mode === 'discard' ? canDiscard : canSave}
-								onSubmitted={(id) => (submittedId = id)}
-							/>
+							<div hidden={hasResult}>
+								<PendingConfiguration
+									autoInspect
+									compact
+									{mode}
+									saveEnabled={mode === 'discard' ? canDiscard : canSave}
+									onSubmitted={(id) => (submittedId = id)}
+								/>
+							</div>
 							<ConfigurationRecovery
 								applicationId={submittedId}
+								onRestoreSubmitted={(id) => (submittedId = id)}
 								onRecovery={(value) => (recovery = value)}
 								onEnabled={(value) => (canSave = value)}
 								onDiscardEnabled={(value) => (canDiscard = value)}
@@ -88,6 +96,9 @@
 		min-block-size: 0;
 		overflow-y: auto;
 		scrollbar-gutter: stable;
+	}
+	.pending-dialog-body.result {
+		block-size: auto;
 	}
 	.dialog-actions {
 		flex-shrink: 0;

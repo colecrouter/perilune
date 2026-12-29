@@ -1,4 +1,4 @@
-import { appRequest } from './smoke-remote-helper.mjs';
+import { remoteQuery, remoteCommand } from './smoke-remote-helper.mjs';
 import { authenticate } from './smoke-auth-helper.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -112,7 +112,6 @@ const port = process.env.PERILUNE_CAMERA_TEST_PORT ?? '4183';
 const base = `http://127.0.0.1:${port}`;
 const app = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: port,
 		PERILUNE_ORIGIN: base,
@@ -150,25 +149,21 @@ try {
 	await authenticate(context, base, join(directory, 'state.sqlite'));
 	const selectCamera = async () => {
 		const streamUrl = `http://capture.example.invalid/${source}`;
-		const testResponse = await appRequest(context.request, 'POST', base + '/api/camera/setup', {
-			headers: { Origin: base },
-			data: {
-				operation: 'test',
-				input: { kind: 'network', name: 'Fixture camera', streamUrl, rotation }
-			}
+		const testResponse = await remoteCommand(context.request, base, 'camera', 'updateCameraSetup', {
+			operation: 'test',
+			input: { kind: 'network', name: 'Fixture camera', streamUrl, rotation }
 		});
-		assert.equal(testResponse.status(), 200);
-		const test = await testResponse.json();
-		const save = await appRequest(context.request, 'POST', base + '/api/camera/setup', {
-			headers: { Origin: base },
-			data: { operation: 'save', token: test.token }
+		assert.equal(testResponse.status, 200);
+		const test = testResponse.value;
+		const save = await remoteCommand(context.request, base, 'camera', 'updateCameraSetup', {
+			operation: 'save',
+			token: test.token
 		});
-		assert.equal(save.status(), 200);
+		assert.equal(save.status, 200);
 		return [...definitions].find(([, value]) => value === streamUrl)[0];
 	};
 	assert.equal(
-		(await (await appRequest(context.request, 'GET', base + '/api/camera/setup')).json()).current
-			.configured,
+		(await remoteQuery(context.request, base, 'camera', 'getCameraSetup')).value.current.configured,
 		false,
 		'Moonraker discovery cannot select a camera automatically'
 	);
@@ -224,13 +219,11 @@ try {
 	await page.locator('.camera-panel .tag').getByText('Live', { exact: true }).waitFor();
 	const beforeForbidden = requests;
 	assert.equal(
-		(await appRequest(context.request, 'GET', `${base}/api/camera/stream.m3u8?src=other`)).status(),
+		(await context.request.get(`${base}/api/camera/stream.m3u8?src=other`)).status(),
 		400
 	);
 	assert.equal(requests, beforeForbidden, 'Browser cannot override the source');
-	const oldMaster = await (
-		await appRequest(context.request, 'GET', `${base}/api/camera/stream.m3u8`)
-	).text();
+	const oldMaster = await (await context.request.get(`${base}/api/camera/stream.m3u8`)).text();
 	const oldPlaylist = oldMaster.split('\n').find((line) => line && !line.startsWith('#'));
 	await page.getByRole('spinbutton', { name: 'Bed target' }).fill('85');
 	source = 'replacement_camera';
@@ -247,7 +240,7 @@ try {
 	);
 	assert.ok(requestedSources.includes(replacementId), 'Configuration change reaches gateway');
 	assert.equal(
-		(await appRequest(context.request, 'GET', new URL(oldPlaylist, base).href)).status(),
+		(await context.request.get(new URL(oldPlaylist, base).href)).status(),
 		404,
 		'Old media session invalidated'
 	);
@@ -326,7 +319,7 @@ try {
 			return liveReader;
 		})
 	);
-	const logout = await appRequest(context.request, 'POST', `${base}/api/auth/sign-out`, {
+	const logout = await context.request.post(`${base}/api/auth/sign-out`, {
 		headers: { Origin: base },
 		data: {}
 	});
@@ -346,10 +339,7 @@ try {
 		[true, true],
 		'Logout closes already-returned camera and idle live query bodies'
 	);
-	assert.equal(
-		(await appRequest(context.request, 'GET', `${base}/api/camera/snapshot`)).status(),
-		401
-	);
+	assert.equal((await context.request.get(`${base}/api/camera/snapshot`)).status(), 401);
 	assert.deepEqual(errors, [], 'No camera browser errors');
 	console.log(
 		'Camera production smoke passed: H.264 decoding, two viewers, capture, same-origin URLs, clean EOF/reconnect, source change, old-session invalidation, orientation, drafts,320px layout, pause/resume.'

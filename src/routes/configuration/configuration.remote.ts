@@ -1,40 +1,29 @@
-import { remoteRecord } from '#lib/server/remote-input.js';
-import { command, query, getRequestEvent } from '$app/server';
+import { command, query } from '$app/server';
 import { Schema } from 'effect';
-import { error } from '@sveltejs/kit';
+import { remoteRecord } from '#lib/server/remote-input.js';
+import { Owner } from '#lib/server/scopes.js';
 import * as files from '#lib/server/configuration-operations.js';
 import * as application from '#lib/server/configuration-application-operations.js';
-import type { ConfigDocument, ConfigSaved } from '#lib/domain/configuration.js';
-import type { ConfigRecovery, PendingConfigurationReview } from '#lib/domain/config-application.js';
+
 const parameters = Schema.toStandardSchemaV1(Schema.Record(Schema.String, Schema.String));
 const body = remoteRecord(2097152);
-export const readConfiguration = query(parameters, async (input) =>
-	files.read(getRequestEvent(), new URLSearchParams(input))
-);
+export const readConfiguration = query(parameters, Owner.handler(files.read));
 export const getConfigurationDocument = query(
 	Schema.toStandardSchemaV1(Schema.String),
-	async (path) =>
-		(await files.read(getRequestEvent(), new URLSearchParams({ file: path }))) as ConfigDocument
+	Owner.handler(files.document)
 );
-export const saveConfiguration = command(
-	body,
-	async (input) => (await files.write(getRequestEvent(), input)) as ConfigSaved
+export const saveConfiguration = command(body, Owner.handler(files.write));
+export const getConfigurationRecovery = query(Owner.handler(application.status));
+export const reviewPendingConfiguration = query(Owner.handler(application.review));
+export const applyConfiguration = command(body, Owner.handler(application.write));
+export const acceptExternalConfiguration = command(
+	Schema.toStandardSchemaV1(
+		Schema.Struct({
+			id: Schema.String,
+			expectedVersion: Schema.String,
+			confirmedReview: Schema.Literal(true)
+		})
+	),
+	Owner.handler(application.acceptExternal)
 );
-export const getConfigurationRecovery = query(
-	async () => (await application.read(getRequestEvent(), new URLSearchParams())) as ConfigRecovery
-);
-export const reviewPendingConfiguration = query(
-	async () =>
-		(await application.read(
-			getRequestEvent(),
-			new URLSearchParams({ pending: '' })
-		)) as PendingConfigurationReview
-);
-export const applyConfiguration = command(body, async (input) =>
-	application.write(getRequestEvent(), input)
-);
-export const getConfigurationSnapshot = query(parameters, async (input) => {
-	const result = await application.read(getRequestEvent(), new URLSearchParams(input));
-	if (!(result instanceof Response)) error(400, 'Choose a configuration snapshot.');
-	return result.text();
-});
+export const getConfigurationSnapshot = query(parameters, Owner.handler(application.snapshot));

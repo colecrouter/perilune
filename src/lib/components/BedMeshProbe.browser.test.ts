@@ -150,6 +150,22 @@ test('live probing does not offer queued cancellation as a physical stop', async
 		.element(screen.getByRole('button', { name: 'Restore previous mesh…' }))
 		.toBeDisabled();
 	await expect.element(screen.getByText(/Normal queued commands cannot interrupt/)).toBeVisible();
+	await expect
+		.element(screen.getByRole('progressbar', { name: 'Bed-mesh samples' }))
+		.toHaveAttribute('value', '2');
+	await screen.rerender({
+		snapshot: {
+			...snapshot,
+			meshProbe: {
+				...snapshot.meshProbe,
+				session: { ...snapshot.meshProbe.session!, stage: 'saving' }
+			}
+		}
+	});
+	await expect
+		.element(screen.getByText('Saving or restoring the mesh and verifying restart.'))
+		.toBeVisible();
+	await expect.element(screen.getByRole('progressbar')).not.toBeInTheDocument();
 });
 test('live review waits for motion to settle before enabling finish controls', async () => {
 	const snapshot = ready();

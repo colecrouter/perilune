@@ -1,4 +1,5 @@
 import { Schema } from 'effect';
+import { formField, type FormFields } from './form-fields.js';
 import type { ActionRecord } from './printer.js';
 const identity = Schema.Struct({
 	filename: Schema.String,
@@ -40,8 +41,11 @@ export interface SafetySnapshot {
 	halted: boolean;
 	actions: SafetyAction[];
 	recovery?: { token: string; reviewedAt: number | null; restartId: string | null };
+	/** Why controls are locked, for viewers whose snapshot omits receipts and recovery tokens. */
+	lock?: string | null;
 }
 export function safetyReason(safety?: SafetySnapshot): string | null {
+	if (safety?.lock) return safety.lock;
 	if (safety?.halted)
 		return 'Emergency stop interlock is active. Complete the hazard review, then restart firmware and verify readiness before continuing.';
 	if (safety?.actions.some((a) => ['queued', 'sending'].includes(a.status)))
@@ -50,13 +54,8 @@ export function safetyReason(safety?: SafetySnapshot): string | null {
 		return 'Review the unknown safety action before continuing. It was not replayed.';
 	return null;
 }
-export function parseSafetyForm(data: FormData): SafetyRequest {
-	const field = (name: string) => {
-		const values = data.getAll(name);
-		if (values.length !== 1 || typeof values[0] !== 'string')
-			throw new Error('Missing or repeated safety field.');
-		return values[0];
-	};
+export function parseSafetyForm(data: FormFields): SafetyRequest {
+	const field = formField(data);
 	const type = field('intent');
 	const operation =
 		type === 'stop'
@@ -70,4 +69,17 @@ export function parseSafetyForm(data: FormData): SafetyRequest {
 				: { type };
 	if (field('confirmed') !== 'true') throw new Error('Confirm this safety action.');
 	return Schema.decodeUnknownSync(SafetyRequest)({ id: field('id'), confirmed: true, operation });
+}
+const SafetyReview = Schema.Struct({
+	id: Schema.String.check(Schema.isUUID()),
+	intent: Schema.Literals(['review', 'verify']),
+	confirmed: Schema.Literal('true')
+});
+export function parseSafetyReview(data: FormFields): typeof SafetyReview.Type {
+	const field = formField(data);
+	return Schema.decodeUnknownSync(SafetyReview)({
+		id: field('actionId'),
+		intent: field('intent'),
+		confirmed: field('confirmed')
+	});
 }

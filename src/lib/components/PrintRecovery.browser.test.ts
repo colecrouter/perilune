@@ -7,7 +7,7 @@ const state = vi.hoisted(() => ({ data: { user: { id: 'owner', role: 'owner' } }
 vi.mock('$app/state', () => ({ page: state }));
 vi.mock('../../routes/printer.remote.js', () => ({
 	recoverLiveAction: vi.fn(async () => {}),
-	reconcilePrintAction: vi.fn(async ({ id }) => ({
+	reconcilePrinterAction: vi.fn(async ({ id }) => ({
 		id,
 		label: 'Resume print',
 		status: 'failed',

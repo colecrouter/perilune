@@ -1,12 +1,15 @@
 import { mailConfig } from './mail-config.js';
 import { claimProcess } from './process-lock.mjs';
-import { building } from '$app/env';
+import { building, dev } from '$app/env';
 import { error } from '@sveltejs/kit';
-import type { RequestEvent } from '@sveltejs/kit';
-import { createAuthService, type Role } from './service.js';
+import { createAuthService } from './service.js';
 
+// During component tests Kit imports remote modules to discover their exports.
+// The dev server can run with NODE_ENV=production. Keep metadata discovery
+// away from the installation in either environment.
+const metadataOnly = building || (dev && process.env.VITEST === 'true');
 const configured = process.env.PERILUNE_ORIGIN;
-if (!building && process.env.NODE_ENV === 'production' && !configured)
+if (!metadataOnly && process.env.NODE_ENV === 'production' && !configured)
 	throw new Error('Set PERILUNE_ORIGIN before starting Perilune.');
 export const installationOrigin = configured ?? 'http://localhost:4181';
 const origin = installationOrigin;
@@ -17,7 +20,7 @@ if (
 	(url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))
 )
 	throw new Error('PERILUNE_ORIGIN must be an HTTPS origin (HTTP is supported on loopback).');
-export const authService = building
+export const authService = metadataOnly
 	? undefined
 	: createAuthService(
 			process.env.PERILUNE_DATABASE ?? './data/perilune.sqlite',
@@ -27,15 +30,8 @@ export const authService = building
 			Boolean(mailConfig())
 		);
 if (authService) claimProcess(authService.db, true);
-export function requireIdentity(event: RequestEvent, role: Role = 'viewer') {
-	const identity = event.locals.identity;
-	if (!identity || !authService?.valid(identity)) error(401, 'Please sign in.');
-	if (role === 'owner' && identity.user.role !== 'owner')
-		error(403, 'An owner account is required.');
-	if (role === 'operator' && !['operator', 'owner'].includes(identity.user.role))
-		error(403, 'An operator account is required.');
-	return identity;
-}
 export function sameOrigin(request: Request) {
 	if (request.headers.get('origin') !== origin) error(403, 'Request origin is not allowed.');
 }
+
+export const mailEnabled = authService?.mailEnabled ?? false;

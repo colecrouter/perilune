@@ -6,12 +6,27 @@
 	let {
 		snapshot,
 		role,
+		pathname,
 		suppressFilamentChange = false
-	}: { snapshot?: PrinterSnapshot; role?: string; suppressFilamentChange?: boolean } = $props();
+	}: {
+		snapshot?: PrinterSnapshot;
+		role?: string;
+		pathname?: string;
+		suppressFilamentChange?: boolean;
+	} = $props();
 	const notices = $derived(
 		snapshot && !snapshot.safety?.halted && !snapshot.liveRecovery
 			? printerLockNotices(snapshot).filter(
 					(notice) =>
+						// The workshop already renders its own progress. Keep alerts and
+						// interrupted telemetry visible, including on the destination page.
+						!(
+							notice.kind === 'progress' &&
+							notice.href === pathname &&
+							snapshot.connection === 'connected' &&
+							snapshot.telemetryReady &&
+							snapshot.klippy === 'ready'
+						) &&
 						(notice.id !== 'configuration' || role !== 'owner') &&
 						!(suppressFilamentChange && notice.id === 'filamentChange')
 				)
@@ -21,7 +36,7 @@
 
 {#if notices.length}<section class="lock-notices" aria-label="Printer workflow status">
 		{#each notices as notice (notice.id)}
-			<WorkflowNotice kind={notice.kind}>
+			<WorkflowNotice adaptive kind={notice.kind}>
 				{#snippet title()}{notice.title}{/snippet}
 				{#snippet children()}
 					{#if snapshot && notice.kind === 'progress'}<WorkflowProgress

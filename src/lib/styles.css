@@ -385,7 +385,6 @@ small {
 	color: var(--muted);
 	font-size: 13px;
 }
-.job-panel .section-header,
 .secondary-column .section-header {
 	border-bottom: 1px solid var(--border);
 }
@@ -435,32 +434,6 @@ progress::-webkit-progress-value {
 progress::-moz-progress-bar {
 	background: var(--accent);
 	border-radius: 20px;
-}
-.job-metrics {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	margin: 20px 0 18px;
-}
-.job-metrics > div {
-	display: flex;
-	flex-direction: column;
-}
-.job-metrics > div + div {
-	border-left: 1px solid var(--border);
-	padding-left: 28px;
-}
-.job-metrics span {
-	color: var(--muted);
-	font-size: 12px;
-}
-.job-metrics strong {
-	font-weight: 550;
-	font-size: 16px;
-}
-.job-actions {
-	display: grid;
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-	gap: 14px;
 }
 .heater {
 	display: flex;
@@ -1017,20 +990,9 @@ progress::-moz-progress-bar {
 	font-size: 12px;
 }
 
-/* Forms remain the same visual action size as adjacent standalone buttons. */
-.job-actions > form {
-	flex: 1;
-}
-.job-actions > form > .button {
-	width: 100%;
-}
 .button[aria-disabled='true'] {
 	opacity: 0.5;
 	cursor: not-allowed;
-}
-
-.job-actions {
-	align-items: flex-start;
 }
 
 .dialog-content [data-dialog-description],
@@ -1100,10 +1062,12 @@ button[aria-busy='true'] {
 	color: var(--text);
 	border: 2px solid var(--accent);
 	border-radius: 8px;
-	transform: translateY(-200%);
+	clip-path: inset(50%);
+	pointer-events: none;
 }
 .skip-link:focus {
-	transform: translateY(0);
+	clip-path: none;
+	pointer-events: auto;
 }
 #main-content:focus {
 	outline: none;
@@ -1153,8 +1117,10 @@ button[aria-busy='true'] {
 }
 .page-frame h1 {
 	margin: 0;
-	font-size: clamp(2.375rem, 3.5vw, 3rem);
+	font-size: min(clamp(2.375rem, 3.5vw, 3rem), 1.3rem + 5.5vw);
 	line-height: 1.15;
+	overflow-wrap: anywhere;
+	hyphens: auto;
 }
 .page-frame > header {
 	margin-bottom: 1.5rem;

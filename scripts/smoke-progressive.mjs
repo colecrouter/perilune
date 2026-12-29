@@ -1,4 +1,3 @@
-import { appRequest } from './smoke-remote-helper.mjs';
 import assert from 'node:assert/strict';
 import { request as httpRequest } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -8,6 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium } from 'playwright';
 import { authenticate } from './smoke-auth-helper.mjs';
+import { nativeForm } from './smoke-remote-helper.mjs';
 const directory = await mkdtemp(join(tmpdir(), 'perilune-progressive-'));
 const filename = join(directory, 'printer.sqlite');
 const base = 'http://127.0.0.1:4197';
@@ -17,7 +17,6 @@ let browser,
 try {
 	child = spawn(process.execPath, ['scripts/server.mjs'], {
 		env: {
-			...process.env,
 			HOST: '127.0.0.1',
 			PORT: '4197',
 			PERILUNE_ORIGIN: base,
@@ -57,14 +56,16 @@ try {
 		.locator('form')
 		.filter({ has: page.getByRole('spinbutton', { name: 'Bed target', exact: true }) });
 	await heater.getByRole('spinbutton').fill('55');
-	const original = await heater.locator('input[name="id"]').inputValue();
+	const original = await heater.locator('input[name^="id/"]').inputValue();
 	const payload = await heater.evaluate((form) => Object.fromEntries(new FormData(form)));
+	const target = await heater.evaluate((form) => form.action);
+	const accountId = await heater.locator('input[name^="accountId/"]').inputValue();
 	await heater.getByRole('button', { name: 'Set', exact: true }).click();
 	assert.equal(new URL(page.url()).pathname, `/actions/${original}`);
 	await page.getByRole('link', { name: 'Refresh status' }).click();
 	assert.ok((await page.textContent('body')).includes(original));
-	const replay = await appRequest(native.request, 'POST', base + '/actions', {
-		headers: { Origin: base },
+	const replay = await native.request.post(target, {
+		headers: { Origin: base, Accept: 'text/html' },
 		form: payload,
 		maxRedirects: 0
 	});
@@ -83,11 +84,49 @@ try {
 	};
 	await idle();
 	assert.equal(db.prepare('SELECT count(*) AS n FROM actions WHERE id=?').get(original).n, 1);
-	const csrf = await appRequest(native.request, 'POST', base + '/actions', {
-		headers: { Origin: 'https://evil.example' },
+	const csrf = await native.request.post(target, {
+		headers: { Origin: 'https://evil.example', Accept: 'text/html' },
 		form: payload
 	});
 	assert.equal(csrf.status(), 403);
+	// Rejections keep their HTTP status and explanation. None reaches the action queue.
+	const count = () => db.prepare('SELECT count(*) AS n FROM actions').get().n;
+	const admitted = count();
+	const reject = async (fields, status, text, headers = {}) => {
+		const { path, form } = nativeForm('actions', 'submitActionForm', fields);
+		const response = await native.request.post(base + path, {
+			headers: { Origin: base, Accept: 'text/html', ...headers },
+			form,
+			maxRedirects: 0
+		});
+		assert.equal(response.status(), status);
+		if (text) assert.match(await response.text(), text);
+	};
+	const change = { id: crypto.randomUUID(), intent: 'temperature', heater: 'bed', target: '40' };
+	await reject(change, 403, /Reload this page to confirm the signed-in account/);
+	await reject({ ...change, accountId: 'another' }, 403, /The signed-in account changed/);
+	await reject({ ...change, accountId, target: '' }, 400, /No action was submitted/);
+	await reject({ ...change, accountId }, 403, null, { Origin: 'https://evil.example' });
+	const repeated = nativeForm('actions', 'submitActionForm', { ...change, accountId });
+	const twice = new URLSearchParams(repeated.form);
+	twice.append(Object.keys(repeated.form).at(-1), '45');
+	const duplicate = await native.request.post(base + repeated.path, {
+		headers: {
+			Origin: base,
+			Accept: 'text/html',
+			'Content-Type': 'application/x-www-form-urlencoded'
+		},
+		data: twice.toString()
+	});
+	assert.equal(duplicate.status(), 400);
+	const guest = await browser.newContext();
+	const unsigned = await guest.request.post(base + '/login' + repeated.path.slice(1), {
+		headers: { Origin: base, Accept: 'text/html' },
+		form: repeated.form
+	});
+	assert.equal(unsigned.status(), 401, 'A public page cannot carry an operator form');
+	await guest.close();
+	assert.equal(count(), admitted);
 	await page.goto(base + '/');
 	await page.getByRole('button', { name: 'Pause print', exact: true }).click();
 	assert.ok(new URL(page.url()).pathname.startsWith('/actions/'));
@@ -113,8 +152,8 @@ try {
 	);
 	assert.ok(!(await page.textContent('body')).includes('Reconnecting'));
 	// Upload is fixture setup through the authenticated API; native start still uses the public review form.
-	const uploaded = await appRequest(native.request, 'POST', base + '/api/jobs/upload', {
-		headers: { Origin: base },
+	const uploaded = await native.request.post(base + '/api/jobs/upload', {
+		headers: { Origin: base, Accept: 'text/html' },
 		multipart: {
 			file: {
 				name: 'progressive.gcode',
@@ -159,20 +198,20 @@ try {
 			await gate;
 			await route.fulfill({ response });
 		};
-		await app.route('**/actions', handler);
-		const oldId = await form.locator('[name="id"]').inputValue();
+		await app.route('**/submitActionForm', handler);
+		const oldId = await form.locator('input[name^="id/"]').inputValue();
 		await button.click();
 		await intercepted;
 		await input.fill(edit);
 		release();
 		await app.waitForFunction(
 			(id) =>
-				!Array.from(document.querySelectorAll('input[name="id"]')).some(
+				!Array.from(document.querySelectorAll('input[name^="id/"]')).some(
 					(input) => input.value === id
 				),
 			oldId
 		);
-		await app.unroute('**/actions', handler);
+		await app.unroute('**/submitActionForm', handler);
 		assert.equal(await input.inputValue(), edit, 'Acknowledgement must preserve newer draft');
 	}
 	await input.fill('65');
@@ -218,11 +257,21 @@ try {
 	try {
 		await new Promise((resolve) => setTimeout(resolve, 150));
 		const started = Date.now();
-		const tiny = await appRequest(native.request, 'POST', base + '/actions', {
-			headers: { Origin: base, 'x-sveltekit-action': 'true', Accept: 'application/json' },
-			form: { id: crypto.randomUUID(), intent: 'temperature', heater: 'bed', target: '40' }
+		const id = crypto.randomUUID();
+		const small = nativeForm('actions', 'submitActionForm', {
+			id,
+			accountId,
+			intent: 'temperature',
+			heater: 'bed',
+			target: '40'
 		});
-		assert.equal(tiny.status(), 200, await tiny.text());
+		const tiny = await native.request.post(base + small.path, {
+			headers: { Origin: base, Accept: 'text/html' },
+			form: small.form,
+			maxRedirects: 0
+		});
+		assert.equal(tiny.status(), 303, await tiny.text());
+		assert.equal(tiny.headers().location, `/actions/${id}`);
 		assert.ok(Date.now() - started < 2000, 'Basic action admission must not wait for uploads');
 	} finally {
 		for (const upload of uploads) upload.destroy();
@@ -233,8 +282,7 @@ try {
 	feedbackPage.on('pageerror', (e) => errors.push(e.message));
 	let feedbackPosts = 0;
 	feedbackPage.on('request', (request) => {
-		if (request.method() === 'POST' && new URL(request.url()).pathname === '/actions')
-			feedbackPosts++;
+		if (request.method() === 'POST' && request.url().endsWith('/submitActionForm')) feedbackPosts++;
 	});
 	await feedbackPage.goto(base + '/');
 	await feedbackPage.waitForFunction(
@@ -245,7 +293,7 @@ try {
 	const feedbackForm = feedbackPage
 		.locator('form')
 		.filter({ has: feedbackPage.getByRole('spinbutton', { name: 'Bed target', exact: true }) });
-	await feedbackForm.locator('[name="target"]').fill('45');
+	await feedbackForm.locator('[name^="target/"]').fill('45');
 	await feedbackForm.getByRole('button', { name: 'Set', exact: true }).click();
 	await feedbackPage.waitForFunction(
 		() =>
@@ -299,6 +347,16 @@ try {
 	await meshPage.waitForLoadState('load');
 
 	const retainedPages = [];
+	// Compare the reported values and drafts independently of the freshness
+	// labels. A retained temperature can no longer claim to be actively heating.
+	const readings = (panel) =>
+		panel.locator('.heater').evaluateAll((heaters) =>
+			heaters.map((heater) => ({
+				value: heater.querySelector('.heater-reading strong').textContent,
+				target: heater.querySelector('.heater-reading small:last-child').textContent,
+				draft: heater.querySelector('input[type="number"]').value
+			}))
+		);
 	for (const [path, endpoint, selector] of [
 		['/', 'getDashboard', '.temperature-panel'],
 		['/calibration', 'getPrinter', '.preparation']
@@ -309,13 +367,13 @@ try {
 		await retainedPage.goto(base + path);
 		await retainedPage.evaluate(() => document.fonts.ready);
 		const panel = retainedPage.locator(selector);
-		const content = await panel.textContent();
+		const content = path === '/' ? await readings(panel) : await panel.textContent();
 		const top = await panel.evaluate((node) => node.getBoundingClientRect().top + scrollY);
 		const checks = await panel
 			.locator('input[type=checkbox]')
 			.evaluateAll((nodes) => nodes.map((node) => node.checked));
 
-		let stopDialogText;
+		let stopChoices;
 		if (path === '/calibration') {
 			await retainedPage
 				.getByRole('button', { name: 'Stop current simulation…', exact: true })
@@ -326,9 +384,13 @@ try {
 				await dialog.getByRole('button', { name: 'Stop print', exact: true }).isEnabled(),
 				true
 			);
-			stopDialogText = await dialog.textContent();
+			const nozzle = dialog.getByRole('checkbox', { name: 'Cool down nozzle' });
+			await nozzle.uncheck();
+			stopChoices = await dialog
+				.getByRole('checkbox')
+				.evaluateAll((boxes) => boxes.map((box) => box.checked));
 		}
-		retainedPages.push({ retainedPage, panel, content, top, checks, stopDialogText });
+		retainedPages.push({ retainedPage, panel, content, top, checks, stopChoices });
 	}
 	// Cover the initial live-connection grace deadline as well as hydration.
 	await meshPage.waitForTimeout(11_000);
@@ -346,12 +408,20 @@ try {
 		/reconnecting|retained mesh data is stale/i
 	);
 	await meshPage.close();
-	for (const { retainedPage, panel, content, top, checks, stopDialogText } of retainedPages) {
-		assert.equal(
-			await panel.textContent(),
-			content,
-			'Transport loss preserves retained temperature and calibration text'
-		);
+	for (const { retainedPage, panel, content, top, checks, stopChoices } of retainedPages) {
+		if (Array.isArray(content)) {
+			assert.equal(content.length, 2);
+			assert.deepEqual(await readings(panel), content);
+			assert.deepEqual(await panel.locator('.thermal-state').allTextContents(), [
+				'Last known',
+				'Last known'
+			]);
+			const status = retainedPage.getByRole('region', { name: 'Print status' });
+			await status.getByText('Last known print', { exact: true }).waitFor();
+			await status.getByText('Live updates disconnected').waitFor();
+		} else {
+			assert.equal(await panel.textContent(), content, 'Calibration preparation is retained');
+		}
 		assert.equal(await panel.evaluate((node) => node.getBoundingClientRect().top + scrollY), top);
 		assert.deepEqual(
 			await panel
@@ -360,9 +430,20 @@ try {
 			checks
 		);
 
-		if (stopDialogText !== undefined) {
+		if (stopChoices) {
 			const dialog = retainedPage.getByRole('dialog');
-			assert.equal(await dialog.textContent(), stopDialogText);
+			assert.deepEqual(
+				await dialog.getByRole('checkbox').evaluateAll((boxes) => boxes.map((box) => box.checked)),
+				stopChoices
+			);
+			assert.equal(
+				await dialog.getByText('Waiting for current heater targets.', { exact: true }).count(),
+				2
+			);
+			await dialog
+				.getByRole('status')
+				.filter({ hasText: 'Wait for fresh printer status before stopping the simulation.' })
+				.waitFor();
 			assert.equal(
 				await dialog.getByRole('button', { name: 'Stop print', exact: true }).isDisabled(),
 				true,
@@ -372,15 +453,14 @@ try {
 		await retainedPage.close();
 	}
 
-	assert.equal(await app.locator('.connection-status').textContent(), serverConnectionStatus);
-	assert.equal(
-		await app.locator('.connection-details summary').textContent(),
-		serverConnectionSummary
-	);
+	assert.equal(serverConnectionStatus.trim(), 'Connected');
+	assert.match(serverConnectionSummary, /Connected/);
+	assert.equal((await app.locator('.connection-status').textContent()).trim(), 'Reconnecting');
+	assert.match(await app.locator('.connection-details summary').textContent(), /Reconnecting/);
 	assert.equal(
 		await app.getByRole('button', { name: 'Cool down nozzle & bed', exact: true }).isDisabled(),
 		true,
-		'Browser stream loss gates cooldown without changing status text'
+		'Browser stream loss gates cooldown and labels retained values'
 	);
 
 	assert.ok(!(await app.textContent('body')).includes('Reconnecting to Perilune'));
@@ -399,7 +479,7 @@ try {
 	assert.deepEqual(errors, []);
 
 	db.prepare('UPDATE user SET authVersion=authVersion+1').run();
-	const invalid = await appRequest(native.request, 'GET', base + '/', { maxRedirects: 0 });
+	const invalid = await native.request.get(base + '/', { maxRedirects: 0 });
 	assert.ok(
 		[401, 403, 303].includes(invalid.status()),
 		`Invalidated session received ${invalid.status()}`

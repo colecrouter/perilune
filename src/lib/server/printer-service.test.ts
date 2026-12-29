@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { Effect, Layer, ManagedRuntime, SubscriptionRef } from 'effect';
+import { Effect, Exit, Layer, ManagedRuntime, SubscriptionRef } from 'effect';
 import { ConnectionError, SqlError } from 'effect/sql/SqlError';
 import * as SqliteClient from '@effect/sql-sqlite-node/SqliteClient';
 import { ActionStore, ActionStoreLive } from './action-store.js';
@@ -38,6 +38,39 @@ async function create(
 }
 
 describe('process-owned action service', () => {
+	it('publishes a durable admission when the request aborts immediately after insertion', async () => {
+		const inserted = Promise.withResolvers<void>();
+		const release = Promise.withResolvers<void>();
+		const { runtime, service, store, snapshot } = await create(':memory:', (actual) => ({
+			...actual,
+			insert: (...args) =>
+				Effect.gen(function* () {
+					yield* actual.insert(...args);
+					inserted.resolve();
+					yield* Effect.promise(() => release.promise);
+				})
+		}));
+		await runtime.runPromise(service.setConnection(false));
+		const request = { id: randomUUID(), command: { type: 'pause' as const } };
+		const controller = new AbortController();
+		const submission = runtime.runPromiseExit(service.submit(request), {
+			signal: controller.signal
+		});
+		await inserted.promise;
+		controller.abort();
+		release.resolve();
+		expect(Exit.hasInterrupts(await submission)).toBe(true);
+
+		const receipt = (await runtime.runPromise(store.find(request.id)))?.action;
+		expect(receipt?.status).toBe('queued');
+		expect((await snapshot()).actions).toEqual([receipt]);
+		expect(await runtime.runPromise(service.submit(request))).toEqual(receipt);
+		expect((await snapshot()).actions).toHaveLength(1);
+		await runtime.runPromise(service.setConnection(true));
+		await expect.poll(async () => (await snapshot()).actions[0]?.status).toBe('completed');
+		expect((await runtime.runPromise(store.find(request.id)))?.action.status).toBe('completed');
+		expect((await snapshot()).job.state).toBe('paused');
+	});
 	it('deduplicates simultaneous retries and rejects conflicting reuse', async () => {
 		const { runtime, service, snapshot } = await create();
 		const request = { id: randomUUID(), command: { type: 'pause' as const } };

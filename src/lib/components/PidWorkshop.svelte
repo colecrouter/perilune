@@ -11,9 +11,15 @@
 	import SafetyButton from './SafetyButton.svelte';
 	let {
 		snapshot,
+		accountId,
 		connected = true,
 		role = 'viewer'
-	}: { snapshot: PrinterSnapshot; connected?: boolean; role?: string } = $props();
+	}: {
+		snapshot: PrinterSnapshot;
+		accountId: string;
+		connected?: boolean;
+		role?: string;
+	} = $props();
 	let heater = $state<'nozzle' | 'bed'>('nozzle');
 	let targets = $state({ nozzle: 200, bed: 60 });
 	let attended = $state(false);
@@ -136,6 +142,7 @@
 				</p>{/if}
 		</details>
 		<ActionForm
+			{accountId}
 			fields={{ intent: 'pidCalibrate' }}
 			receipts={snapshot.actions}
 			onAccepted={() => {
@@ -143,17 +150,17 @@
 				followResult = true;
 			}}
 		>
-			{#snippet children({ pending, uncertain })}
+			{#snippet children({ pending, uncertain, name })}
 				<div class="preparation-fields">
 					<label
-						>Heater<select name="heater" bind:value={heater} disabled={pending || running}
+						>Heater<select name={name('heater')} bind:value={heater} disabled={pending || running}
 							><option value="nozzle">Nozzle</option><option value="bed">Bed</option></select
 						></label
 					>
 					<label
 						>Calibration target (°C)<input
 							type="number"
-							name="target"
+							name={name('target')}
 							min="30"
 							max={Math.min(300, (snapshot.pidTelemetry?.limits[heater]?.max ?? 310) - 10)}
 							step="1"
@@ -166,7 +173,7 @@
 				<label class="confirmation"
 					><input
 						type="checkbox"
-						name="confirmed"
+						name={name('confirmed')}
 						value="true"
 						bind:checked={attended}
 						required

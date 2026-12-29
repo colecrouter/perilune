@@ -8,6 +8,6 @@
 			}
 		]
 	},
-	"include": ["src", "vite.config.ts"],
+	"include": ["src", "stories", ".storybook", "vite.config.ts"],
 	"exclude": ["src/service-worker"]
 }

@@ -112,7 +112,7 @@ export const ActionStoreLive = Layer.effect(
 		return {
 			closeUnaccepted: (id, actorId) =>
 				Effect.gen(function* () {
-					yield* sql`INSERT INTO actions(id,payload,label,status,created_at,message,actor_id) VALUES(${id},'{}','Print submission','failed',${Date.now()},'No accepted action was found. This request ID is closed; a late submission cannot run.',${actorId}) ON CONFLICT(id) DO NOTHING`;
+					yield* sql`INSERT INTO actions(id,payload,label,status,created_at,message,actor_id) VALUES(${id},'{}','Printer request','failed',${Date.now()},'The command was never accepted. A late request can no longer run.',${actorId}) ON CONFLICT(id) DO NOTHING`;
 					const rows = yield* sql<StoredAction>`SELECT * FROM actions WHERE id=${id}`;
 					return rows[0]?.actor_id === actorId ? fromRow(rows[0]) : null;
 				}),

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import FeedbackRegion from './FeedbackRegion.svelte';
+	import type { ConfigApplication } from '#lib/domain/config-application.js';
 	import { configFileIndex, configMacros, configRevision } from '#lib/domain/config-browser.js';
 	import type { ConfigSources } from '#lib/domain/config-sources.js';
 	import { untrack, onMount } from 'svelte';
@@ -36,6 +36,7 @@
 		onSave,
 		onBackup,
 		onDirty,
+		application = null,
 		applicationEnabled = false,
 		onApply,
 		onResolveSources,
@@ -48,6 +49,7 @@
 		onSave: (request: ConfigSave) => Promise<ConfigSaved>;
 		onBackup: (path: string, id: string) => Promise<string>;
 		onDirty?: (dirty: boolean) => void;
+		application?: ConfigApplication | null;
 		applicationEnabled?: boolean;
 		onApply?: (
 			request: ConfigSave & { sources?: { root: string; fingerprint: string } }
@@ -61,6 +63,7 @@
 		text: string;
 		latest: ConfigDocument;
 		sources?: { root: string; fingerprint: string };
+		reconciling?: string;
 	}
 	const initial = untrack(() => source);
 	const editorSessions = new EditorSessions();
@@ -135,15 +138,19 @@
 	let modes = $state<Record<string, 'guided' | 'raw'>>({});
 	let fileQuery = $state('');
 	let fileBrowserOpen = $state(false);
+	let saveHelpOpen = $state(false);
 	let settingQuery = $state('');
 	let jump = $state<{ line: number; token: number } | null>(null);
 	const fileIndex = $derived(configFileIndex(files, fileQuery));
+	const sourcePath = $derived(source.path);
 	const revisionOf = $derived(configRevision(source.path, files));
 	let busy = $state(false),
 		failure = $state(''),
 		notice = $state(''),
 		invalidField = $state(false);
 	let restartConfirmed = $state(false);
+	let focusRecovery = false;
+	let submitted: ConfigSave | undefined;
 	let reviewOpen = $state(false),
 		reviewed = $state<{
 			request: ConfigSave & { sources?: { root: string; fingerprint: string } };
@@ -172,6 +179,24 @@
 	const dirty = $derived(Boolean(current && current.text !== current.base.text));
 	const anyDirty = $derived(Object.values(drafts).some((d) => d.text !== d.base.text));
 	const conflict = $derived(Boolean(current && current.latest.version !== current.base.version));
+	const applyAvailable = $derived(source.source === 'moonraker' && applicationEnabled && !!onApply);
+	const reviewIsCurrent = $derived(
+		!!reviewed &&
+			!conflict &&
+			reviewed.request.path === sourcePath &&
+			reviewed.request.expectedVersion === current?.base.version &&
+			reviewed.request.text === current?.text
+	);
+	const startupFailed = $derived(
+		source.source === 'moonraker' &&
+			application?.path === source.path &&
+			application.mode !== 'discard' &&
+			application.phase === 'error' &&
+			application.writeVerified &&
+			!!application.diagnostic &&
+			!dirty &&
+			!conflict
+	);
 	const difference = $derived(
 		reviewed ? configDiff(reviewed.base.text, reviewed.request.text) : null
 	);
@@ -180,12 +205,15 @@
 	);
 	$effect(() => {
 		const doc = source;
-		if (!modes[doc.path]) modes[doc.path] = configFields(doc.text).length ? 'guided' : 'raw';
-		if (!drafts[doc.path]) drafts[doc.path] = { base: doc, text: doc.text, latest: doc };
-		else drafts[doc.path].latest = doc;
+		// Only an incoming document can supersede the last file read. Editor mode changes cannot.
+		untrack(() => {
+			if (!modes[doc.path]) modes[doc.path] = configFields(doc.text).length ? 'guided' : 'raw';
+			if (!drafts[doc.path]) drafts[doc.path] = { base: doc, text: doc.text, latest: doc };
+			else drafts[doc.path].latest = doc;
+		});
 	});
 	$effect(() => {
-		const path = source.path;
+		const path = sourcePath;
 		untrack(() => {
 			jump = null;
 			failure = '';
@@ -210,8 +238,10 @@
 		if (revisionOf) {
 			reviewOpen = false;
 			confirmed = false;
-			restartConfirmed = false;
 		}
+	});
+	$effect(() => {
+		if (!reviewOpen || !applyAvailable || !reviewIsCurrent) restartConfirmed = false;
 	});
 
 	function addFromReference(change: {
@@ -330,18 +360,58 @@
 			failure = cause instanceof Error ? cause.message : 'Check the draft.';
 		}
 	}
+	// A restore may finish after a reload or after the owner started a new draft.
+	// Only replace clean text. Rebase our own reviewed edit when the file matches it exactly.
+	export async function reconcileSavedFile(record: ConfigApplication) {
+		const draft = drafts[record.path];
+		if (!draft || draft.base.source !== 'moonraker') return;
+		const prior = draft.latest;
+		draft.reconciling = record.id;
+		try {
+			const latest = await onRead(record.path);
+			if (draft.latest !== prior || draft.reconciling !== record.id) return;
+			const matchesSubmission = submitted?.id === record.id && latest.text === submitted.text;
+			draft.latest = latest;
+			const clean = draft.text === draft.base.text;
+			if (matchesSubmission || clean) {
+				if (clean && draft.text !== latest.text) {
+					draft.text = latest.text;
+					resetHistory(record.path);
+				}
+				draft.base = latest;
+				if (draft.text === latest.text) draft.sources = undefined;
+			}
+			if (source.path === record.path) notice = '';
+		} catch {
+			if (source.path === record.path && draft.reconciling === record.id)
+				failure = 'Could not refresh the editor. Check the saved version before editing again.';
+		}
+	}
+
 	async function apply() {
 		if (revisionOf) {
 			failure = 'Saved revisions are read-only. Open the current file to make changes.';
 			return;
 		}
-		if (!reviewed || !confirmed || !restartConfirmed || busy || !onApply) return;
+		if (
+			!reviewOpen ||
+			!applyAvailable ||
+			!reviewIsCurrent ||
+			!reviewed ||
+			!confirmed ||
+			!restartConfirmed ||
+			busy ||
+			!onApply
+		)
+			return;
 		busy = true;
 		failure = '';
 		try {
-			await onApply(reviewed.request);
-			notice =
-				'Reviewed operation submitted. Follow configuration recovery for the result; file save is not startup verification.';
+			const request = reviewed.request;
+			await onApply(request);
+			submitted = request;
+			focusRecovery = true;
+			notice = '';
 			reviewOpen = false;
 		} catch (cause) {
 			failure =
@@ -429,7 +499,34 @@
 	}
 </script>
 
+{#snippet draftActions(sticky: boolean)}
+	<footer aria-label="Draft actions" class:sticky>
+		<details class="save-help" bind:open={saveHelpOpen}>
+			<summary>{dirty ? 'Unsaved changes' : 'No changes'} · save details</summary>
+			<p class="muted small">
+				{revisionOf
+					? 'Saved revisions are read-only. Export or copy changes into the current file for review.'
+					: source.source === 'simulator'
+						? 'Saving creates a backup and changes the simulator file only. It does not apply or restart the printer.'
+						: applicationEnabled
+							? 'Reviewed application writes this file and restarts Klipper. A previous-file snapshot is kept for recovery. Syntax and hardware compatibility are not guaranteed.'
+							: 'Drafts stay in this tab until exported. No live file is written.'}
+			</p>
+		</details>
+		<div class="toolbar">
+			<button disabled={busy || !mounted || !!revisionOf || !dirty} onclick={discard}
+				>Discard draft…</button
+			><button
+				class="primary"
+				disabled={busy || !!revisionOf || !dirty || invalidField || conflict}
+				onclick={review}>Review changes…</button
+			>
+		</div>
+	</footer>
+{/snippet}
+
 <svelte:window
+	onoffline={() => (restartConfirmed = false)}
 	onbeforeunload={(event) => {
 		if (anyDirty) {
 			event.preventDefault();
@@ -508,14 +605,11 @@
 						<p class="eyebrow">
 							{source.source === 'simulator'
 								? 'Simulator workspace'
-								: 'Live file · draft and export'}
+								: applicationEnabled
+									? 'Live configuration'
+									: 'Live file · draft and export'}
 						</p>
 						<h2>{source.path}</h2>
-						<p class="muted">
-							{dirty ? 'Unsaved draft' : 'Matches your opened revision'}{conflict
-								? ' · newer saved version available'
-								: ''}
-						</p>
 					</div>
 					<div class="toolbar">
 						<button disabled={busy || !mounted} onclick={() => refresh()}
@@ -531,17 +625,23 @@
 						>. Opening it does not restore or activate it. Export or copy the changes you need into
 						the current file for review.
 					</p>{:else if source.source === 'moonraker' && !applicationEnabled}<p class="notice">
-						Live file edits remain local drafts. Export for review; printer writes are disabled on
-						this server.
+						Keep editing or export your draft. Applying changes is currently unavailable.
 					</p>{/if}
-				<FeedbackRegion active={!!failure || !!notice} label="Configuration feedback">
-					{#if failure}<p class="notice error" role="alert">{failure}</p>{/if}{#if notice}<p
-							class="notice"
-							role="status"
-						>
-							{notice}
-						</p>{/if}</FeedbackRegion
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex (Long errors remain keyboard scrollable.) -->
+				<div
+					class="draft-status"
+					role="region"
+					aria-label="Configuration feedback"
+					tabindex={failure || notice ? 0 : undefined}
 				>
+					{#if failure}<p class="error" role="alert">{failure}</p>
+					{:else if notice}<p role="status">{notice}</p>
+					{:else}<p class="muted">
+							{dirty ? 'Unsaved draft' : 'Matches your opened revision'}{conflict
+								? ' · newer saved version available'
+								: ''}
+						</p>{/if}
+				</div>
 				{#if conflict}<section class="conflict">
 						<h3>A newer saved file exists</h3>
 						<p>
@@ -556,29 +656,7 @@
 							>Load current saved version…</button
 						>
 					</section>{/if}
-				<footer aria-label="Draft actions">
-					<details class="save-help">
-						<summary>{dirty ? 'Unsaved changes' : 'No changes'} · save details</summary>
-						<p class="muted small">
-							{revisionOf
-								? 'Saved revisions are read-only. Export or copy changes into the current file for review.'
-								: source.source === 'simulator'
-									? 'Saving creates a backup and changes the simulator file only. It does not apply or restart the printer.'
-									: applicationEnabled
-										? 'Reviewed application writes this file and restarts Klipper. A previous-file snapshot is kept for recovery. Syntax and hardware compatibility are not guaranteed.'
-										: 'Drafts stay in this tab until exported. No live file is written.'}
-						</p>
-					</details>
-					<div class="toolbar">
-						<button disabled={busy || !mounted || !!revisionOf || !dirty} onclick={discard}
-							>Discard draft…</button
-						><button
-							class="primary"
-							disabled={busy || !!revisionOf || !dirty || invalidField || conflict}
-							onclick={review}>Review changes…</button
-						>
-					</div>
-				</footer>
+				{#if mode === 'guided'}{@render draftActions(true)}{/if}
 				<div class="mode-switch" role="group" aria-label="Editor mode">
 					<button
 						disabled={!mounted || !fields.length || !!revisionOf}
@@ -633,7 +711,7 @@
 						>Find a setting<input
 							type="search"
 							bind:value={settingQuery}
-							placeholder="Name, section or setting key"
+							placeholder="Name, section or key"
 						/></label
 					>
 					{#if !visibleFields.length}<p role="status">
@@ -711,6 +789,7 @@
 					{#if historyWarning}<p class="notice" role="status">{historyWarning}</p>{/if}
 					{#key source.path}<ConfigurationSource
 							value={parts.editable}
+							{startupFailed}
 							{jump}
 							{reference}
 							{workspace}
@@ -727,6 +806,7 @@
 							disabled={busy || !mounted || !!revisionOf}
 							onChange={rawEdit}
 						/>{/key}{/if}
+				{#if mode === 'raw'}{@render draftActions(false)}{/if}
 				{#if otherProblems.length}<details class="workspace-problems" open>
 						<summary>Problems in other checked drafts ({otherProblems.length})</summary>
 						<p class="muted small">Only previously checked, unchanged loaded drafts are listed.</p>
@@ -781,12 +861,22 @@
 </div>
 <Dialog.Root bind:open={reviewOpen}
 	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content config-review"
+		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content
+			class="dialog-content config-review"
+			onCloseAutoFocus={(event) => {
+				if (!focusRecovery) return;
+				focusRecovery = false;
+				const target = document.getElementById('configuration-recovery');
+				if (!target) return;
+				event.preventDefault();
+				target.focus({ preventScroll: true });
+				target.scrollIntoView({ block: 'start' });
+			}}
 			><Dialog.Title class="dialog-title">Review {reviewed?.request.path}</Dialog.Title
 			><Dialog.Description
 				>{source.source === 'simulator'
 					? 'Save the simulator file with an automatic backup. Running printer settings and hardware are unchanged.'
-					: applicationEnabled
+					: applyAvailable
 						? 'Apply this one file and restart Klipper. A recovery snapshot is stored first. Includes and Jinja syntax are not fully validated. Unsaved runtime calibration may be lost. Other clients must not edit or operate the printer during this operation.'
 						: 'Review this draft before exporting. No live printer file will be written.'}</Dialog.Description
 			>{#if difference}<p class="muted">
@@ -809,9 +899,12 @@
 					</p>{/if}{/if}<label class="confirmation"
 				><input type="checkbox" bind:checked={confirmed} />I reviewed the source changes.</label
 			>
-			{#if applicationEnabled && source.source === 'moonraker'}<label class="confirmation"
-					><input type="checkbox" bind:checked={restartConfirmed} />Restart Klipper after saving.
-					Unsaved runtime calibration may be lost.</label
+			{#if applyAvailable}<label class="confirmation"
+					><input
+						type="checkbox"
+						bind:checked={restartConfirmed}
+						disabled={!reviewIsCurrent}
+					/>Restart Klipper after saving. Unsaved runtime calibration may be lost.</label
 				>{/if}
 			<div class="toolbar">
 				<Dialog.Close class="button secondary" disabled={busy || !mounted}
@@ -821,17 +914,13 @@
 					disabled={busy ||
 						!!revisionOf ||
 						!confirmed ||
-						(applicationEnabled && source.source === 'moonraker' && !restartConfirmed)}
-					onclick={source.source === 'simulator'
-						? save
-						: applicationEnabled
-							? apply
-							: exportReviewed}
+						(applyAvailable && (!reviewIsCurrent || !restartConfirmed))}
+					onclick={source.source === 'simulator' ? save : applyAvailable ? apply : exportReviewed}
 					>{busy
 						? 'Saving…'
 						: source.source === 'simulator'
 							? 'Save simulator file'
-							: applicationEnabled
+							: applyAvailable
 								? 'Apply and restart Klipper'
 								: 'Export reviewed draft'}</button
 				>
@@ -956,8 +1045,16 @@
 	}
 	.editor-column {
 		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		container-type: inline-size;
 		gap: 1.25rem;
 		min-width: 0;
+	}
+	.draft-status {
+		height: 2.8rem;
+		font-size: 0.875rem;
+		overflow-y: auto;
+		overflow-wrap: anywhere;
 	}
 	.file-heading {
 		display: flex;
@@ -981,11 +1078,14 @@
 	}
 	.toolbar {
 		display: flex;
+		max-width: 100%;
 		flex-wrap: wrap;
 		gap: 0.6rem;
 		align-items: center;
 	}
 	button {
+		max-width: 100%;
+		overflow-wrap: anywhere;
 		font: inherit;
 		font-size: 0.85rem;
 		font-weight: 600;
@@ -1142,10 +1242,12 @@
 		font-size: 0.85rem;
 		margin: 0.8rem 0;
 	}
-	footer {
+	footer.sticky {
 		position: sticky;
 		top: 0;
 		z-index: 2;
+	}
+	footer {
 		background: var(--surface);
 		border-block: 1px solid var(--border);
 		padding: 0.65rem 0;
@@ -1266,7 +1368,10 @@
 	}
 	@media (max-width: 600px) {
 		.panel {
-			padding: 1rem;
+			padding: min(1rem, 16px);
+		}
+		.upstream-reference {
+			padding-inline: min(1rem, 16px);
 		}
 		.setting {
 			grid-template-columns: 1fr;
@@ -1286,12 +1391,19 @@
 		}
 		.mode-switch {
 			display: flex;
+			flex-wrap: wrap;
 		}
 		.mode-switch button {
-			flex: 1;
+			flex: 1 1 6rem;
 		}
 		.file-heading h2 {
 			font-size: 1.6rem;
+		}
+	}
+	/* With enlarged text the action bar can cover most of the editor. */
+	@container (max-width: 16rem) {
+		footer.sticky {
+			position: static;
 		}
 	}
 </style>

@@ -1,4 +1,4 @@
-import { appRequest, remoteEndpoint } from './smoke-remote-helper.mjs';
+import { remoteQuery, remoteCommand, remoteEndpoint } from './smoke-remote-helper.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
@@ -13,7 +13,6 @@ const directory = await mkdtemp(join(tmpdir(), 'perilune-auth-smoke-'));
 const filename = join(directory, 'state.sqlite');
 const base = 'http://localhost:4184';
 const env = {
-	...process.env,
 	HOST: '127.0.0.1',
 	PORT: '4184',
 	PERILUNE_ORIGIN: base,
@@ -136,12 +135,11 @@ try {
 	);
 	await page.getByRole('button', { name: 'Reset demo', exact: true }).click();
 	const command = await commandRequest;
-	const invite = await appRequest(owner.request, 'POST', `${base}/api/account/invite`, {
-		headers: { Origin: base },
-		data: { role: 'viewer' }
+	const invite = await remoteCommand(owner.request, base, 'account', 'inviteAccount', {
+		role: 'viewer'
 	});
-	assert.equal(invite.status(), 200);
-	const { url } = await invite.json();
+	assert.equal(invite.status, 200);
+	const { url } = invite.value;
 	const viewer = await browser.newContext();
 	const viewerPage = await viewer.newPage();
 	await viewerPage.goto(url);
@@ -161,7 +159,7 @@ try {
 		await viewerPage.getByRole('button', { name: 'Pause print', exact: true }).count(),
 		0
 	);
-	const replay = await appRequest(viewer.request, 'POST', command.url(), {
+	const replay = await viewer.request.post(command.url(), {
 		headers: { Origin: base, 'Content-Type': command.headers()['content-type'] },
 		data: command.postData()
 	});
@@ -173,21 +171,21 @@ try {
 		'Viewer cannot bypass controls through the remote command protocol'
 	);
 	assert.equal(
-		(
-			await appRequest(viewer.request, 'POST', `${base}/api/account/invite`, {
-				headers: { Origin: base },
-				data: { role: 'owner' }
-			})
-		).status(),
+		(await remoteCommand(viewer.request, base, 'account', 'inviteAccount', { role: 'owner' }))
+			.status,
 		403
 	);
 	assert.equal(
 		(
-			await appRequest(owner.request, 'POST', `${base}/api/account/invite`, {
-				headers: { Origin: 'https://evil.example' },
-				data: { role: 'owner' }
-			})
-		).status(),
+			await remoteCommand(
+				owner.request,
+				base,
+				'account',
+				'inviteAccount',
+				{ role: 'owner' },
+				{ headers: { Origin: 'https://evil.example' } }
+			)
+		).status,
 		403
 	);
 	// Account mutations use remote commands with the same authorization/CSRF boundary.
@@ -204,7 +202,7 @@ try {
 	await accountPage.getByRole('button', { name: 'Create invitation', exact: true }).click();
 	const inviteCommand = await inviteCommandRequest;
 	await accountPage.getByText('Invitation ready to share.', { exact: true }).waitFor();
-	const forbiddenInvite = await appRequest(viewer.request, 'POST', inviteCommand.url(), {
+	const forbiddenInvite = await viewer.request.post(inviteCommand.url(), {
 		headers: { Origin: base, 'Content-Type': inviteCommand.headers()['content-type'] },
 		data: inviteCommand.postData()
 	});
@@ -213,7 +211,7 @@ try {
 	assert.equal(forbiddenResult.error.status, 403);
 	assert.equal(
 		(
-			await appRequest(owner.request, 'POST', inviteCommand.url(), {
+			await owner.request.post(inviteCommand.url(), {
 				headers: {
 					Origin: 'https://evil.example',
 					'Content-Type': inviteCommand.headers()['content-type']
@@ -224,18 +222,10 @@ try {
 		403
 	);
 	await accountPage.close();
-	const accounts = await (
-		await appRequest(owner.request, 'GET', `${base}/api/account/manage`)
-	).json();
+	const accounts = (await remoteQuery(owner.request, base, 'account', 'getAccess')).value;
 	const target = accounts.accounts.find((account) => account.email === 'viewer@example.test');
-	await appRequest(owner.request, 'POST', `${base}/api/account/revoke-account`, {
-		headers: { Origin: base },
-		data: { id: target.id }
-	});
-	assert.equal(
-		(await appRequest(viewer.request, 'GET', `${base}/api/account/manage`)).status(),
-		401
-	);
+	await remoteCommand(owner.request, base, 'account', 'revokeAccount', target.id);
+	assert.equal((await remoteQuery(viewer.request, base, 'account', 'getAccess')).status, 401);
 	await page.goto(`${base}/account`);
 	await mkdir('test-results', { recursive: true });
 	await page.screenshot({ path: 'test-results/auth-account.png', fullPage: true });
@@ -271,11 +261,8 @@ try {
 		if (i > 100 || server.exitCode !== null) throw new Error('Recovered server failed to start.');
 		await new Promise((resolve) => setTimeout(resolve, 100));
 	}
-	assert.equal(
-		(await appRequest(owner.request, 'GET', `${base}/api/account/manage`)).status(),
-		401
-	);
-	const bad = await appRequest(owner.request, 'POST', `${base}/api/auth/sign-in/email`, {
+	assert.equal((await remoteQuery(owner.request, base, 'account', 'getAccess')).status, 401);
+	const bad = await owner.request.post(`${base}/api/auth/sign-in/email`, {
 		headers: { Origin: base },
 		data: { email: 'owner@example.test', password: 'fixture-owner-password' }
 	});
@@ -308,7 +295,7 @@ try {
 	await page.screenshot({ path: 'test-results/auth-login-mobile-dark.png', fullPage: true });
 	let throttled;
 	for (let i = 0; i < 4; i++)
-		throttled = await appRequest(owner.request, 'POST', `${base}/api/auth/sign-in/email`, {
+		throttled = await owner.request.post(`${base}/api/auth/sign-in/email`, {
 			headers: {
 				Origin: base,
 				'X-Forwarded-For': `192.0.2.${i + 1}`,

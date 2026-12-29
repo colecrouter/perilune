@@ -1,5 +1,4 @@
-import { requireIdentity } from '#lib/server/auth/index.js';
-export const load = (event) => {
-	requireIdentity(event, 'owner');
-	return {};
-};
+import { Owner } from '#lib/server/scopes.js';
+import { Effect } from 'effect';
+
+export const load = Owner.handler(() => Effect.succeed({}));

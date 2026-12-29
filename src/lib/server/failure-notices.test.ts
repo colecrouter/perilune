@@ -8,7 +8,7 @@ import {
 	type ActionRecord
 } from '#lib/domain/printer.js';
 import { migrate } from './migrations.js';
-import { failureNotices, acknowledgeFailures } from './failure-notices.js';
+import { failureNotices, acknowledgeFailures, printerView } from './failure-notices.js';
 const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
 	for (const close of cleanups.splice(0)) await close();
@@ -109,4 +109,26 @@ it('acknowledges a full combined ordinary/safety list and keeps other accounts i
 	await f.runtime.runPromise(acknowledgeFailures(f.snapshot, 'owner', ids));
 	expect(await f.read()).toEqual([]);
 	expect(f.snapshot.safety.actions.every((a) => a.status === 'failed')).toBe(true);
+});
+
+it('personalizes operator views and withholds receipts from every other role', async () => {
+	const f = await fixture();
+	const own = await f.insert('home', '', 'failed', 'operator');
+	const other = await f.insert('home', '', 'failed', 'owner');
+	const view = (id: string, role: string) =>
+		f.runtime.runPromise(printerView(f.snapshot, { id, role }));
+	for (const [role, receipt] of [
+		['operator', own],
+		['owner', other]
+	] as const) {
+		const shown = await view(role, role);
+		expect(shown.actions).toEqual(f.snapshot.actions);
+		expect(shown.failureNotices).toEqual([{ ...receipt, path: '/actions' }]);
+	}
+	// A demoted operator keeps the same account ID.
+	for (const role of ['viewer', 'unrecognized']) {
+		const shown = await view('operator', role);
+		expect(shown).toMatchObject({ actions: [], failureNotices: [] });
+		expect(JSON.stringify(shown)).not.toContain(own.id);
+	}
 });

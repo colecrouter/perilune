@@ -40,7 +40,7 @@
 	{/if}
 {:else if workflow === 'extrusion' && extrusion}
 	{#if ['extruding', 'feeding'].includes(extrusion.stage) && snapshot.mode === 'moonraker'}<p>
-			Filament movement in progress. Waiting for the printer’s acknowledgement.
+			Wait for filament movement to finish before continuing.
 		</p>
 	{:else if ['extruding', 'feeding'].includes(extrusion.stage)}<p>
 			Filament movement · {extrusion.completed} of {Math.abs(extrusion.distance)} mm reported

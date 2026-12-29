@@ -15,10 +15,45 @@ export default defineConfig({
 			'src/lib/server/reference/COPYING'
 		]
 	},
-	lint: { options: { typeAware: true, typeCheck: false } },
+	lint: {
+		options: { typeAware: true, typeCheck: false },
+		overrides: [
+			{
+				files: ['src/routes/**/*.ts', 'src/lib/server/**/*.ts'],
+				rules: {
+					'no-restricted-imports': [
+						'error',
+						{
+							patterns: [
+								{
+									regex: '(^|/)runtime(\\.[cm]?[jt]s)?$',
+									message: 'Use a named executor from server/scopes and request its capabilities.'
+								},
+								{
+									regex: '(^|/)auth/index(\\.[cm]?[jt]s)?$',
+									allowImportNames: ['sameOrigin', 'installationOrigin', 'mailEnabled'],
+									message: 'Use server/authority for the current request.'
+								}
+							]
+						}
+					]
+				}
+			},
+			{
+				// The composition root binds the auth service to the named request executors.
+				files: ['src/lib/server/scopes.ts'],
+				rules: { 'no-restricted-imports': 'off' }
+			}
+		]
+	},
 	plugins: lazyPlugins(() => [
 		sveltekit({
 			adapter: adapter(),
+			// Kit can receive unmatched requests from a browser component test.
+			// Never load the installation, its database or printer workers there.
+			...(process.env.VITEST === 'true'
+				? { files: { hooks: { server: 'src/testing/hooks.server' } } }
+				: {}),
 			experimental: { remoteFunctions: true },
 			compilerOptions: { experimental: { async: true } },
 			inspector: true

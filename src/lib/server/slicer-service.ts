@@ -38,9 +38,10 @@ export const SlicerServiceLive = Layer.effect(
 						return Effect.fail(reject(429, 'Too many print requests. Check Jobs before retrying.'));
 					waiting++;
 					return Effect.gen(function* () {
-						const key = yield* jobs.printKey(token);
+						const key = yield* jobs.authenticateKey(token);
 						if (!key) return yield* Effect.fail(reject(401, 'Invalid or expired slicer key.'));
-						if (!key.canPrint)
+						const authorized = key.print;
+						if (!authorized)
 							return yield* Effect.fail(
 								reject(
 									403,
@@ -86,7 +87,7 @@ export const SlicerServiceLive = Layer.effect(
 									id: key.owner,
 									name: 'Slicer',
 									role: 'operator',
-									authorized: key.authorized
+									authorized
 								};
 								return yield* (
 									snapshot.mode === 'moonraker'

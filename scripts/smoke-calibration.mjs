@@ -1,4 +1,4 @@
-import { appRequest } from './smoke-remote-helper.mjs';
+import { remoteArgument, remoteCommand } from './smoke-remote-helper.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
@@ -10,7 +10,6 @@ const directory = await mkdtemp(join(tmpdir(), 'perilune-calibration-smoke-'));
 const base = 'http://127.0.0.1:4186';
 const server = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: '4186',
 		PERILUNE_ORIGIN: base,
@@ -44,12 +43,11 @@ try {
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	const enroll = async (role) => {
-		const invitation = await appRequest(context.request, 'POST', base + '/api/account/invite', {
-			headers: { Origin: base },
-			data: { role }
+		const invitation = await remoteCommand(context.request, base, 'account', 'inviteAccount', {
+			role
 		});
-		assert.equal(invitation.status(), 200);
-		const { url } = await invitation.json();
+		assert.equal(invitation.status, 200);
+		const { url } = invitation.value;
 		const account = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 		const user = {
 			token: new URL(url).hash.slice(1),
@@ -57,14 +55,14 @@ try {
 			email: `${role}@example.test`,
 			password: `fixture-${role}-password`
 		};
-		const result = await appRequest(account.request, 'POST', base + '/api/account/enroll', {
-			headers: { Origin: base },
-			data: user
+		const result = await remoteCommand(account.request, base, 'access', 'accountEntry', {
+			operation: 'enroll',
+			...user
 		});
-		assert.equal(result.status(), 200);
+		assert.equal(result.status, 200);
 		assert.equal(
 			(
-				await appRequest(account.request, 'POST', base + '/api/auth/sign-in/email', {
+				await account.request.post(base + '/api/auth/sign-in/email', {
 					headers: { Origin: base },
 					data: { email: user.email, password: user.password }
 				})
@@ -85,7 +83,7 @@ try {
 	const adjust = async (tab, expected) => {
 		await tab.getByRole('button', { name: 'Z − · closer', exact: true }).click();
 		await tab.waitForFunction(
-			(value) => document.querySelector('.clearance strong')?.textContent === value,
+			(value) => document.querySelector('.candidate strong')?.textContent === value,
 			expected
 		);
 	};
@@ -157,17 +155,28 @@ try {
 	const request = await requestPromise;
 	const headers = { Origin: base, 'Content-Type': request.headers()['content-type'] };
 	const otherRejection = await (
-		await appRequest(operator.request, 'POST', request.url(), { headers, data: request.postData() })
+		await operator.request.post(request.url(), { headers, data: request.postData() })
 	).json();
 	assert.equal(otherRejection.type, 'error');
-	assert.equal(otherRejection.error.status, 409);
+	assert.equal(otherRejection.error.status, 403, 'A stale page cannot change operators');
+	const session = await (await operator.request.get(base + '/api/auth/get-session')).json();
+	// The owner's successful adjustment advanced the session by one step.
+	// Use that version so we exercise ownership instead of stale input.
+	const { command } = remoteArgument(request);
+	const ownAttempt = await remoteCommand(operator.request, base, 'printer', 'submitAction', {
+		command: { ...command, version: command.version + 1 },
+		accountId: session.user.id,
+		id: crypto.randomUUID()
+	});
+	assert.equal(ownAttempt.status, 409, 'An operator cannot take over another calibration');
+	assert.match(ownAttempt.value.message, /Another operator owns/);
 	const viewerRejection = await (
-		await appRequest(viewer.request, 'POST', request.url(), { headers, data: request.postData() })
+		await viewer.request.post(request.url(), { headers, data: request.postData() })
 	).json();
 	assert.equal(viewerRejection.type, 'error');
 	assert.equal(viewerRejection.error.status, 403);
 	await observer.waitForFunction(
-		() => document.querySelector('.clearance strong')?.textContent === '-0.010 mm'
+		() => document.querySelector('.candidate strong')?.textContent === '-0.010 mm'
 	);
 	await page.goto(base + '/controls');
 	assert.equal(
@@ -216,11 +225,21 @@ try {
 	await page.getByRole('heading', { name: 'Find your clearance', exact: true }).waitFor();
 	await page.getByRole('button', { name: '0.05 mm', exact: true }).click();
 	await adjust(page, '-0.050 mm');
+	const workshop = page.locator('.calibration-page');
+	const adjustment = workshop.getByRole('region', { name: 'Find your clearance' });
+	assert.match(await adjustment.getByRole('status').textContent(), /Candidate offset.*-0\.050 mm/s);
+	assert.match(await adjustment.textContent(), /Range −2 to \+2 mm/);
+	assert.match(await workshop.locator('[aria-current="step"]').textContent(), /Adjust/);
+	assert.equal(await workshop.getByText(/adjust calibration .*completed/i).count(), 0);
 	await mkdir('test-results', { recursive: true });
 	await page.screenshot({ path: 'test-results/calibration-desktop.png', fullPage: true });
 	await page.setViewportSize({ width: 320, height: 844 });
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
 	await page.screenshot({ path: 'test-results/calibration-mobile.png', fullPage: true });
+	await firstLayer(page);
+	await page.getByRole('button', { name: '← Back to adjustment', exact: true }).click();
+	const selectedIncrement = adjustment.getByRole('button', { name: '0.05 mm', exact: true });
+	assert.equal(await selectedIncrement.getAttribute('aria-pressed'), 'true');
 	await firstLayer(page);
 	await page.getByRole('button', { name: /Too high/ }).click();
 	assert.equal(

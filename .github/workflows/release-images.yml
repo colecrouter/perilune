@@ -43,6 +43,7 @@ jobs:
         env:
           EXPECTED_ARCH: ${{ matrix.node_arch }}
         run: test "$(docker run --rm --entrypoint node perilune:candidate -p process.arch)" = "$EXPECTED_ARCH"
+      - run: pnpm exec playwright install --with-deps chromium
       - name: Exercise install, upgrade and matching-backup rollback
         run: node scripts/release/lifecycle.mjs perilune:previous perilune:candidate
       - uses: docker/login-action@v4

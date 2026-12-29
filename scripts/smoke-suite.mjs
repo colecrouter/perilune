@@ -8,11 +8,12 @@ const groups = {
 		'test:smoke:live',
 		'test:smoke:camera',
 		'test:smoke:auth',
+		'test:smoke:access',
 		'test:smoke:account-email',
 		'test:smoke:readiness'
 	],
 	calibration: ['test:smoke:calibration', 'test:smoke:mesh-probe', 'test:smoke:live-mesh'],
-	workspaces: ['test:smoke:jobs', 'test:smoke:extrusion', 'test:smoke:configuration'],
+	workspaces: ['test:smoke:jobs', 'test:smoke:configuration'],
 	actions: ['test:smoke:console', 'test:smoke:progressive', 'test:smoke:live-actions']
 };
 const { scripts } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));

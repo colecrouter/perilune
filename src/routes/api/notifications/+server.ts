@@ -1,23 +1,22 @@
-import { error } from '@sveltejs/kit';
-import { requireIdentity } from '#lib/server/auth/index.js';
-import { runtime } from '#lib/server/runtime.js';
-import { NotificationService } from '#lib/server/notification-service.js';
-export const GET = async (event) => {
-	const identity = requireIdentity(event);
-	const service = await runtime.runPromise(NotificationService);
+import { error, type RequestEvent } from '@sveltejs/kit';
+import { Effect } from 'effect';
+import { Authenticated } from '#lib/server/scopes.js';
+import { Session } from '#lib/server/authority.js';
+import { PersonalSettings } from '#lib/server/capabilities.js';
+
+export const GET = Authenticated.handler(function* (event: RequestEvent) {
+	const session = yield* Session;
+
 	const image = event.url.searchParams.get('image');
-	if (image) {
-		const result = await runtime.runPromise(
-			service.image({ id: identity.user.id, epoch: identity.user.authVersion }, image)
-		);
-		if (!result) error(404, 'Snapshot expired or unavailable.');
-		return new Response(new Uint8Array(result.bytes), {
-			headers: {
-				'Content-Type': result.mime,
-				'Cache-Control': 'no-store',
-				'Cross-Origin-Resource-Policy': 'same-origin'
-			}
-		});
-	}
-	error(404, 'Choose a notification image.');
-};
+	if (!image) error(404, 'Choose a notification image.');
+	const result = yield* (yield* PersonalSettings).image(image).pipe(Effect.orDie);
+	session.check();
+	if (!result) error(404, 'Snapshot expired or unavailable.');
+	return new Response(new Uint8Array(result.bytes), {
+		headers: {
+			'Content-Type': result.mime,
+			'Cache-Control': 'no-store',
+			'Cross-Origin-Resource-Policy': 'same-origin'
+		}
+	});
+});

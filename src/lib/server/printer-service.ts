@@ -39,6 +39,7 @@ import {
 	type PrinterSnapshot
 } from '#lib/domain/printer.js';
 import { startReason } from '#lib/domain/jobs.js';
+import { printerAdmission } from './printer-admission.js';
 import { motionReason } from '#lib/domain/motion.js';
 import { ActionStore } from './action-store.js';
 
@@ -173,7 +174,9 @@ export const makePrinterService = (
 				Effect.forkScoped
 			);
 
-			const lock = yield* Semaphore.make(1);
+			// Simulator file removal shares this gate with start admission and settlement.
+			// Live services already hold their own admission gate when updating the printer.
+			const lock = mode === 'simulator' ? printerAdmission(state) : yield* Semaphore.make(1);
 			const pending = new Map<string, ActionRequest & { actor?: CalibrationActor }>();
 			let simulatedRunId: string | undefined;
 			let extrusionActor: CalibrationActor | undefined;
@@ -699,6 +702,7 @@ export const makePrinterService = (
 											})
 									});
 								}
+								let startFilename: string | undefined;
 								if (request.command.type === 'start') {
 									const reason = startReason(current);
 									if (reason) return yield* Effect.fail(new ActionRejected({ message: reason }));
@@ -707,6 +711,7 @@ export const makePrinterService = (
 										return yield* Effect.fail(
 											new ActionRejected({ message: 'The selected file is no longer available.' })
 										);
+									startFilename = file.name;
 								}
 								if (request.command.type === 'temperature' || request.command.type === 'cooldown') {
 									const reason = temperatureReason(
@@ -763,20 +768,20 @@ export const makePrinterService = (
 									);
 								const action: ActionRecord = {
 									id: request.id,
-									label:
-										request.command.type === 'start'
-											? `Start ${(yield* store.jobFile(request.command.fileId))!.name}`
-											: actionLabel(request.command),
+									label: startFilename ? `Start ${startFilename}` : actionLabel(request.command),
 									status: 'queued',
 									createdAt: Date.now(),
 									message: null
 								};
-								yield* store.insert(action, request.command, actor?.id);
-								pending.set(action.id, { ...request, actor });
-								yield* update((snapshot) => ({
-									...snapshot,
-									actions: [action, ...snapshot.actions].slice(0, 40)
-								}));
+								// Once persisted, the worker needs both the command and its published queue entry.
+								yield* Effect.gen(function* () {
+									yield* store.insert(action, request.command, actor?.id);
+									pending.set(action.id, { ...request, actor });
+									yield* update((snapshot) => ({
+										...snapshot,
+										actions: [action, ...snapshot.actions].slice(0, 40)
+									}));
+								}).pipe(Effect.uninterruptible);
 								return action;
 							})
 						)

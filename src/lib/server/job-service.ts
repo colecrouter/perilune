@@ -36,7 +36,7 @@ export class JobsConfig extends Context.Service<
 		apiKey?: string;
 		liveFiles?: boolean;
 		checkUser: (id: string, epoch: number) => boolean;
-		checkPrintKey?: (id: string, owner: string, epoch: number) => boolean;
+		checkSlicerKey: (id: string, owner: string, epoch: number, use: 'upload' | 'print') => boolean;
 	}
 >()('perilune/JobsConfig') {}
 export class JobService extends Context.Service<
@@ -52,13 +52,13 @@ export class JobService extends Context.Service<
 		upload: (
 			name: string,
 			bytes: Uint8Array,
-			authorized?: Effect.Effect<boolean, JobError>
+			authorized: Effect.Effect<boolean, JobError>
 		) => Effect.Effect<JobFile, JobError>;
 		refresh?: Effect.Effect<void, JobError>;
 		inspect: (id: string) => Effect.Effect<JobFile, JobError>;
 		remove: (
 			id: string,
-			authorized?: Effect.Effect<boolean, JobError>
+			authorized: Effect.Effect<boolean, JobError>
 		) => Effect.Effect<void, JobError>;
 		thumbnail: (id: string) => Effect.Effect<Uint8Array, JobError>;
 		keys: (owner: string) => Effect.Effect<KeySummary[], JobError>;
@@ -70,13 +70,12 @@ export class JobService extends Context.Service<
 			expiresDays?: number
 		) => Effect.Effect<{ token: string; key: KeySummary }, JobError>;
 		revokeKey: (owner: string, id: string) => Effect.Effect<void, JobError>;
-		printKey: (
+		authenticateKey: (
 			token: string
 		) => Effect.Effect<
-			{ id: string; owner: string; canPrint: boolean; authorized: () => boolean } | null,
+			{ id: string; owner: string; upload: () => boolean; print?: () => boolean } | null,
 			JobError
 		>;
-		validateKey: (token: string) => Effect.Effect<boolean, JobError>;
 		beginUpload: Effect.Effect<() => void, JobError>;
 		readBody: (
 			request: Request,
@@ -356,17 +355,23 @@ export const JobServiceLive = Layer.effect(
 			);
 		const admission = printerAdmission(printer.state);
 		const interlock = printerInterlock(printer.state);
-		const mutationLock = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+		const uploadLock = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 			live ? admission.withPermits(1)(lock.withPermits(1)(effect)) : lock.withPermits(1)(effect);
+		// A simulator upload never takes admission. Wait for the library first so
+		// a queued removal cannot hold up the printer while that upload finishes.
+		const removalLock = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+			live ? uploadLock(effect) : lock.withPermits(1)(admission.withPermits(1)(effect));
 		const fileRequest = (path: string, init: RequestInit = {}, maximum = 256 * 1024) =>
 			Effect.tryPromise({
 				try: async (signal) => {
 					const combined = AbortSignal.any([signal, AbortSignal.timeout(30_000)]);
+					const headers = new Headers(init.headers);
+					if (config.apiKey) headers.set('X-Api-Key', config.apiKey);
 					const response = await fetch(new URL(path, base!), {
 						...init,
 						redirect: 'error',
 						signal: combined,
-						headers: { ...init.headers, ...(config.apiKey ? { 'X-Api-Key': config.apiKey } : {}) }
+						headers
 					});
 					if (!response.ok)
 						throw failure(
@@ -379,17 +384,66 @@ export const JobServiceLive = Layer.effect(
 						'File operation outcome is uncertain. Refresh the library; no operation was automatically repeated.'
 					)
 			});
+		// Wait for SQLite inside the transaction. Authority can change while
+		// waiting for the writer or the statement, so check again before commit.
+		// Only committed changes may reach the shared file list.
+		const localWrite = <E>(
+			authorized: Effect.Effect<boolean, JobError>,
+			statement: Effect.Effect<unknown, E>,
+			publish: () => Effect.Effect<void>
+		) =>
+			sql
+				.withTransaction(
+					Effect.gen(function* () {
+						if (!(yield* authorized))
+							return yield* Effect.fail(failure('File operation authorization ended.'));
+						yield* statement;
+						if (!(yield* authorized))
+							return yield* Effect.fail(failure('File operation authorization ended.'));
+					})
+				)
+				.pipe(Effect.andThen(publish), Effect.uninterruptible);
 		const readyForFiles = (authorized: Effect.Effect<boolean, JobError>) =>
 			Effect.gen(function* () {
 				if (!config.liveFiles)
 					return yield* Effect.fail(failure('Live files are read-only on this server.'));
+				if (!(yield* authorized))
+					return yield* Effect.fail(failure('File operation authorization ended.'));
 				const snapshot = yield* SubscriptionRef.get(printer.state);
 				const reason = startReason(snapshot);
 				if (reason || interlock.halted)
 					return yield* Effect.fail(failure(reason ?? 'Emergency interlock is active.'));
-				if (!(yield* authorized))
-					return yield* Effect.fail(failure('File operation authorization ended.'));
 				return interlock.epoch;
+			});
+		// Reserve the destination before dispatch. Cancellation during the journal
+		// write must complete cleanup. Once dispatch begins, keep the unknown
+		// entry on every interruption so a lost reply is never replayed.
+		const dispatch = (
+			key: string,
+			epoch: number,
+			authorized: Effect.Effect<boolean, JobError>,
+			path: string,
+			request: RequestInit
+		) =>
+			Effect.suspend(() => {
+				let attempted = false;
+				return Effect.acquireUseRelease(
+					sql`INSERT INTO file_mutations(id,status) VALUES(${key},'unknown')`,
+					() =>
+						Effect.gen(function* () {
+							yield* readyForFiles(authorized);
+							if (!interlock.allows(epoch))
+								return yield* Effect.fail(
+									failure('File operation authorization or safety state changed.')
+								);
+							attempted = true;
+							yield* fileRequest(path, request);
+						}),
+					() =>
+						attempted
+							? Effect.void
+							: sql`DELETE FROM file_mutations WHERE id=${key}`.pipe(Effect.orDie)
+				);
 			});
 		const checkedFile = (name: string) =>
 			Effect.gen(function* () {
@@ -444,14 +498,10 @@ export const JobServiceLive = Layer.effect(
 				form.set('print', 'false');
 				form.set('file', new Blob([Buffer.from(bytes)]), destination);
 				yield* readyForFiles(authorized);
-				yield* sql`INSERT INTO file_mutations(id,status) VALUES(${key},'unknown')`;
-				if (!interlock.allows(epoch)) {
-					yield* sql`DELETE FROM file_mutations WHERE id=${key}`;
-					return yield* Effect.fail(
-						failure('File operation authorization or safety state changed.')
-					);
-				}
-				yield* fileRequest('/server/files/upload', { method: 'POST', body: form });
+				yield* dispatch(key, epoch, authorized, '/server/files/upload', {
+					method: 'POST',
+					body: form
+				});
 				const result = yield* checkedFile(destination);
 				if (!result || !(yield* contentMatches(result, hash)))
 					return yield* Effect.fail(
@@ -482,9 +532,10 @@ export const JobServiceLive = Layer.effect(
 						)
 					);
 				yield* readyForFiles(authorized);
-				yield* sql`INSERT INTO file_mutations(id,status) VALUES(${key},'unknown')`;
-				if (!interlock.allows(epoch)) return yield* Effect.fail(failure('Safety state changed.'));
-				yield* fileRequest(
+				yield* dispatch(
+					key,
+					epoch,
+					authorized,
 					`/server/files/gcodes/${fresh.name.split('/').map(encodeURIComponent).join('/')}`,
 					{ method: 'DELETE' }
 				);
@@ -511,19 +562,19 @@ export const JobServiceLive = Layer.effect(
 				mapErrors(
 					transfers.withPermits(1)(
 						Effect.tryPromise({
-							try: () =>
+							try: (execution) =>
 								boundedBody(
 									request,
 									maximum,
-									AbortSignal.any([signal, AbortSignal.timeout(60_000)])
+									AbortSignal.any([execution, signal, AbortSignal.timeout(60_000)])
 								),
 							catch: (cause) => (cause instanceof JobError ? cause : failure('Upload interrupted.'))
 						})
 					)
 				),
-			upload: (name, bytes, authorized = Effect.succeed(true)) =>
+			upload: (name, bytes, authorized) =>
 				mapErrors(
-					mutationLock(
+					uploadLock(
 						Effect.gen(function* () {
 							if (!validGcodeName(name) || bytes.length === 0 || bytes.length > MAX_GCODE_BYTES)
 								return yield* Effect.fail(
@@ -582,16 +633,16 @@ export const JobServiceLive = Layer.effect(
 							if (metadata.thumbnail)
 								file.metadata!.thumbnail = `/api/jobs/thumbnail?id=${file.id}`;
 							// Once committed, publish even if the HTTP caller disconnects.
-							yield* Effect.gen(function* () {
-								if (!(yield* authorized))
-									return yield* Effect.fail(failure('Upload authorization ended.'));
-								yield* sql`INSERT INTO job_files (id,name,size,modified,hash,metadata,content) VALUES (${file.id},${name},${file.size},${file.modified},${hash},${JSON.stringify(metadata)},${bytes})`;
-								yield* SubscriptionRef.update(state, (s) => ({
-									...s,
-									files: [file, ...s.files],
-									updatedAt: Date.now()
-								}));
-							}).pipe(Effect.uninterruptible);
+							yield* localWrite(
+								authorized,
+								sql`INSERT INTO job_files (id,name,size,modified,hash,metadata,content) VALUES (${file.id},${name},${file.size},${file.modified},${hash},${JSON.stringify(metadata)},${bytes})`,
+								() =>
+									SubscriptionRef.update(state, (s) => ({
+										...s,
+										files: [file, ...s.files],
+										updatedAt: Date.now()
+									}))
+							);
 							return file;
 						})
 					)
@@ -716,9 +767,9 @@ export const JobServiceLive = Layer.effect(
 						})
 					)
 				),
-			remove: (id, authorized = Effect.succeed(true)) =>
+			remove: (id, authorized) =>
 				mapErrors(
-					mutationLock(
+					removalLock(
 						Effect.gen(function* () {
 							if (live) return yield* removeLive(id, authorized);
 							const file = (yield* SubscriptionRef.get(state)).files.find((f) => f.id === id);
@@ -735,16 +786,13 @@ export const JobServiceLive = Layer.effect(
 								return yield* Effect.fail(
 									failure('This file is in use by an active or pending print.')
 								);
-							yield* Effect.gen(function* () {
-								if (!(yield* authorized))
-									return yield* Effect.fail(failure('File operation authorization ended.'));
-								yield* sql`DELETE FROM job_files WHERE id=${id}`;
-								yield* SubscriptionRef.update(state, (s) => ({
+							yield* localWrite(authorized, sql`DELETE FROM job_files WHERE id=${id}`, () =>
+								SubscriptionRef.update(state, (s) => ({
 									...s,
 									files: s.files.filter((f) => f.id !== id),
 									updatedAt: Date.now()
-								}));
-							}).pipe(Effect.uninterruptible);
+								}))
+							);
 						})
 					)
 				),
@@ -788,7 +836,7 @@ export const JobServiceLive = Layer.effect(
 				mapErrors(
 					sql`DELETE FROM slicer_keys WHERE owner=${owner} AND id=${id}`.pipe(Effect.asVoid)
 				),
-			printKey: (token) =>
+			authenticateKey: (token) =>
 				mapErrors(
 					Effect.gen(function* () {
 						if (token.length !== 43) return null;
@@ -801,26 +849,18 @@ export const JobServiceLive = Layer.effect(
 						const key = rows[0];
 						if (!key || !config.checkUser(key.owner, key.epoch)) return null;
 						yield* sql`UPDATE slicer_keys SET last_used=${Date.now()} WHERE id=${key.id}`;
+						// A key may expire or be revoked during the audit write. Recheck it
+						// now and again at dispatch without another asynchronous write.
+						const upload = () => config.checkSlicerKey(key.id, key.owner, key.epoch, 'upload');
+						if (!upload()) return null;
 						return {
 							id: key.id,
 							owner: key.owner,
-							canPrint: Boolean(key.can_print),
-							authorized: () => config.checkPrintKey?.(key.id, key.owner, key.epoch) === true
+							upload,
+							print: key.can_print
+								? () => config.checkSlicerKey(key.id, key.owner, key.epoch, 'print')
+								: undefined
 						};
-					})
-				),
-			validateKey: (token) =>
-				mapErrors(
-					Effect.gen(function* () {
-						if (token.length !== 43) return false;
-						const rows = yield* sql<{
-							owner: string;
-							epoch: number;
-						}>`SELECT owner,epoch FROM slicer_keys WHERE hash=${digest(token)} AND (expires=0 OR expires>${Date.now()})`;
-						const valid = Boolean(rows[0] && config.checkUser(rows[0].owner, rows[0].epoch));
-						if (valid)
-							yield* sql`UPDATE slicer_keys SET last_used=${Date.now()} WHERE hash=${digest(token)}`;
-						return valid;
 					})
 				)
 		};

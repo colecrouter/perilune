@@ -3,9 +3,10 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vite-plus/test';
-import { Effect, Layer, ManagedRuntime, SubscriptionRef } from 'effect';
+import { Effect, Exit, Layer, ManagedRuntime, SubscriptionRef } from 'effect';
 import * as SqliteClient from '@effect/sql-sqlite-node/SqliteClient';
 import { SqlClient } from 'effect/sql/SqlClient';
+import { CurrentTransformer } from 'effect/sql/Statement';
 import { ConsoleService, ConsoleServiceLive } from './console-service.js';
 import { PrinterService, PrinterServiceLive, makePrinterService } from './printer-service.js';
 import { ActionStoreLive } from './action-store.js';
@@ -13,13 +14,13 @@ const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => {
 	for (const close of cleanups.splice(0).reverse()) await close();
 });
-async function fixture(live = false, filename = ':memory:') {
+async function fixture(live = false, filename = ':memory:', consoleLayer = ConsoleServiceLive) {
 	const db = SqliteClient.layer({ filename });
 	const printer = (live ? makePrinterService('moonraker') : PrinterServiceLive).pipe(
 		Layer.provide(ActionStoreLive.pipe(Layer.provide(db)))
 	);
 	const runtime = ManagedRuntime.make(
-		ConsoleServiceLive.pipe(Layer.provideMerge(printer), Layer.provideMerge(db))
+		consoleLayer.pipe(Layer.provideMerge(printer), Layer.provideMerge(db))
 	);
 	cleanups.push(() => runtime.dispose());
 	const service = await runtime.runPromise(ConsoleService);
@@ -39,6 +40,80 @@ async function fixture(live = false, filename = ':memory:') {
 			runtime.runPromise(service.submit(id, script, actor))
 	};
 }
+it('retains the authorized console command when the caller aborts after insertion', async () => {
+	const inserted = Promise.withResolvers<void>();
+	const release = Promise.withResolvers<void>();
+	// Pause after the real SQLite insert and before the worker receives its actor.
+	const layer = ConsoleServiceLive.pipe(
+		Layer.updateService(
+			SqlClient,
+			(client) =>
+				new Proxy(client, {
+					apply(target, _, [query, ...values]) {
+						if (typeof query === 'string') return target(query);
+						const statement = target(query, ...values);
+						if (!statement.compile()[0].includes('INSERT INTO console_commands')) return statement;
+						return statement.pipe(
+							Effect.tap(
+								Effect.promise(() => {
+									inserted.resolve();
+									return release.promise;
+								})
+							)
+						);
+					}
+				})
+		)
+	);
+	const f = await fixture(false, ':memory:', layer);
+	const id = randomUUID();
+	const controller = new AbortController();
+	const submission = f.runtime.runPromiseExit(f.service.submit(id, 'M105', f.actor), {
+		signal: controller.signal
+	});
+	await inserted.promise;
+	controller.abort();
+	release.resolve();
+	expect(Exit.hasInterrupts(await submission)).toBe(true);
+	await expect.poll(async () => (await f.read()).receipts[0]?.status).toBe('completed');
+	const receipt = await f.submit(id);
+	expect(receipt.output[0]).toContain('Simulator');
+	expect((await f.read()).receipts).toEqual([receipt]);
+});
+it('returns the queued receipt when the initial console history refresh fails', async () => {
+	const f = await fixture();
+	const id = randomUUID();
+	let refreshes = 0;
+	const receipt = await f.runtime.runPromise(
+		f.service.submit(id, 'M105', f.actor).pipe(
+			// Fail only the submitting request's history read. The worker uses the real database.
+			Effect.provideService(CurrentTransformer, (statement, sql) => {
+				if (!statement.compile()[0].includes('SELECT * FROM console_commands ORDER BY'))
+					return Effect.succeed(statement);
+				refreshes++;
+				return Effect.succeed(sql`SELECT * FROM missing_console_history`);
+			})
+		)
+	);
+	expect(refreshes).toBe(1);
+	expect(receipt).toMatchObject({ id, status: 'queued', script: 'M105' });
+	await expect.poll(async () => (await f.read()).receipts[0]?.status).toBe('completed');
+	const completed = await f.submit(id);
+	expect(completed).toMatchObject({ id, status: 'completed', createdAt: receipt.createdAt });
+	expect(completed.output[0]).toContain('Simulator');
+	expect((await f.read()).receipts).toEqual([completed]);
+});
+it('rejects the console command if its insert fails', async () => {
+	const f = await fixture();
+	const sql = await f.runtime.runPromise(SqlClient);
+	await f.runtime.runPromise(
+		sql`CREATE TRIGGER reject_command BEFORE INSERT ON console_commands BEGIN SELECT RAISE(ABORT,'fixture failure'); END`
+	);
+	const id = randomUUID();
+	await expect(f.submit(id)).rejects.toThrow(/Console storage is unavailable/);
+	expect(await f.runtime.runPromise(f.service.find(id, f.actor))).toBeNull();
+	expect((await f.read()).receipts).toEqual([]);
+});
 it('deduplicates admission across retries and rejects ID reuse by another actor or payload', async () => {
 	const f = await fixture();
 	const id = randomUUID();
@@ -194,4 +269,43 @@ it('links filament ownership guidance without publishing private session diagnos
 		}))
 	);
 	await expect.poll(async () => (await f.read()).guidance).toBeUndefined();
+});
+
+it('continues an accepted command even when the worker cannot refresh its sending history', async () => {
+	let sending = false;
+	let injected = false;
+	const layer = ConsoleServiceLive.pipe(
+		Layer.updateService(
+			SqlClient,
+			(client) =>
+				new Proxy(client, {
+					apply(target, _, [query, ...values]) {
+						if (typeof query === 'string') return target(query);
+						const statement = target(query, ...values);
+						const text = statement.compile()[0];
+						if (text.includes("UPDATE console_commands SET status='sending'"))
+							return statement.pipe(
+								Effect.tap(() =>
+									Effect.sync(() => {
+										sending = true;
+									})
+								)
+							);
+						if (sending && !injected && text.includes('SELECT * FROM console_commands ORDER BY')) {
+							injected = true;
+							return target`SELECT * FROM missing_console_history`;
+						}
+						return statement;
+					}
+				})
+		)
+	);
+	const f = await fixture(false, ':memory:', layer);
+	const id = randomUUID();
+	await f.submit(id);
+	await expect.poll(() => injected).toBe(true);
+	await expect.poll(async () => (await f.read()).receipts[0]?.status).toBe('completed');
+	const result = await f.submit(id);
+	expect(result.output[0]).toContain('Simulator');
+	expect((await f.read()).receipts).toEqual([result]);
 });

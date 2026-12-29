@@ -9,7 +9,7 @@
 	import JobInterventions from './JobInterventions.svelte';
 	import CurrentJob from './CurrentJob.svelte';
 	import ActionFeedback from './ActionFeedback.svelte';
-	import { actionStatusLabel } from '#lib/client/action-label.js';
+	import { isHttpError } from '@sveltejs/kit';
 	import type { ActionRecord } from '#lib/domain/printer.js';
 	import { liveConnection } from '#lib/client/live-connection.svelte.js';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
@@ -20,7 +20,6 @@
 	import AppShell from '#lib/components/AppShell.svelte';
 	import Icon from '#lib/components/Icon.svelte';
 	import { durationLabel, startReason, MAX_GCODE_BYTES, type JobFile } from '#lib/domain/jobs.js';
-	import type { PrinterCommand } from '#lib/domain/printer.js';
 	import { getPrinter, submitAction } from '../../routes/printer.remote.js';
 	let {
 		data
@@ -46,9 +45,7 @@
 	const account = $derived(data.user?.id ?? page.data.user?.id ?? '');
 	const canOperate = $derived(data.user?.role === 'owner' || data.user?.role === 'operator');
 	const live = $derived(snapshot.mode === 'moonraker');
-	const pending = $derived(
-		snapshot.actions.some((a) => a.status === 'queued' || a.status === 'sending')
-	);
+	const active = $derived(snapshot.job.state === 'printing' || snapshot.job.state === 'paused');
 	const reason = $derived(
 		!canOperate
 			? 'An operator account is required.'
@@ -73,6 +70,10 @@
 		material = params.get('material') ?? '';
 	});
 	const listHref = $derived(resolve('/jobs') + jobQueryString(catalog.query));
+	// An in-progress history row can lag live print status by one catalog refresh.
+	const pastRuns = $derived(
+		catalog.runs.filter((run) => run.ended !== null && (!active || run.id !== snapshot.job.runId))
+	);
 	let historyExpanded = $state(false);
 	let message = $state('');
 	let failure = $state('');
@@ -99,7 +100,11 @@
 	const requests = new AbortController();
 
 	let thumbnailFailed = $state(false);
-	const missing = false;
+	const inUse = $derived(active && !!selected && snapshot.job.filename === selected.name);
+	const missing = $derived(data.missingFile);
+	const cannotStart = $derived(
+		!updates.available || Boolean(reason) || missing || submitting || stale || !catalog.available
+	);
 	const thumbnail = $derived(
 		selected?.metadata?.thumbnail?.startsWith('/api/')
 			? resolve('/api/jobs/[operation]', { operation: 'thumbnail' }) + '?id=' + selected.id
@@ -186,46 +191,32 @@
 			if (fileInput) fileInput.value = '';
 		}
 	}
-	async function command(command: PrinterCommand) {
-		if (command.type === 'pause' || command.type === 'resume' || command.type === 'cancel')
-			command = {
-				...command,
-				expectedJob: command.expectedJob ?? {
-					filename: snapshot.job.filename,
-					runId: snapshot.job.runId ?? null
-				}
-			};
+	async function start() {
+		if (!selected || cannotStart) return;
+		const fileId = selected.id;
 		submitting = true;
 		failure = '';
 		try {
-			const receipt = await submitTrackedPrintAction(
+			startReceipt = await submitTrackedPrintAction(
 				account,
-				{ id: crypto.randomUUID(), command },
+				{ id: crypto.randomUUID(), command: { type: 'start', fileId } },
 				submitAction
 			);
-			if (command.type === 'start') {
-				startReceipt = receipt;
-				startedFileId = command.fileId;
-			}
-			message = ''; // The shared job card and activity already show command progress.
+			startedFileId = fileId;
+			message = '';
+			startOpen = false;
 		} catch (cause) {
-			failure = cause instanceof Error ? cause.message : 'Could not submit the action.';
-			throw cause;
+			failure = isHttpError(cause)
+				? cause.body.message
+				: cause instanceof Error
+					? cause.message
+					: 'Could not submit the action.';
 		} finally {
 			submitting = false;
 		}
 	}
-	async function start() {
-		if (!selected) return;
-		try {
-			await command({ type: 'start', fileId: selected.id });
-			startOpen = false;
-		} catch {
-			/* failure shown in dialog */
-		}
-	}
 	async function remove() {
-		if (!selected) return;
+		if (!selected || inUse || submitting) return;
 		submitting = true;
 		failure = '';
 		try {
@@ -236,7 +227,9 @@
 			await goto(listHref);
 			await library.refresh();
 		} catch (cause) {
-			failure = cause instanceof Error ? cause.message : 'Could not remove this file.';
+			failure = isHttpError(cause)
+				? cause.body.message
+				: 'Could not confirm removal. Refresh the library before trying again.';
 		} finally {
 			submitting = false;
 		}
@@ -253,7 +246,6 @@
 		<header>
 			<div>
 				<h1>Jobs</h1>
-				<p class="muted">Your files, their print settings, and a clear path to the next job.</p>
 			</div>
 			<span class="mode-label"
 				>{live
@@ -263,9 +255,11 @@
 					: 'Simulator · no physical printer is controlled'}</span
 			>
 		</header>
-		{#if failure}<p role="alert" class="notice error-text">{failure}</p>{/if}
+		{#if failure && !startOpen && !removeOpen}<p role="alert" class="notice error-text">
+				{failure}
+			</p>{/if}
 		{#if message}<p role="status" class="notice">{message}</p>{/if}
-		{#if snapshot.connection !== 'connected' || snapshot.klippy !== 'ready'}
+		{#if !active && (snapshot.connection !== 'connected' || snapshot.klippy !== 'ready')}
 			<p class="notice" role="status">
 				The printer is unavailable. Showing the last known job; your file selection is retained.
 				Print controls will return when the connection is ready.
@@ -274,13 +268,7 @@
 		{#if stale || !catalog.available}<p class="notice">
 				Library connection unavailable. Showing the last known files; your selection is retained.
 			</p>{/if}
-		<CurrentJob
-			compact
-			{snapshot}
-			available={updates.available}
-			operator={canOperate}
-			controls={false}
-		/>
+		<CurrentJob {snapshot} inLibrary />
 		<div
 			class="library-grid"
 			class:detail={Boolean(page.params.id)}
@@ -323,7 +311,7 @@
 				{#if canOperate && (!live || snapshot.liveControls)}<div class="upload-zone">
 						<Icon name="jobs" size={28} />
 						<div>
-							<strong>Bring your next print aboard</strong>
+							<strong>Upload G-code</strong>
 							<p class="muted">Text .gcode files · up to 20 MiB · uploads never start a print</p>
 						</div>
 						<input
@@ -432,65 +420,65 @@
 						mean the file didn’t report them.
 					</p>
 					<div class="readiness">
-						<h3>Ready to start?</h3>
+						<h3>
+							{inUse
+								? 'Current print file'
+								: reason || missing
+									? 'Start unavailable'
+									: 'Ready to start?'}
+						</h3>
 						{#if snapshot.liveRecovery || snapshot.safety?.halted || (printActionJournal.account === account && printActionJournal.entries.length)}<a
 								href="/recovery">Restore print controls →</a
 							>{/if}
-						<p>
-							{missing
-								? 'This file is no longer in the library.'
-								: (reason ??
-									(live
-										? 'The printer is ready for this job.'
-										: 'The simulator is ready for this job.'))}
-						</p>
-						{#if !live}<p class="muted">
-								Simulator jobs advance at 1% per second. Their timing does not represent a real
-								print.
-							</p>{/if}
+						{#if inUse}
+							<p id="file-in-use">This file is protected while the print is active.</p>
+						{:else}
+							<p>
+								{missing
+									? 'This file is no longer in the library.'
+									: (reason ??
+										(live
+											? 'The printer is ready for this job.'
+											: 'The simulator is ready for this job.'))}
+							</p>
+							{#if !live && !reason && !missing}<p class="muted">
+									Simulator jobs advance at 1% per second. Their timing does not represent a real
+									print.
+								</p>{/if}
+						{/if}
 					</div>
-					{#if currentStart}<div class="start-result" role="status">
-							<ActionFeedback
-								receipt={currentStart}
-								showCompleted
-							/>{#if snapshot.liveRecovery || snapshot.safety?.halted || (printActionJournal.account === account && printActionJournal.entries.length)}<a
-									class="button secondary"
-									href="/recovery">Restore print controls</a
-								>{/if}<a href="/">View current print →</a>
-						</div>{/if}
-					<a
-						role="button"
-						href={`/actions?intent=start&fileId=${selected.id}`}
-						class="button primary start-button"
-						aria-disabled={!updates.available ||
-							Boolean(reason) ||
-							missing ||
-							submitting ||
-							stale ||
-							!catalog.available}
-						onclick={(event) => {
-							event.preventDefault();
-							if (
-								!updates.available ||
-								reason ||
-								missing ||
-								submitting ||
-								stale ||
-								!catalog.available
-							)
-								return;
-							startOpen = true;
-							failure = '';
-						}}>{live ? 'Start print…' : 'Start simulation…'}</a
-					>
+					{#if currentStart && currentStart.status !== 'completed'}
+						<div class="start-result">
+							<ActionFeedback receipt={currentStart} showProgress />
+						</div>
+					{/if}
+					{#if !inUse}<a
+							role="button"
+							href={`/actions?intent=start&fileId=${selected.id}`}
+							class="button primary start-button"
+							aria-disabled={cannotStart}
+							onkeydown={(event) => {
+								if (event.key !== ' ') return;
+								event.preventDefault();
+								if (!event.repeat && !cannotStart) event.currentTarget.click();
+							}}
+							onclick={(event) => {
+								event.preventDefault();
+								if (cannotStart) return;
+								startOpen = true;
+								failure = '';
+							}}>{live ? 'Start print…' : 'Start simulation…'}</a
+						>{/if}
 					{#if canOperate && (!live || snapshot.liveControls)}<button
 							class="button secondary start-button"
-							disabled={submitting || missing}
+							disabled={submitting || missing || inUse}
+							aria-describedby={inUse ? 'file-in-use' : undefined}
 							onclick={() => {
 								removeOpen = true;
 								failure = '';
 							}}>Remove file…</button
-						>{/if}
+						>
+					{/if}
 				{:else}<div class="empty-inspection">
 						<h2>
 							{data.missingFile
@@ -511,43 +499,36 @@
 				<h2>Recent prints</h2>
 				<span class="muted">Shared across users</span>
 			</div>
-			<p class="muted">Recent print outcomes and progress.</p>
+			<p class="muted">Prints appear here when they end.</p>
 			{#if !catalog.historyAvailable}<p role="alert" class="error-text">
 					Print history storage is unavailable. Updates will retry automatically.
 				</p>{/if}
 			<div class="run-list">
-				{#each historyExpanded ? catalog.runs : catalog.runs.slice(0, 5) as run (run.id)}<div
-						class="run"
-					>
+				{#each historyExpanded ? pastRuns : pastRuns.slice(0, 5) as run (run.id)}<div class="run">
 						<span
 							><strong>{run.filename}</strong><small>{new Date(run.started).toLocaleString()}</small
 							></span
 						><span class="run-state">{run.state}</span><span class="muted"
 							>{run.progress === null ? '—' : `${Math.round(run.progress)}%`}</span
 						>
-					</div>{:else}<p>No recorded prints yet.</p>{/each}
+					</div>{:else}<p>No past prints yet.</p>{/each}
 			</div>
-			{#if catalog.runs.length > 5}<button
+			{#if pastRuns.length > 5}<button
 					class="button secondary"
 					onclick={() => {
 						historyExpanded = !historyExpanded;
 					}}
 					>{historyExpanded
 						? 'Show recent five'
-						: `Show all ${catalog.runs.length} retained prints`}</button
+						: `Show all ${pastRuns.length} retained prints`}</button
 				>{/if}
 		</section>
-		{#if canOperate}<p class="panel">
+		{#if canOperate}
+			<nav class="library-links" aria-label="Related tools">
 				<a href="/account?section=integrations">Connect your slicer in Account → Integrations</a>
-			</p>{/if}
-		<section class="panel action-history">
-			<h2>Actions</h2>
-			{#each snapshot.actions.slice(0, 8) as action (action.id)}<div class="run">
-					<span
-						>{action.label}{#if action.message}<small>{action.message}</small>{/if}</span
-					><span class="run-state">{actionStatusLabel[action.status]}</span>
-				</div>{:else}<p class="muted">No pending or recent actions.</p>{/each}
-		</section>
+				<a href="/activity">Review printer activity →</a>
+			</nav>
+		{/if}
 	</div></AppShell
 >
 <Dialog.Root bind:open={startOpen}
@@ -571,10 +552,7 @@
 				</p>{/if}
 			<div class="dialog-actions">
 				<Dialog.Close class="button secondary" disabled={submitting}>Keep reviewing</Dialog.Close
-				><button
-					class="button primary"
-					disabled={!updates.available || Boolean(reason) || submitting || missing}
-					onclick={() => void start()}
+				><button class="button primary" disabled={cannotStart} onclick={() => void start()}
 					>{submitting ? 'Submitting…' : live ? 'Start print' : 'Start simulated print'}</button
 				>
 			</div></Dialog.Content
@@ -589,11 +567,15 @@
 				>Remove {selected?.name} from {live
 					? 'the printer’s G-code library'
 					: 'the simulator library'}. Its print history will remain.</Dialog.Description
-			>{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
+			>
+			{#if inUse}<p role="alert">
+					This file is in use by the current print. Stop or finish it first.
+				</p>{/if}
+			{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
 			<div class="dialog-actions">
 				<Dialog.Close class="button secondary" disabled={submitting}>Keep file</Dialog.Close><button
 					class="button danger"
-					disabled={submitting}
+					disabled={submitting || inUse}
 					onclick={() => void remove()}>Remove file</button
 				>
 			</div></Dialog.Content
@@ -819,6 +801,16 @@
 	}
 	.history > p {
 		font-size: 0.8rem;
+	}
+	.library-links {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 1rem;
+		font-size: 0.9rem;
+	}
+	.library-links a {
+		color: var(--accent);
 	}
 	.start-result {
 		margin: 1rem 0;

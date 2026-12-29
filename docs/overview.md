@@ -29,3 +29,22 @@ not clear the page or input drafts. Physical controls require the host's separat
 For a phone-sized preview, see the [documentation index](README.md#preview).
 Related guides: [Jobs and slicers](jobs.md), [camera setup](camera-setup.md),
 [action receipts](actions.md), [recovery](recovery.md).
+
+## Following a print (unreleased)
+
+Use the shared print summary to pause, resume or review a stop from any
+workspace. The estimate disappears when the job pauses or the connection
+drops. **Last known print** labels retained progress until fresh data returns.
+
+The Overview shortcuts show nozzle and bed readings with targets, the current
+layer and Z position when reported. Select a reading to reach its controls or
+job library. A camera without a configured source occupies a single setup row.
+A failed Klipper startup gives owners a direct link to [configuration recovery](configuration.md#recovering-from-a-failed-startup-unreleased).
+
+**Temperature history** puts the chart next to the heater controls when
+space allows. Choose the time window above the plot and select a sensor
+below it to focus on one trace. Tap a sample or focus the plot and use
+the arrow keys. **Return to latest** resumes live inspection. Disconnected
+readings are marked **Last known** and the plot keeps its recorded samples.
+
+![Active print, targets, layer, Z and history with synthetic data](images/overview-unreleased.png)

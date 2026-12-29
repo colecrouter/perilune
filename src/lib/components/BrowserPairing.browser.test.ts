@@ -1,5 +1,5 @@
-vi.mock('../../routes/pairing.remote.js', () => ({
-	pairBrowser: vi.fn(async ({ operation, ...body }) => {
+vi.mock('../../routes/pairing.remote.js', () => {
+	const request = vi.fn(async ({ operation, ...body }: Record<string, unknown>) => {
 		const response = await fetch('/pairing-fixture/' + operation, {
 			method: 'POST',
 			body: JSON.stringify(body)
@@ -10,8 +10,9 @@ vi.mock('../../routes/pairing.remote.js', () => ({
 			error(response.status, result.message, { retryAfter: result.retryAfter });
 		}
 		return result;
-	})
-}));
+	});
+	return { pairBrowser: request, reviewPairing: request };
+});
 import { afterEach, expect, test, vi } from 'vite-plus/test';
 import { render } from 'vitest-browser-svelte';
 import BrowserPairing from './BrowserPairing.svelte';

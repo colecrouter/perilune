@@ -20,6 +20,20 @@ PR CI before being counted. No beta manifest, digest or downloaded beta bundle
 exists yet. Anonymous image/bundle acceptance must be repeated after publication;
 the previous public-alpha acceptance is historical evidence only.
 
+## Workflow rehearsal (unreleased)
+
+The [browser testing guide](browser-testing.md) maps isolated visual scenarios,
+the production operator journeys and retained protocol checks. Review the actual
+desktop and phone screenshots for recovery, print monitoring, movement and
+calibration. The [configuration guide](configuration.md) distinguishes a
+verified startup from a manual repair. These simulator and synthetic Moonraker
+runs can be repeated without a printer or an existing account. Physical behavior,
+device compatibility and the release decision remain separate.
+
+The [workflow review](reviews/2026-12-28-scoped-workflows.md) records the
+visible problems found in the captures, independent review findings and the
+upgrade cases covered by regression tests.
+
 ## Deferred owner review and proposed release disposition
 
 These are proposed classifications for the final review, not automatic waivers.

@@ -12,6 +12,7 @@
 	import DisplayPreferences from '#lib/components/DisplayPreferences.svelte';
 	import Integrations from '#lib/components/Integrations.svelte';
 	import DeviceSettings from '#lib/components/DeviceSettings.svelte';
+	import { page } from '$app/state';
 	import AppShell from '#lib/components/AppShell.svelte';
 	import { authClient } from '#lib/client/auth.js';
 	let { data } = $props();
@@ -21,6 +22,9 @@
 		{ id: 'integrations', label: 'Slicers & browsers' },
 		{ id: 'preferences', label: 'Display' }
 	];
+	const section = $derived(
+		sections.find(({ id }) => id === page.url.searchParams.get('section'))?.id ?? 'access'
+	);
 	const access = getAccess();
 	const initialAccess = await access;
 	let recovery = $state(initialAccess.recovery);
@@ -28,6 +32,11 @@
 		sendEmail = $state(false);
 	let accounts = $state(initialAccess.accounts);
 	let invitations = $state(initialAccess.invitations);
+	// A role chosen before hydration would silently revert to Operator.
+	let hydrated = $state(false);
+	$effect(() => {
+		hydrated = true;
+	});
 	let role = $state<'owner' | 'operator' | 'viewer'>('operator');
 	let link = $state('');
 	let messages = $state<Record<string, string>>({});
@@ -136,21 +145,21 @@
 			</div>
 		</header>
 		<nav class="account-sections" aria-label="Account sections">
-			{#each sections as section}
+			{#each sections as item}
 				<a
 					class="account-tab"
-					href={section.id === 'access' ? '/account' : `/account?section=${section.id}`}
-					aria-current={data.section === section.id ? 'page' : undefined}>{section.label}</a
+					href={item.id === 'access' ? '/account' : `/account?section=${item.id}`}
+					aria-current={section === item.id ? 'page' : undefined}>{item.label}</a
 				>
 			{/each}
 		</nav>
-		{#key data.section}
+		{#key section}
 			<div class="account-panel">
-				{#if data.section === 'preferences'}
+				{#if section === 'preferences'}
 					<DisplayPreferences />
-				{:else if data.section === 'notifications'}
+				{:else if section === 'notifications'}
 					<DeviceSettings />
-				{:else if data.section === 'integrations'}
+				{:else if section === 'integrations'}
 					<Integrations
 						canOperate={data.user?.role === 'owner' || data.user?.role === 'operator'}
 					/>
@@ -228,13 +237,14 @@
 									</label>
 								{/if}
 								<label
-									>Access<select bind:value={role}
+									>Access<select bind:value={role} disabled={!hydrated}
 										><option value="viewer">Viewer</option><option value="operator">Operator</option
 										><option value="owner">Owner</option></select
 									></label
 								><button
 									class="button primary"
-									disabled={pending.invite ||
+									disabled={!hydrated ||
+										pending.invite ||
 										(sendEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(inviteEmail.trim()))}
 									onclick={() =>
 										action(

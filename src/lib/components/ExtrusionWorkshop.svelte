@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { actionPending } from '#lib/domain/pending-action.js';
 	import ManualExtrusionControls from './ManualExtrusionControls.svelte';
-	import FeedbackRegion from './FeedbackRegion.svelte';
+	import { tick } from 'svelte';
 	import { temperatureReason } from '#lib/domain/temperature.js';
 	import { isHttpError } from '@sveltejs/kit';
 	import {
@@ -37,17 +38,18 @@
 	let lastAction = $state('');
 	let uncertain = $state(false);
 	let manualResult = $state<ExtrusionProposal | null>(null);
+	let repeatFrom = $state<string>();
+	let preparationHeading = $state<HTMLHeadingElement>();
+	let measurementHeading = $state<HTMLHeadingElement>();
+	let proposalHeading = $state<HTMLHeadingElement>();
+	let focusRequest = $state<{ id: string; when: 'active' | 'finished' }>();
 	const live = $derived(snapshot.mode === 'moonraker');
 	const interactive = $derived(!live || snapshot.liveFilament === true);
 	const session = $derived(snapshot.extrusion.session);
 	const active = $derived(extrusionActive(snapshot.extrusion));
 	const owns = $derived(session?.ownerId === userId);
 	const operator = $derived(['owner', 'operator'].includes(role));
-	const pending = $derived(
-		submitting ||
-			uncertain ||
-			snapshot.actions.some((a) => ['queued', 'sending'].includes(a.status))
-	);
+	const pending = $derived(submitting || uncertain || actionPending(snapshot));
 	const ready = $derived(
 		connected &&
 			snapshot.connection === 'connected' &&
@@ -69,6 +71,7 @@
 			loaded = false;
 			clear = false;
 		}
+		if (id !== previousRun && interactive && session?.before != null) after = undefined;
 		previousRun = id;
 		previousTerminal = terminal;
 	});
@@ -86,6 +89,17 @@
 		}
 	});
 	const proposal = $derived(interactive ? (session?.proposal ?? null) : manualResult);
+	const finishedProposal = $derived(interactive && session?.stage === 'finished' && !!proposal);
+	const showSetup = $derived(!active && (!finishedProposal || repeatFrom === session?.id));
+	$effect(() => {
+		if (!focusRequest || focusRequest.id !== session?.id) return;
+		const when = focusRequest.when;
+		if (when === 'active' ? !active : !finishedProposal) return;
+		focusRequest = undefined;
+		void tick().then(() => {
+			(when === 'active' ? measurementHeading : proposalHeading)?.focus();
+		});
+	});
 	const running = $derived(session?.stage === 'extruding' || session?.stage === 'feeding');
 	const validStart = $derived(
 		rotationDistance !== undefined &&
@@ -96,6 +110,11 @@
 			before >= 50 &&
 			before <= 200
 	);
+	async function repeatMeasurement() {
+		repeatFrom = session?.id;
+		await tick();
+		preparationHeading?.focus();
+	}
 	async function send(command: PrinterCommand) {
 		if (uncertain) return;
 		failure = '';
@@ -103,6 +122,9 @@
 			'runId' in command && ['extrusionBegin', 'extrusionFeed'].includes(command.type)
 				? command.runId
 				: crypto.randomUUID();
+		if (command.type === 'extrusionBegin' || command.type === 'extrusionFeed')
+			focusRequest = { id: command.runId, when: 'active' };
+		if (command.type === 'extrusionFinish') focusRequest = { id: command.runId, when: 'finished' };
 		submitting = true;
 		try {
 			await onSubmit(command, lastAction);
@@ -111,7 +133,10 @@
 				uncertain = true;
 				failure =
 					'Submission is unconfirmed. Check its receipt or wait for activity before another action; nothing will be resent.';
-			} else failure = cause.body.message;
+			} else {
+				focusRequest = undefined;
+				failure = cause.body.message;
+			}
 		} finally {
 			submitting = false;
 		}
@@ -137,7 +162,7 @@
 	}
 </script>
 
-<div class="workshop">
+{#snippet instructions()}
 	<details class="intro panel">
 		<summary>How the measurement works</summary>
 		<div>
@@ -168,15 +193,25 @@
 			>
 		</svg>
 	</details>
+{/snippet}
+
+<div class="workshop">
+	{#if finishedProposal && proposal}
+		<section class="panel">
+			{@render result(proposal, true)}
+		</section>
+	{:else if !interactive || !active}
+		{@render instructions()}
+	{/if}
 	{#if !interactive}<p class="notice">
 			Live filament movement is not enabled yet. You can calculate a proposal from a manually
 			performed 50 mm test below. No heating, movement, or configuration changes are sent to your
 			printer.
 		</p>{/if}
-	{#if interactive}
+	{#if interactive && showSetup}
 		<section class="panel">
 			<p class="eyebrow">01 · Prepare</p>
-			<h2>Ready the filament</h2>
+			<h2 tabindex="-1" bind:this={preparationHeading}>Ready the filament</h2>
 			<div class="preparation">
 				<div>
 					<strong>{idle ? 'Printer idle' : 'Printer has an active or uncertain job'}</strong>
@@ -218,13 +253,14 @@
 					</div>
 				</div>
 			</div>
+			{#if reason}<p class="readiness muted" role="status">{reason}</p>{/if}
 			<label class="check"
-				><input type="checkbox" bind:checked={loaded} disabled={active} />Filament is loaded,
-				gripped, and can feed freely.</label
+				><input type="checkbox" bind:checked={loaded} />Filament is loaded, gripped, and can feed
+				freely.</label
 			>
 			<label class="check"
-				><input type="checkbox" bind:checked={clear} disabled={active} />The nozzle has clearance
-				and extruded filament has somewhere to go.</label
+				><input type="checkbox" bind:checked={clear} />The nozzle has clearance and extruded
+				filament has somewhere to go.</label
 			>
 			<details class="handling">
 				<summary>Load or adjust filament</summary>
@@ -239,200 +275,168 @@
 						})}
 				/>
 			</details>
-			<FeedbackRegion active={!active && !!reason} label="Filament readiness"
-				>{#if !active && reason}<p class="muted" role="status">{reason}</p>{/if}</FeedbackRegion
-			>
 		</section>
 	{/if}
-	<section class="panel">
-		<p class="eyebrow">02 · Measure</p>
-		<h2>
-			{!interactive
-				? 'Enter your test measurements'
-				: active
-					? 'Your filament test'
-					: 'Mark, measure, then feed'}
-		</h2>
-		{#if interactive && active}
-			<p>
-				Started by <strong>{session!.ownerName}</strong>. {owns
-					? 'Enter your measurement below.'
-					: 'Only they can enter measurements.'}
-			</p>
-			{#if running}<p class="run-label">
-					{session!.stage === 'feeding'
-						? session!.distance < 0
-							? 'Retracting filament'
-							: 'Feeding filament'
-						: 'Feeding the measured 50 mm'} · {live ? 'live printer' : 'simulator'}
+	{#if !interactive || active || showSetup}
+		<section class="panel">
+			<p class="eyebrow">02 · Measure</p>
+			<h2 tabindex="-1" bind:this={measurementHeading}>
+				{!interactive
+					? 'Enter your test measurements'
+					: active
+						? 'Your filament test'
+						: 'Mark, measure, then feed'}
+			</h2>
+			{#if interactive && active}
+				<p>
+					Started by <strong>{session!.ownerName}</strong>.
+					{#if !owns && session!.stage !== 'feeding'}Only they can enter measurements.{/if}
 				</p>
-				<progress
-					max={Math.abs(session!.distance)}
-					value={live && running ? undefined : session!.completed}
-				></progress>
-				<p class="muted">
-					{live
-						? 'Waiting for the printer to finish feeding'
-						: `${session!.completed} / ${Math.abs(session!.distance)} mm`} · 1 mm/s. Closing this page
-					does not stop the workflow.
-				</p>
-			{:else if session!.stage === 'measure'}<p>
-					Measure from the same fixed intake point to your mark. The initial distance was <strong
-						>{session!.before} mm</strong
-					>. {live
-						? 'Measure the actual filament travel; the printer has no filament-distance encoder.'
-						: 'Enter an example measurement for this simulator; no real filament moved.'}
+				<p class="muted">Filament loading and nozzle clearance were confirmed at the start.</p>
+				{#if running}<p class="run-label">
+						{session!.stage === 'feeding'
+							? session!.distance < 0
+								? 'Retracting filament'
+								: 'Feeding filament'
+							: 'Feeding the measured 50 mm'} · {live ? 'live printer' : 'simulator'}
+					</p>
+					<progress
+						max={Math.abs(session!.distance)}
+						value={live && running ? undefined : session!.completed}
+					></progress>
+					<p class="muted">
+						{live
+							? 'Waiting for the printer to finish feeding'
+							: `${session!.completed} / ${Math.abs(session!.distance)} mm`} · 1 mm/s. Closing this page
+						does not stop the workflow.
+					</p>
+				{:else if session!.stage === 'measure'}<p>
+						Measure from the same fixed intake point to your mark. The initial distance was <strong
+							>{session!.before} mm</strong
+						>. {live
+							? 'Measure the actual filament travel; the printer has no filament-distance encoder.'
+							: 'Enter an example measurement for this simulator; no real filament moved.'}
+					</p>
+					<form
+						onsubmit={(event) => {
+							event.preventDefault();
+							void send({ type: 'extrusionMeasure', runId: session!.id, after: after ?? NaN });
+						}}
+					>
+						<label
+							>Remaining distance (mm)<input
+								type="number"
+								min="0"
+								max={session!.before!}
+								step="0.1"
+								bind:value={after}
+								required
+								disabled={!owns || pending}
+							/></label
+						><button class="primary" disabled={!owns || !ready || pending || after === undefined}
+							>Calculate proposal</button
+						>
+					</form>{/if}
+			{:else}
+				<p>
+					Use the current extruder <code>rotation_distance</code>, including any runtime override.
+					Make a fresh mark about 70 mm from a fixed point at the intake and measure it precisely.
+					Keep the existing <code>gear_ratio</code> unchanged.
 				</p>
 				<form
 					onsubmit={(event) => {
 						event.preventDefault();
-						void send({ type: 'extrusionMeasure', runId: session!.id, after: after ?? NaN });
+						if (!interactive) calculate();
+						else
+							void send({
+								type: 'extrusionBegin',
+								runId: crypto.randomUUID(),
+								rotationDistance: rotationDistance!,
+								before: before!,
+								confirmed: loaded && clear
+							});
 					}}
 				>
-					<label
-						>Remaining distance (mm)<input
-							type="number"
-							min="0"
-							max={session!.before!}
-							step="0.1"
-							bind:value={after}
-							required
-							disabled={!owns || pending}
-						/></label
-					><button class="primary" disabled={!owns || !ready || pending || after === undefined}
-						>Calculate proposal</button
-					>
-				</form>{/if}
-		{:else}
-			<p>
-				Use the current extruder <code>rotation_distance</code>, including any runtime override.
-				Make a mark about 70 mm from a fixed point at the intake and measure it precisely. Keep the
-				existing <code>gear_ratio</code> unchanged.
-			</p>
-			<form
-				onsubmit={(event) => {
-					event.preventDefault();
-					if (!interactive) calculate();
-					else
-						void send({
-							type: 'extrusionBegin',
-							runId: crypto.randomUUID(),
-							rotationDistance: rotationDistance!,
-							before: before!,
-							confirmed: loaded && clear
-						});
-				}}
-			>
-				<div class="fields">
-					<label
-						>Current rotation distance (mm)<input
-							type="number"
-							min="0.001"
-							max="1000"
-							step="any"
-							bind:value={rotationDistance}
-							required
-							placeholder="From your extruder settings"
-						/></label
-					><label
-						>Initial mark distance (mm)<input
-							type="number"
-							min="50"
-							max="200"
-							step="0.1"
-							bind:value={before}
-							required
-						/></label
-					>{#if !interactive}<label
-							>Remaining after 50 mm (mm)<input
+					<div class="fields">
+						<label
+							>Current rotation distance (mm)<input
 								type="number"
-								min="0"
-								max="199.9"
-								step="0.1"
-								bind:value={after}
+								min="0.001"
+								max="1000"
+								step="any"
+								bind:value={rotationDistance}
 								required
 							/></label
-						>{/if}
-				</div>
-				{#if !interactive}<p>
-						Perform your manual test slowly at 1 mm/s using a suitable filament temperature, then
-						enter the remaining distance. These inputs stay editable while disconnected.
-					</p>{/if}
-				<button
-					class="primary"
-					disabled={!validStart ||
-						(interactive && (!connected || Boolean(reason) || pending || !loaded || !clear))}
-					>{!interactive
-						? 'Calculate proposal'
-						: live
-							? 'Extrude 50 mm · live printer'
-							: 'Extrude 50 mm · simulator'}</button
-				>
-			</form>
-		{/if}
-		<FeedbackRegion
-			active={interactive && session?.stage === 'interrupted'}
-			label="Extrusion recovery"
-			>{#if interactive && session?.stage === 'interrupted'}<p class="notice" role="alert">
-					{session.message}
-				</p>{/if}</FeedbackRegion
-		>
-		{#if proposal}
-			<div class="result">
-				<p class="eyebrow">
-					{live ? 'Manual measurement' : 'Simulator measurement'} · proposal only
-				</p>
-				<h3>{proposal.proposed.toFixed(3)} <span>mm rotation distance</span></h3>
-				<p>
-					{proposal.before} − {proposal.after} = {proposal.actual.toFixed(2)} mm measured travel.<br
-					/>{proposal.rotationDistance} × {proposal.actual.toFixed(2)} / 50 = {proposal.proposed.toFixed(
-						3
-					)}
-				</p>
-				<p class:warning={proposal.repeat}>
-					{proposal.repeat
-						? 'The difference exceeds 2 mm. Repeat with a fresh mark before applying a change; check for slipping or a blocked nozzle.'
-						: 'Repeat the test to confirm the result before changing printer settings.'}
-				</p>
-				<button onclick={exportProposal}>Export proposal</button>
-				{#if role === 'owner' && onReviewProposal}<button
-						onclick={() => onReviewProposal?.(proposal)}>Review in configuration</button
-					>{:else if role !== 'owner'}<p class="muted">
-						An owner can add this result to a reviewed configuration draft. You can export the
-						proposal for them.
-					</p>{/if}
-				<p class="muted">
-					This does not apply or save a printer setting. Review the exported snippet against your
-					existing [extruder] section.
-				</p>
-			</div>
-		{/if}
-		{#if interactive && active}
-			<div class="finish">
-				<label class="check"
-					><input type="checkbox" bind:checked={coolNozzle} />Cool down the nozzle when finishing or
-					cancelling</label
-				>
-				<div class="button-row">
-					{#if session!.stage === 'review'}<button
-							class="primary"
-							disabled={!owns || !ready || pending}
-							onclick={() => send({ type: 'extrusionFinish', runId: session!.id, coolNozzle })}
-							>Finish measurement</button
-						>{/if}<button
-						disabled={(!owns && role !== 'owner') || !ready || pending || (live && running)}
-						onclick={() =>
-							send({ type: 'extrusionCancel', runId: session!.id, coolNozzle, force: !owns })}
-						>{owns ? 'Cancel workflow' : 'End operator’s workflow'}</button
+						><label
+							>Initial mark distance (mm)<input
+								type="number"
+								min="50"
+								max="200"
+								step="0.1"
+								bind:value={before}
+								required
+							/></label
+						>{#if !interactive}<label
+								>Remaining after 50 mm (mm)<input
+									type="number"
+									min="0"
+									max="199.9"
+									step="0.1"
+									bind:value={after}
+									required
+								/></label
+							>{/if}
+					</div>
+					{#if !interactive}<p>
+							Perform your manual test slowly at 1 mm/s using a suitable filament temperature, then
+							enter the remaining distance. These inputs stay editable while disconnected.
+						</p>{/if}
+					<button
+						class="primary"
+						disabled={!validStart ||
+							(interactive && (!connected || Boolean(reason) || pending || !loaded || !clear))}
+						>{!interactive
+							? 'Calculate proposal'
+							: live
+								? 'Extrude 50 mm · live printer'
+								: 'Extrude 50 mm · simulator'}</button
 					>
+				</form>
+			{/if}
+			{#if interactive && session?.stage === 'interrupted'}
+				<p class="notice" role="alert">{session.message}</p>
+			{/if}
+			{#if proposal && !finishedProposal}
+				<div class="result">{@render result(proposal, false)}</div>
+			{/if}
+			{#if interactive && active}
+				<div class="finish">
+					<label class="check"
+						><input type="checkbox" bind:checked={coolNozzle} />Cool down the nozzle when finishing
+						or cancelling</label
+					>
+					<div class="button-row">
+						{#if session!.stage === 'review'}<button
+								class="primary"
+								disabled={!owns || !ready || pending}
+								onclick={() => send({ type: 'extrusionFinish', runId: session!.id, coolNozzle })}
+								>Finish measurement</button
+							>{/if}<button
+							disabled={(!owns && role !== 'owner') || !ready || pending || (live && running)}
+							onclick={() =>
+								send({ type: 'extrusionCancel', runId: session!.id, coolNozzle, force: !owns })}
+							>{owns ? 'Cancel workflow' : 'End operator’s workflow'}</button
+						>
+					</div>
 				</div>
-			</div>
-		{:else if interactive && session?.stage === 'finished'}<p class="muted" role="status">
-				{session.proposal
-					? 'Measurement finished. The proposal remains unapplied.'
-					: 'Filament movement finished.'}
-			</p>{/if}
-	</section>
+			{:else if interactive && session?.stage === 'finished' && !finishedProposal}
+				<p class="muted" role="status">Filament movement finished.</p>
+			{/if}
+		</section>
+	{/if}
+	{#if interactive && (active || finishedProposal)}
+		{@render instructions()}
+	{/if}
 	<details class="panel guidance">
 		<summary>Travel, flow and pressure advance</summary>
 		<p>
@@ -447,6 +451,53 @@
 		>
 	</details>
 </div>
+
+{#snippet result(value: ExtrusionProposal, finished: boolean)}
+	<p class="eyebrow">{live ? 'Manual measurement' : 'Simulator measurement'} · proposal only</p>
+	<svelte:element
+		this={finished ? 'h2' : 'h3'}
+		class="proposal-heading"
+		tabindex={finished ? -1 : undefined}
+		bind:this={proposalHeading}
+	>
+		{value.proposed.toFixed(3)} mm rotation distance
+	</svelte:element>
+	{#if finished}
+		<p class="muted" role="status">Measurement finished. The proposal remains unapplied.</p>
+	{/if}
+	<p class:warning={value.repeat}>
+		{value.repeat
+			? 'The difference exceeds 2 mm. Repeat with a fresh mark before applying a change; check for slipping or a blocked nozzle.'
+			: 'Repeat the test to confirm the result before changing printer settings.'}
+	</p>
+	<div class="button-row proposal-actions">
+		{#if role === 'owner' && onReviewProposal}
+			<button class:primary={finished} onclick={() => onReviewProposal?.(value)}>
+				Review in configuration
+			</button>
+		{/if}
+		<button onclick={exportProposal}>Export proposal</button>
+		{#if finished && operator && !showSetup}
+			<button onclick={repeatMeasurement}>Repeat measurement</button>
+		{/if}
+	</div>
+	{#if role !== 'owner'}
+		<p class="muted">
+			An owner can add this result to a reviewed configuration draft. You can export the proposal
+			for them.
+		</p>
+	{/if}
+	<p class="muted">
+		{value.before} − {value.after} = {value.actual.toFixed(2)} mm measured travel.<br />
+		{value.rotationDistance} × {value.actual.toFixed(2)} / 50 = {value.proposed.toFixed(3)}
+	</p>
+	{#if !finished}
+		<p class="muted">
+			This does not apply or save a printer setting. Review the exported snippet against your
+			existing [extruder] section.
+		</p>
+	{/if}
+{/snippet}
 
 {#if failure || receipt?.status === 'failed' || receipt?.status === 'unknown'}<p
 		class="notice error"
@@ -617,14 +668,19 @@
 		background: var(--canvas);
 		border: 1px solid var(--border);
 	}
-	h3 {
+	.proposal-heading {
 		font-family: 'Newsreader Variable', Georgia, serif;
-		font-size: 2.2rem;
+		font-size: clamp(1.65rem, 4vw, 2.2rem);
+		line-height: 1.15;
 		margin: 0.6rem 0;
 	}
-	h3 span {
-		font-family: inherit;
-		font-size: 1.1rem;
+	.proposal-actions {
+		margin-block: 1rem;
+	}
+	.readiness {
+		border-inline-start: 3px solid var(--accent);
+		border-radius: 0.35rem;
+		padding: 0.5rem 0.75rem;
 	}
 	progress {
 		width: 100%;

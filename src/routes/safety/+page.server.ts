@@ -1,73 +1,52 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { Effect, SubscriptionRef } from 'effect';
-import { sameOrigin } from '#lib/server/auth/index.js';
-import { safetyActor } from '#lib/server/safety-actor.js';
-import { runtime } from '#lib/server/runtime.js';
-import { PrinterService } from '#lib/server/printer-service.js';
-import { SafetyService } from '#lib/server/safety-service.js';
-import { readActionBody } from '#lib/server/action-body.js';
+import { Effect } from 'effect';
 import { parseSafetyForm } from '#lib/domain/safety.js';
-import type { Actions, PageServerLoad } from './$types.js';
-export const load: PageServerLoad = async (event) => {
-	safetyActor(event);
-	const snapshot = await runtime.runPromise(
-		Effect.gen(function* () {
-			return yield* SubscriptionRef.get((yield* PrinterService).state);
-		})
-	);
-	const intent = event.url.searchParams.get('intent');
-	return {
-		snapshot,
-		intent: ['stop', 'cooldown', 'emergency', 'review', 'abortProbe', 'restart'].includes(
-			intent ?? ''
-		)
-			? intent!
-			: 'emergency'
-	};
-};
+import { boundedForm } from '#lib/server/action-body.js';
+import { sameOrigin } from '#lib/server/auth/index.js';
+import { Controls } from '#lib/server/capabilities.js';
+import { currentPrinter } from '#lib/server/printer-page.js';
+import { Operator } from '#lib/server/scopes.js';
+import type { Actions } from './$types.js';
+
+export const load = Operator.handler(() => currentPrinter);
+
+/**
+ * Compatibility for pages opened before remote forms. Their emergency stop still
+ * posts here after an upgrade and must reach the printer. Current pages use
+ * emergencyStop. Nothing else from an older page is accepted.
+ */
 export const actions: Actions = {
 	default: async (event) => {
 		sameOrigin(event.request);
-		const actor = safetyActor(event),
-			data = await readActionBody(event.request);
-		const service = await runtime.runPromise(SafetyService);
-		if (['review', 'acknowledge', 'verify'].includes(String(data.get('intent')))) {
-			const id = data.get('actionId');
-			if (
-				data.getAll('intent').length !== 1 ||
-				data.getAll('actionId').length !== 1 ||
-				typeof id !== 'string' ||
-				!/^[a-f0-9-]{36}$/i.test(id) ||
-				data.getAll('confirmed').length !== 1 ||
-				data.get('confirmed') !== 'true'
-			)
-				return fail(400, { message: 'Confirm the safety review.' });
-			const operation =
-				data.get('intent') === 'acknowledge'
-					? service.acknowledge
-					: data.get('intent') === 'verify'
-						? (token: string, actor: Parameters<typeof service.verify>[1]) =>
-								service.acknowledge(token, actor).pipe(Effect.andThen(service.verify(token, actor)))
-						: service.review;
-			const result = await runtime.runPromise(operation(id, actor).pipe(Effect.result));
-			if (result._tag === 'Failure') return fail(409, { message: result.failure.message });
-			if (
-				event.request.headers.get('x-sveltekit-action') === 'true' &&
-				data.get('intent') !== 'review'
-			)
-				return { recoveryUpdated: true };
-			redirect(303, '/');
-		}
-		let request;
-		try {
-			request = parseSafetyForm(data);
-		} catch {
-			return fail(400, { message: 'Check and confirm the safety action. Nothing was submitted.' });
-		}
-		const result = await runtime.runPromise(service.submit(request, actor).pipe(Effect.result));
-		if (result._tag === 'Failure') return fail(409, { message: result.failure.message });
-		if (event.request.headers.get('x-sveltekit-action') === 'true')
-			return { receipt: result.success };
-		redirect(303, `/safety/${result.success.id}`);
+		const body = await (await boundedForm(event.request)).text();
+		const data = Object.fromEntries(new URLSearchParams(body));
+		const result = await Operator.for(event).runPromise(
+			Effect.gen(function* () {
+				const { emergency } = yield* Controls;
+				if (data.intent !== 'emergency')
+					return fail(409, {
+						message:
+							'Perilune was updated. Nothing was submitted. Return to the overview and reload it before trying again.'
+					});
+				let id: string;
+				try {
+					({ id } = parseSafetyForm(data));
+				} catch {
+					return fail(400, {
+						message: 'Check and confirm the safety action. Nothing was submitted.'
+					});
+				}
+				// The older form unlocks for a refusal and treats any thrown error as unknown.
+				return yield* emergency(id).pipe(
+					Effect.match({
+						onFailure: ({ message }) => fail(409, { message }),
+						onSuccess: (receipt) => ({ receipt })
+					})
+				);
+			})
+		);
+		if ('receipt' in result && event.request.headers.get('x-sveltekit-action') !== 'true')
+			redirect(303, `/safety/${result.receipt.id}`);
+		return result;
 	}
 };

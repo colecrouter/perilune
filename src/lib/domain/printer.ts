@@ -168,6 +168,8 @@ export interface PrinterSnapshot {
 	extrusion: ExtrusionState;
 	liveMesh: { enabled: boolean; plan: LiveMeshPlan | null; pendingConfig: boolean };
 	actions: ActionRecord[];
+	/** Set for viewers, whose snapshot omits receipts. */
+	actionPending?: boolean;
 }
 export const initialSnapshot = (): PrinterSnapshot => ({
 	pid: { enabled: true, run: null },

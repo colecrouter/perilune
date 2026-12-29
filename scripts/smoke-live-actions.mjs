@@ -1,4 +1,4 @@
-import { appRequest, remoteResult } from './smoke-remote-helper.mjs';
+import { parseDevalue, remoteCommand, remoteResult } from './smoke-remote-helper.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -131,7 +131,8 @@ const publish = () => {
 protocol.on('connection', (socket) => {
 	connections++;
 	socket.on('message', (bytes) => {
-		const req = JSON.parse(bytes.toString());
+		assert.ok(Buffer.isBuffer(bytes));
+		const req = JSON.parse(bytes.toString('utf8'));
 		let result = {};
 		switch (req.method) {
 			case 'server.info':
@@ -229,7 +230,6 @@ const port = '4198',
 	base = `http://127.0.0.1:${port}`;
 const app = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: port,
 		PERILUNE_ORIGIN: base,
@@ -274,7 +274,7 @@ try {
 	});
 	page.setDefaultTimeout(15000);
 	await page.goto(base);
-	await page.getByText(/Live controls enabled · shared across operators/).waitFor();
+	await page.getByText(/Live printer · Controls shared across operators/).waitFor();
 	await page.goto(base + '/calibration/pid');
 	await page.getByRole('checkbox', { name: /I am attending/ }).check();
 	await page.getByRole('button', { name: 'Start heater calibration', exact: true }).click();
@@ -316,7 +316,7 @@ try {
 		true
 	);
 	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
-	await page.screenshot({ path: '/tmp/perilune-pid-inline-save-mobile.png', fullPage: true });
+	await page.screenshot({ path: 'test-results/pid-inline-save-mobile.png', fullPage: true });
 	await saveReview.getByRole('button', { name: 'Close', exact: true }).click();
 	pendingKp = '21';
 	await page.getByRole('button', { name: 'Discard…', exact: true }).click();
@@ -328,7 +328,7 @@ try {
 		await discardReview.getByRole('button', { name: 'Discard settings & restart' }).isDisabled(),
 		true
 	);
-	await page.screenshot({ path: '/tmp/perilune-pid-inline-discard-mobile.png', fullPage: true });
+	await page.screenshot({ path: 'test-results/pid-inline-discard-mobile.png', fullPage: true });
 	await discardReview.getByRole('button', { name: 'Close', exact: true }).click();
 	await page.unroute(pidReviewURL);
 	status.configfile.save_config_pending = false;
@@ -371,9 +371,10 @@ try {
 	const start = page.getByRole('dialog');
 	await start.getByRole('heading', { name: 'Start this print?', exact: true }).waitFor();
 	await start.getByRole('button', { name: /Start/ }).click();
-	await page.waitForFunction(
-		() => document.querySelector('[aria-label="Current job"]')?.dataset.jobState === 'printing'
-	);
+	await page
+		.getByRole('region', { name: 'Print status' })
+		.getByText('Printing', { exact: true })
+		.waitFor();
 	assert.equal(status.print_stats.state, 'printing');
 	// Slicer-managed changes adopt an existing pause without adding M600/park/purge.
 	status.extruder.temperature = 200;
@@ -786,12 +787,15 @@ try {
 		.waitFor();
 	assert.equal(operations.filter((op) => op.script === 'M105\nM114\nM400').length, 1);
 
-	const printKeyResponse = await appRequest(context.request, 'POST', base + '/api/jobs/key', {
-		headers: { Origin: base },
-		data: { name: 'Native slicer fixture', canPrint: true }
-	});
-	assert.equal(printKeyResponse.status(), 200);
-	const printKey = await printKeyResponse.json();
+	const printKeyResponse = await remoteCommand(
+		context.request,
+		base,
+		'integrations',
+		'createSlicerKey',
+		{ name: 'Native slicer fixture', canPrint: true }
+	);
+	assert.equal(printKeyResponse.status, 200);
+	const printKey = printKeyResponse.value;
 	const startCount = operations.filter((op) => op.method === 'printer.print.start').length;
 	const slicerStart = () =>
 		fetch(base + '/printer/print/start', {
@@ -811,17 +815,12 @@ try {
 		operations.filter((op) => op.method === 'printer.print.start').length,
 		startCount + 1
 	);
-	await appRequest(context.request, 'POST', base + '/api/jobs/revoke-key', {
-		headers: { Origin: base },
-		data: { id: printKey.key.id }
-	});
+	await remoteCommand(context.request, base, 'integrations', 'revokeSlicerKey', printKey.key.id);
 	assert.equal((await slicerStart()).status, 401);
 	await page.goto(base + '/jobs');
 	await page.getByRole('button', { name: 'Stop print', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Stop print', exact: true }).click();
-	await page.waitForFunction(
-		() => document.querySelector('[aria-label="Current job"]').dataset.jobState === 'cancelled'
-	);
+	await page.getByRole('heading', { name: 'Print stopped', exact: true }).waitFor();
 
 	// Telemetry can arrive before the cancel receipt commits. Let that worker finish
 	// before replacing the fixture state with a different paused print.
@@ -896,7 +895,7 @@ try {
 	await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth);
 	const stopCurrentJob = page.getByRole('link', { name: 'Stop current job', exact: true });
 	await stopCurrentJob.waitFor();
-	await page.screenshot({ path: '/tmp/perilune-stop-recovery-mobile.png' });
+	await page.screenshot({ path: 'test-results/stop-recovery-mobile.png' });
 	await page.getByText('Previous action details', { exact: true }).click();
 	await receipt.waitFor();
 	await page.getByText('Previous action details', { exact: true }).click();
@@ -910,6 +909,43 @@ try {
 		cancelsBefore + 1
 	);
 	assert.equal(safetyRequests.filter((path) => path === '/printer/print/cancel').length, 2);
+
+	// Pages from alpha.2 post emergency stops to /safety. The release rehearsal uses
+	// that build's own pages. These are its two request formats.
+	const stops = () => safetyRequests.filter((path) => path === '/printer/emergency_stop').length;
+	const legacyStop = (id, headers) =>
+		context.request.post(base + '/safety', {
+			headers: { Origin: base, ...headers },
+			form: { id, intent: 'emergency', confirmed: 'true' },
+			maxRedirects: 0
+		});
+	const settledStop = async (id) => {
+		const read = () =>
+			JSON.parse(database.prepare('SELECT record FROM safety_actions WHERE id=?').get(id).record);
+		for (let i = 0; i < 100 && read().status !== 'completed'; i++)
+			await new Promise((r) => setTimeout(r, 50));
+		assert.equal(read().status, 'completed');
+	};
+	const stopsBefore = stops();
+	const enhancedStop = crypto.randomUUID();
+	const enhancedHeaders = { Accept: 'application/json', 'x-sveltekit-action': 'true' };
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const reply = await legacyStop(enhancedStop, enhancedHeaders);
+		assert.equal(reply.status(), 200);
+		const result = await reply.json();
+		assert.equal(result.type, 'success', JSON.stringify(result));
+		assert.equal(parseDevalue(result.data).receipt.id, enhancedStop);
+		await settledStop(enhancedStop);
+	}
+	assert.equal(stops(), stopsBefore + 1, 'A repeated legacy ID is not replayed');
+	const plainStop = crypto.randomUUID();
+	for (let attempt = 0; attempt < 2; attempt++) {
+		const reply = await legacyStop(plainStop, { Accept: 'text/html' });
+		assert.equal(reply.status(), 303);
+		assert.equal(reply.headers().location, `/safety/${plainStop}`);
+		await settledStop(plainStop);
+	}
+	assert.equal(stops(), stopsBefore + 2);
 
 	database.close();
 	await native.close();

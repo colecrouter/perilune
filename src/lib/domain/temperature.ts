@@ -1,3 +1,4 @@
+import { actionPending } from './pending-action.js';
 import { safetyReason } from './safety.js';
 import type { PrinterSnapshot } from './printer.js';
 export interface TemperatureSensor {
@@ -83,10 +84,7 @@ export function temperatureReason(
 		return 'Calibration owns the heater controls. Finish or cancel it first.';
 	if (heater && (state.heaters[heater].current === null || state.heaters[heater].target === null))
 		return 'Heater telemetry is unavailable.';
-	if (
-		includePending &&
-		state.actions.some((action) => ['queued', 'sending'].includes(action.status))
-	)
+	if (includePending && actionPending(state))
 		return 'Another action is pending. Wait for it to finish.';
 	return null;
 }

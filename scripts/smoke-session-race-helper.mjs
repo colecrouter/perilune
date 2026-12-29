@@ -1,4 +1,4 @@
-import { appRequest, remoteEndpoint } from './smoke-remote-helper.mjs';
+import { remoteQuery, remoteCommand, remoteEndpoint } from './smoke-remote-helper.mjs';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 const sessionCookie = async (context) =>
@@ -35,28 +35,29 @@ export async function testSessionCookieOrdering(owner, base, filename) {
 			await captured;
 			const prior = await sessionCookie(device);
 			if (replacement === 'login') {
-				const r = await appRequest(device.request, 'POST', base + '/api/auth/sign-in/email', {
+				const r = await device.request.post(base + '/api/auth/sign-in/email', {
 					headers: { Origin: base },
 					data: { email: 'owner@example.test', password: 'fixture-owner-password' }
 				});
 				assert.equal(r.status(), 200);
 			} else {
-				const grant = await (
-					await appRequest(device.request, 'POST', base + '/api/pairing/start', {
-						headers: { Origin: base },
-						data: { name: 'Race fixture' }
+				const grant = (
+					await remoteCommand(device.request, base, 'pairing', 'pairBrowser', {
+						operation: 'start',
+						name: 'Race fixture'
 					})
-				).json();
-				const approved = await appRequest(owner.request, 'POST', base + '/api/pairing/approve', {
-					headers: { Origin: base },
-					data: { code: grant.code, approve: true }
+				).value;
+				const approved = await remoteCommand(owner.request, base, 'pairing', 'reviewPairing', {
+					operation: 'approve',
+					code: grant.code,
+					approve: true
 				});
-				assert.equal(approved.status(), 200);
-				const redeemed = await appRequest(device.request, 'POST', base + '/api/pairing/poll', {
-					headers: { Origin: base },
-					data: { token: grant.token }
+				assert.equal(approved.status, 200);
+				const redeemed = await remoteCommand(device.request, base, 'pairing', 'pairBrowser', {
+					operation: 'poll',
+					token: grant.token
 				});
-				assert.equal(redeemed.status(), 200);
+				assert.equal(redeemed.status, 200);
 			}
 			const installed = await sessionCookie(device);
 			assert.notEqual(installed, prior);
@@ -72,20 +73,20 @@ export async function testSessionCookieOrdering(owner, base, filename) {
 					oldResponseRenewedCookie: renewalCookie,
 					newSessionOverwritten: overwritten,
 					independentOwnerSessionStillValid:
-						(await appRequest(owner.request, 'GET', base + '/api/account/browsers')).status() ===
+						(await remoteQuery(owner.request, base, 'integrations', 'getIntegrations')).status ===
 						200
 				})
 			);
 			assert.equal(overwritten, false, 'A delayed old response must not replace the new session');
 			assert.equal(renewalCookie, false);
 			assert.equal(
-				(await appRequest(owner.request, 'GET', base + '/api/account/browsers')).status(),
+				(await remoteQuery(owner.request, base, 'integrations', 'getIntegrations')).status,
 				200
 			);
 		} finally {
 			release?.();
 			if (createdCookie) {
-				const signedOut = await appRequest(device.request, 'POST', base + '/api/auth/sign-out', {
+				const signedOut = await device.request.post(base + '/api/auth/sign-out', {
 					headers: { Origin: base, Cookie: createdCookie.name + '=' + createdCookie.value }
 				});
 				assert.equal(signedOut.status(), 200);

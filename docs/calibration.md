@@ -84,6 +84,28 @@ Print-based flow/pressure-advance tuning remains a separate milestone.
 
 For interrupted operations, see [recovery](recovery.md).
 
+## Simulator Z-offset workshop (unreleased)
+
+**Adjust**, **First layer** and **Finish** show the current step. Compare the
+candidate offset with your starting value, choose an increment and use **Z +**
+or **Z −** to adjust the illustration. Returning to Adjust keeps the increment.
+Review the applied offset and the saved default separately. Saving a new
+default or discarding the candidate requires an explicit choice. This rehearsal
+does not move the printer.
+
+## Extrusion measurement flow (unreleased)
+
+During a measured run or a feed/retract, the workshop shows its progress and
+indicates that filament loading and nozzle clearance were confirmed at the start.
+After finishing a measurement, the unapplied proposal appears first, with
+**Review in configuration** for owners and **Export proposal**.
+
+Choose **Repeat measurement** to open preparation for a fresh mark. Enter or
+verify the measurement inputs, re-confirm loaded filament and nozzle clearance,
+and wait for the nozzle to settle at the selected target before starting.
+Opening preparation leaves the proposal available. If you chose to cool down
+at finish, set the nozzle target again before the next run.
+
 ## Stable live paper-test controls (unreleased)
 
 Preparation includes **Home All**, using the same guarded action as printer

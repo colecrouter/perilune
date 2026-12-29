@@ -42,7 +42,12 @@
 			<h1>PID heater calibration</h1>
 			<p>Give your heater a steadier orbit.</p>
 		</header>
-		<PidWorkshop {snapshot} connected={updates.available} role={data.user?.role ?? 'viewer'} />
+		<PidWorkshop
+			{snapshot}
+			accountId={data.user!.id}
+			connected={updates.available}
+			role={data.user?.role ?? 'viewer'}
+		/>
 		<section class="panel chart">
 			<h2>Temperature during calibration</h2>
 			<TemperatureHistory

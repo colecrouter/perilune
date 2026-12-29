@@ -1,4 +1,4 @@
-import { appRequest } from './smoke-remote-helper.mjs';
+import { remoteQuery, remoteCommand } from './smoke-remote-helper.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:net';
@@ -54,7 +54,6 @@ const directory = await mkdtemp(join(tmpdir(), 'perilune-mail-smoke-')),
 	base = 'http://localhost:4204';
 const app = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: '4204',
 		PERILUNE_ORIGIN: base,
@@ -123,7 +122,7 @@ try {
 		entry = await unauth.newPage();
 	await entry.goto(verification);
 	assert.equal(
-		(await appRequest(owner.request, 'GET', base + '/api/account/manage')).status(),
+		(await remoteQuery(owner.request, base, 'account', 'getAccess')).status,
 		200,
 		'Opening an email must not revoke sessions'
 	);
@@ -147,10 +146,7 @@ try {
 		.fill('replacement-owner-password');
 	await entry.getByRole('button', { name: 'Update password', exact: true }).click();
 	await entry.getByRole('status').filter({ hasText: 'Password updated.' }).waitFor();
-	assert.equal(
-		(await appRequest(owner.request, 'GET', base + '/api/account/manage')).status(),
-		401
-	);
+	assert.equal((await remoteQuery(owner.request, base, 'account', 'getAccess')).status, 401);
 	await entry.getByRole('link', { name: 'Back to sign in', exact: true }).click();
 	await entry.getByLabel('Email', { exact: true }).fill('owner@example.test');
 	await entry.getByLabel('Password', { exact: true }).fill('replacement-owner-password');
@@ -188,19 +184,23 @@ try {
 		await joinPage.getByRole('button', { name: 'Create account', exact: true }).isDisabled(),
 		true
 	);
-	const request = await appRequest(guest.request, 'POST', base + '/api/access/request-reset', {
-		headers: { origin: base },
-		data: { email: 'nobody@example.test' }
+	const request = await remoteCommand(guest.request, base, 'access', 'accountEntry', {
+		operation: 'request-reset',
+		email: 'nobody@example.test'
 	});
-	assert.equal(request.status(), 200);
-	assert.match((await request.json()).message, /If this account/);
+	assert.equal(request.status, 200);
+	assert.match(request.value.message, /If this account/);
 	assert.equal(
 		(
-			await appRequest(guest.request, 'POST', base + '/api/access/request-reset', {
-				headers: { origin: 'https://untrusted.example' },
-				data: { email: 'owner@example.test' }
-			})
-		).status(),
+			await remoteCommand(
+				guest.request,
+				base,
+				'access',
+				'accountEntry',
+				{ operation: 'request-reset', email: 'owner@example.test' },
+				{ headers: { Origin: 'https://untrusted.example' } }
+			)
+		).status,
 		403
 	);
 	assert.deepEqual(errors, []);

@@ -1,4 +1,6 @@
 vi.mock('../../routes/configuration/configuration.remote.js', () => ({
+	acceptExternalConfiguration: vi.fn(),
+	getConfigurationDocument: vi.fn(),
 	getConfigurationRecovery: () =>
 		Object.assign(
 			fetch('/api/configuration/application').then(async (r) => {

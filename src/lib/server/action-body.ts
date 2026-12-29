@@ -44,12 +44,21 @@ export async function readBoundedBody(request: Request, limit = 8192): Promise<U
 	}
 }
 
-export async function readActionBody(request: Request): Promise<FormData> {
+/** Kit reads plain remote form posts itself. Bound them first, as the hook does for its own calls. */
+export async function boundedForm(request: Request): Promise<Request> {
 	if (!request.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded'))
 		error(415, 'Use an encoded action form.');
 	const bytes = await readBoundedBody(request);
-	const form = new FormData();
-	for (const [key, value] of new URLSearchParams(new TextDecoder().decode(bytes)))
-		form.append(key, value);
-	return form;
+	const names = [...new URLSearchParams(new TextDecoder().decode(bytes)).keys()];
+	if (new Set(names).size !== names.length)
+		error(400, 'Check the action fields. No action was submitted.');
+	return withBody(request, bytes);
 }
+
+export const withBody = (request: Request, body: Uint8Array) =>
+	new Request(request.url, {
+		method: request.method,
+		headers: request.headers,
+		body: new Uint8Array(body),
+		signal: request.signal
+	});

@@ -12,6 +12,30 @@ receives current state immediately. Per-stream iterators close when the request,
 server shutdown, or HMR generation ends. `sveltekit-effect` owns finite request
 execution only; its documented lifecycle does not cover streaming iteration.
 
+### Request authority and process lifetime (unreleased)
+
+`src/lib/server/scopes.ts` keeps the process graph private. The finite
+`Public`, `Authenticated`, `Operator`, `Owner` and `Slicer` executors compose
+retained service projections with fresh request authority through
+`sveltekit-effect` 0.4.0. [The executor and transport inventory](frontend-remote-functions.md)
+lists each capability set and the nine HTTP routes with dedicated consumers.
+The hook starts the shared graph and applies request limits. The live-query
+adapter receives its sources at startup and closes each iterator when its
+session, request or process ends.
+
+Session-bound file reads stop on revocation. Upload and removal permissions
+are checked again when the operation can run. Local mutations recheck inside
+the SQLite transaction and publish only committed changes. Simulator removal,
+print admission and print start settlement share the printer gate. When a jog
+reply is lost, the tab retains the operation ID until the operator or stream
+reconciles it. Checking an absent ID closes it against late arrival.
+
+Printer commands submitted by remote function or progressive form
+must match the account that rendered the page. The account field is a
+consistency check. The authenticated session supplies the actor and its
+permissions. Old tabs without this field must reload after upgrading.
+Only print commands participate in the print recovery journal.
+
 The Node entrypoint configures private adapter origin headers and overwrites them
 for every request. PERILUNE_ORIGIN optionally sets the canonical browser origin
 at runtime. Otherwise local HTTP derives the host from the request. Forwarded
@@ -186,7 +210,7 @@ with owner-selected roles; raw tokens only appear in the issued link's fragment.
 Reservations remain consumed on failure/crash to avoid ambiguous replay. The local
 setup-reset command requires stopping an account-free installation first.
 
-Every remote function and camera route checks a current session and required role.
+Private remote functions and camera routes check a current session and required role.
 Account mutations revalidate after body parsing. Same-origin checks protect account
 POSTs and Better Auth's own origin checks protect auth endpoints. Rate limiting
 uses a dedicated header overwritten from the socket by the Node server, and from
@@ -613,7 +637,7 @@ advance, temperature/retraction towers remain later print-based tuning work.
 ## Configuration workspace
 
 `/configuration` and its remote queries/commands are owner-only surfaces. Operators/viewers
-receive no filenames, content, backups, or exports. Configuration never enters the
+receive HTTP 403 and no filenames, content, backups, or exports. Configuration never enters the
 shared dashboard or action history. A process-scoped ConfigurationService owns
 bounded saves and SQLite access; finite HTTP reads use request aborts and deadlines.
 
@@ -631,24 +655,25 @@ backup stages a draft for a new reviewed revision. Retention is 20 backups per
 file and 100 receipts; old replay attempts still fail revision comparison rather
 than overwriting newer work. Simulator saves do not change running printer state.
 
-Live mode uses only GETs to the fixed Moonraker config root. Validated relative
+The live file browser uses only GETs to the fixed Moonraker config root. Validated relative
 paths, encoded segments, file/response limits, redirect refusal, private API-key
 headers, and ten-second deadlines bound the reader. Authorization is checked
-before and after reads; raw bytes are not persisted server-side in live mode.
-The live workspace supports drafts, review and export, with no write/restart.
+before and after reads. Browsing, drafting and exporting leave the printer
+unchanged. The opt-in [application workflow](#reviewed-live-configuration-application-and-recovery)
+stores snapshots separately when an owner submits a change.
 
 Per-file browser drafts survive incoming revisions, file switches, failed loads,
 and refresh errors. Leaving/reloading prompts; drafts are intentionally not put
 in browser storage. Conflicts preserve drafts and show current saved source;
 there is no automatic merge/force overwrite. The review preview is bounded and
-labels truncation. Full source remains editable/exportable. A production smoke
-covers owner gates, source preservation, navigation failure, two-client conflict,
-backup restoration, offline drafts, CSRF, 320px layout, and live draft/export
-without RPC/file writes or dashboard leaks.
+labels truncation. Full source remains editable/exportable. Production journeys
+cover owner gates, source preservation, navigation failure, two-client conflict,
+backup restoration, offline drafts, 320px layout and live draft/export without
+printer writes or dashboard leaks. Protocol checks cover protected remote reads,
+mutations, CSRF and the bundled reference.
 
-Coordinated live writing, include-aware validation, new files/renames, and guided
-application of calibration proposals are follow-up milestones. See
-[the configuration guide](configuration.md).
+See [the configuration guide](configuration.md) for recovery, manual repair,
+the limits of include analysis and applying calibration proposals to drafts.
 
 ### Prerendered Klipper reference
 
@@ -690,7 +715,7 @@ VS Code keymap are enabled. No autoformat, runtime evaluation, config validation
 or completion defaults are introduced. Generated settings remain separately
 inspectable and protected by existing source checks. Browser tests cover history
 reset, keyboard escape, native languages, lifecycle and BOM/CRLF preservation;
-production smoke reads actual exports instead of CodeMirror's virtualized DOM.
+production journeys inspect actual exports because CodeMirror virtualizes its DOM.
 
 Klipper property hover help reuses the public pinned catalogue through a dynamic
 CodeMirror compartment; catalogue arrival does not replace editor state/history.
@@ -718,6 +743,24 @@ Admission expires after 30 seconds; the most recent 20 operations are retained.
 A shared printer reservation fences Perilune commands/calibration during application
 and uncertain outcomes. External tools do not share this reservation, and upstream
 file upload offers no atomic CAS; exclusive coordinated use remains required.
+
+**Unreleased.** The hold also covers startup errors and manual repairs. A
+read-only check can recognize either snapshot without verifying a restart.
+The reservation survives a process restart and transfers to an explicitly
+confirmed restore of the latest eligible operation. A failed restore leaves
+the previous problem unresolved. To release a manual repair, the owner
+reviews the exact file version. The service rechecks the latest operation,
+printer identity, idle state, probe activity, heater targets, pending settings,
+Klipper readiness and file revision. It classifies the final
+bytes against both snapshots, checks owner authority and the safety epoch
+inside the transaction, and rejects checks older than five seconds. A reviewed
+repair preserves both snapshots and leaves the original restart unverified.
+
+On startup the worker converts alpha.2 records before admitting commands.
+It preserves diagnostic and snapshot holds, clears obsolete write verification
+when the previous file is already saved and distinguishes a request that was
+never dispatched from a lost response. A refused restore cannot release the
+original hold. Checking a pre-dispatch failure cannot create a new one.
 
 Lost acknowledgements and interrupted process state become unknown without replay.
 Only positive Klipper lifecycle responses establish a restart transition, never
@@ -802,9 +845,9 @@ recovery remain authoritative. No backend lifecycle or physical command changed.
 
 Domain/browser tests cover provenance, expiry, source mismatch, ambiguous/multiline
 options, baseline changes, byte preservation, acknowledgments, reverts and integrated
-draft save. Production smoke carries a manual live result through SPA navigation,
+draft save. A read-only journey carries a manual live result through SPA navigation,
 exports reviewed source without writes, checks desktop/320px layout and clears the
-handoff on reload. The simulator extrusion smoke stages and saves through the normal
+handoff on reload. The simulator extrusion journey stages and saves through the normal
 review. Z-offset/mesh continue using their dedicated generated-settings workflows;
 include resolution and physical application acceptance remain pending.
 
@@ -1182,12 +1225,13 @@ backup destination remain owner checks in issues #52/#35 and docs/daily-use.md.
 
 ## Validation and CI execution
 
-`pnpm validate` retains formatting, lint, type checks, unit/browser tests, backup
-checks, a production build and every production smoke suite. The smoke inventory
-is centralized in `scripts/smoke-suite.mjs`; validation rejects a new, missing or
-duplicated suite until it is assigned to exactly one group. Local execution remains
-serial. CI uses separate runners for the four groups, sharing one production-build
-artifact, while checks and the real Docker build/smoke run independently. A final
+`pnpm validate` runs formatting, lint, type checks, Vitest, backup and release
+checks, a static Storybook build with headless interactions, a production app
+build, the [smoke inventory and operator journeys](browser-testing.md).
+`scripts/smoke-suite.mjs` requires every remaining smoke script in exactly one
+group. CI shares the production build between four smoke groups and runs
+Playwright Test in the workspaces group. Storybook and journey artifacts include
+screenshots and failure traces. Container checks run independently. A final
 `validate` gate requires every dependency to succeed, including the container.
 Pull requests and main pushes run CI; feature pushes no longer duplicate PR runs.
 No physical commands are retried to hide test failures.
@@ -1798,14 +1842,16 @@ forms suppress routine progress/success receipt paragraphs, preserving failures,
 unknown outcomes and receipt links. Heater labels/hints and numeric readings stay
 stable; console/PID readiness and extrusion errors follow their controls.
 ReviewSkeleton is shared with the existing reserved pending-settings body.
-An owner-only development gallery provides synthetic state switches; production
-builds reject its route. See docs/layout-stability.md for scope and test cases.
+The synthetic layout state gallery is served in Storybook under Components rather
+than as an application route. See docs/layout-stability.md for scope and test cases.
 
-Browser transport feedback (unreleased): server snapshots remain the presentation
-source while live queries attach/reconnect. Browser stream availability gates
-commands separately from printer readiness; it no longer creates reconnect
-notices or marks otherwise valid retained mesh data stale. Backend faults,
-unknown command receipts and camera playback retain their own feedback.
+### Browser transport feedback (unreleased)
+
+Server snapshots remain visible while live queries attach or reconnect.
+Browser stream availability gates commands separately from printer readiness.
+The print summary and Overview label retained readings and suppress stale
+estimates. Transport loss alone leaves saved mesh results intact. Backend
+faults, unknown command outcomes and camera playback retain their own feedback.
 
 Raw USB camera conversion (unreleased): validated YUYV/NV12 profiles use one
 on-demand FFmpeg V4L2 capture with the explicit native input format and H.264
@@ -1923,3 +1969,21 @@ waits for browser journal initialization and pending ordinary/safety operations.
 Safety preparation commands can bind to an unreviewed safety outcome as well as
 the original ordinary reservation; owner, epoch, freshness and idempotency fences
 remain in place. No recovery is dispatched automatically.
+
+### Viewer projection and progressive forms (unreleased)
+
+`printerView` projects printer state for SSR and both live queries. Viewer
+snapshots omit ordinary and safety receipts, failure notices, recovery tokens and
+filament-change guidance. They keep telemetry, workflow progress, pending state
+and the safety lock reason. Unknown roles receive the viewer projection.
+
+Remote forms carry ordinary and safety submissions through `Operator` and `Owner`.
+Queueing, idempotency, expiry and unknown-outcome handling remain in the existing
+services. Pages left open across this upgrade must be reloaded. An ordinary form
+receives HTTP 405.
+
+The `/safety` page action remains only for an emergency stop from an older page.
+It checks the origin, body, confirmation and current operator, then submits the
+original ID through the same safety operation as `emergencyStop`. A repeated ID
+returns its receipt. Other safety intents are refused with a reload message.
+Remove the action once upgrades from alpha.2 are no longer supported.

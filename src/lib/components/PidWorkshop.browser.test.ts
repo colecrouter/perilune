@@ -1,4 +1,6 @@
 vi.mock('../../routes/configuration/configuration.remote.js', () => ({
+	acceptExternalConfiguration: vi.fn(),
+	getConfigurationDocument: vi.fn(),
 	getConfigurationRecovery: () =>
 		Object.assign(
 			fetch('/api/configuration/application').then(async (r) => {
@@ -40,7 +42,7 @@ const ready = () => {
 };
 test('preserves target and attendance during reconnect and resets attendance when the target changes', async () => {
 	const snapshot = ready();
-	const screen = await render(PidWorkshop, { snapshot, role: 'owner' });
+	const screen = await render(PidWorkshop, { accountId: 'fixture', snapshot, role: 'owner' });
 	const button = screen.getByRole('button', { name: 'Run simulator calibration' });
 	await expect.element(button).toBeDisabled();
 	await screen.getByRole('spinbutton').fill('210');
@@ -74,7 +76,7 @@ test('keeps calibration disabled for viewers and makes synthetic results explici
 		parameters: { kp: 20, ki: 1.2, kd: 80 },
 		message: 'Simulator example only.'
 	};
-	const screen = await render(PidWorkshop, { snapshot, role: 'viewer' });
+	const screen = await render(PidWorkshop, { accountId: 'fixture', snapshot, role: 'viewer' });
 	await expect.element(screen.getByRole('checkbox')).toBeDisabled();
 	await expect
 		.element(screen.getByRole('button', { name: 'Run simulator calibration' }))
@@ -113,7 +115,11 @@ test('opens save review inline and closing it leaves staged gains untouched', as
 		)
 	);
 	vi.stubGlobal('fetch', fetcher);
-	const screen = await render(PidWorkshop, { snapshot: liveResult(), role: 'owner' });
+	const screen = await render(PidWorkshop, {
+		accountId: 'fixture',
+		snapshot: liveResult(),
+		role: 'owner'
+	});
 	await screen.getByRole('button', { name: 'Save…', exact: true }).click();
 	const dialog = screen.getByRole('dialog');
 	await expect
@@ -142,7 +148,11 @@ test('discards through a separate confirmed inline action even when saving is di
 		)
 	);
 	vi.stubGlobal('fetch', fetcher);
-	const screen = await render(PidWorkshop, { snapshot: liveResult(), role: 'owner' });
+	const screen = await render(PidWorkshop, {
+		accountId: 'fixture',
+		snapshot: liveResult(),
+		role: 'owner'
+	});
 	await screen.getByRole('button', { name: 'Discard…', exact: true }).click();
 	const dialog = screen.getByRole('dialog');
 	await expect

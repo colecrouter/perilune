@@ -30,12 +30,22 @@ paths, private environment and rollback procedure.
 review, docs, privacy and attended printer testing. [Architecture](architecture.md)
 records implemented behavior and outstanding milestones.
 
+## Reviewing workflows (unreleased)
+
+Start with the [browser testing guide](browser-testing.md). Run `pnpm storybook`
+for [isolated visual scenarios](scenarios.md), then `pnpm build` and
+`pnpm test:e2e` for [operator journeys](../e2e/README.md). Both use synthetic
+data and run without access to a real printer. The [remote function guide](frontend-remote-functions.md)
+describes how to choose a request executor for new server work.
+
 ## Layout state fixtures
 
-The owner-only `/dev/layout-states` page on `pnpm dev` exercises synthetic loading,
-pending, success, error and reconnect states. It sends no physical/configuration
-commands and is unavailable in production. See [layout conventions](layout-stability.md)
-for the shared components and desktop/phone measurement checks.
+Run `pnpm storybook` and open **Components → Layout State Gallery** to exercise
+synthetic ready, loading, pending, success, error and reconnect states without a
+running app server or owner login. It sends no physical/configuration commands
+and is not shipped in the application routes. See
+[layout conventions](layout-stability.md) for the shared components and
+desktop/phone measurement checks.
 
 The preferences ORM pilot uses the existing Effect SQLite client and migrator.
 See [persistence.md](persistence.md) before adding another migrated store; native

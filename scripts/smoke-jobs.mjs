@@ -1,4 +1,4 @@
-import { appRequest, remoteArgument } from './smoke-remote-helper.mjs';
+import { remoteArgument, remoteCommand } from './smoke-remote-helper.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtemp, mkdir, rm } from 'node:fs/promises';
@@ -10,7 +10,6 @@ const directory = await mkdtemp(join(tmpdir(), 'perilune-jobs-smoke-'));
 const base = 'http://127.0.0.1:4185';
 const server = spawn(process.execPath, ['scripts/server.mjs'], {
 	env: {
-		...process.env,
 		HOST: '127.0.0.1',
 		PORT: '4185',
 		PERILUNE_ORIGIN: base,
@@ -87,7 +86,7 @@ try {
 		`; thumbnail begin 1x1 ${png.length}\n; ${png}`,
 		`; thumbnail begin 320x220 ${thumbnail.length}\n; ${thumbnail}`
 	);
-	assert.equal((await appRequest(context.request, 'GET', base + '/server/info')).status(), 200);
+	assert.equal((await context.request.get(base + '/server/info')).status(), 200);
 	await page.getByLabel('Upload G-code', { exact: true }).setInputFiles({
 		name: 'fixture-bracket.gcode',
 		mimeType: 'application/octet-stream',
@@ -104,9 +103,7 @@ try {
 		.waitFor();
 	assert.equal(
 		(
-			await appRequest(
-				context.request,
-				'GET',
+			await context.request.get(
 				base + '/api/jobs/thumbnail?id=' + new URL(page.url()).pathname.split('/').at(-1)
 			)
 		).status(),
@@ -121,7 +118,7 @@ try {
 	await page.waitForFunction(
 		() => document.querySelector('a.start-button')?.getAttribute('aria-disabled') === 'false'
 	);
-	await page.getByRole('button', { name: 'Start simulation…', exact: true }).click();
+	await page.getByRole('button', { name: 'Start simulation…', exact: true }).press('Space');
 	await page
 		.getByRole('dialog')
 		.getByText('1 manual filament change and 1 other pause requested by this file.', {
@@ -160,18 +157,45 @@ try {
 		.getByRole('button', { name: 'Start simulated print', exact: true })
 		.click();
 	await second
-		.getByRole('region', { name: 'Current job', exact: true })
+		.getByRole('region', { name: 'Print status', exact: true })
 		.getByText('fixture-bracket.gcode', { exact: true })
 		.waitFor();
 	await page.getByRole('button', { name: 'Pause print', exact: true }).click();
 	await second.getByRole('button', { name: 'Resume print', exact: true }).waitFor();
 	const removedFileName = await page.locator('.inspection h2').innerText();
-	await page.getByRole('button', { name: 'Remove file…', exact: true }).click();
-	await page.getByRole('dialog').getByRole('button', { name: 'Remove file', exact: true }).click();
-	await page.getByRole('dialog').getByRole('alert').waitFor();
-	await page.getByRole('dialog').getByRole('button', { name: 'Keep file', exact: true }).click();
+	assert.equal(
+		await page.getByRole('button', { name: 'Remove file…', exact: true }).isDisabled(),
+		true
+	);
+	await page.getByRole('heading', { name: 'Current print file' }).waitFor();
+	await page
+		.getByText('This file is protected while the print is active.', { exact: true })
+		.waitFor();
+	assert.equal(
+		await page.getByRole('button', { name: 'Start simulation…', exact: true }).count(),
+		0
+	);
+	assert.equal(
+		(
+			await remoteCommand(
+				context.request,
+				base,
+				'jobs',
+				'removeJob',
+				selectedHref.split('/').at(-1)
+			)
+		).status,
+		409,
+		'An in-use file is protected on the server even without the UI guard'
+	);
+	assert.equal(await page.getByRole('progressbar', { name: 'Print progress' }).count(), 1);
+	assert.equal(await page.getByText(/min remaining/).count(), 0, 'Paused prints have no ETA');
+	assert.equal(await page.getByText('Command completed', { exact: true }).count(), 0);
 	await page.getByRole('link', { name: 'fixture-bracket.gcode', exact: true }).click();
-	await page.waitForFunction(() => document.querySelector('.history').innerText.includes('paused'));
+	await page.reload();
+	await page.getByRole('region', { name: 'Print status' }).getByText('Print paused').waitFor();
+	const history = page.locator('.history .run').filter({ hasText: 'fixture-bracket.gcode' });
+	assert.equal(await history.count(), 0, 'The active job appears only in live print status');
 	await mkdir('test-results', { recursive: true });
 	await page.screenshot({ path: 'test-results/jobs-desktop.png', fullPage: true });
 	await page.setViewportSize({ width: 320, height: 844 });
@@ -287,12 +311,17 @@ try {
 		401
 	);
 	await page.goto(slicerReturnHref);
+	await page.getByRole('button', { name: 'Resume print', exact: true }).click();
+	await page
+		.getByRole('region', { name: 'Print status' })
+		.getByText('Printing', { exact: true })
+		.waitFor();
+	assert.equal(await history.count(), 0, 'Resuming cannot leave a paused entry in history');
 	await second.getByRole('button', { name: 'Stop print', exact: true }).click();
 	await page.getByRole('button', { name: 'Stop print', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Stop print', exact: true }).click();
-	await page.waitForFunction(
-		() => document.querySelector('[aria-label="Current job"]').dataset.jobState === 'cancelled'
-	);
+	await page.getByRole('heading', { name: 'Print stopped', exact: true }).waitFor();
+	await history.filter({ hasText: 'cancelled' }).waitFor();
 	await page.getByRole('button', { name: 'Start simulation…', exact: true }).click();
 	await page
 		.getByRole('dialog')
@@ -318,15 +347,13 @@ try {
 		.getByRole('dialog')
 		.getByRole('button', { name: 'Keep printing', exact: true })
 		.click();
-	assert.equal(
-		await page.locator('[aria-label="Current job"]').getAttribute('data-job-state'),
-		'printing'
-	);
+	await page
+		.getByRole('region', { name: 'Print status' })
+		.getByText('Printing', { exact: true })
+		.waitFor();
 	await page.getByRole('button', { name: 'Stop print', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Stop print', exact: true }).click();
-	await page.waitForFunction(
-		() => document.querySelector('[aria-label="Current job"]').dataset.jobState === 'cancelled'
-	);
+	await page.getByRole('heading', { name: 'Print stopped', exact: true }).waitFor();
 	await page.getByRole('button', { name: 'Remove file…', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Remove file', exact: true }).click();
 	await page.getByRole('heading', { name: 'File library', exact: true }).waitFor();
@@ -354,9 +381,7 @@ try {
 	);
 	// Real GET forms/links and server HTML must work without hydration.
 	for (let index = 0; index < 12; index++) {
-		const response = await appRequest(
-			context.request,
-			'POST',
+		const response = await context.request.post(
 			base + '/api/jobs/upload?name=' + `catalog-${String(index).padStart(2, '0')}.gcode`,
 			{
 				headers: { Origin: base, 'Content-Type': 'application/octet-stream' },
@@ -467,9 +492,7 @@ try {
 	);
 	await page.getByRole('button', { name: 'Stop print', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Stop print', exact: true }).click();
-	await page.waitForFunction(
-		() => document.querySelector('[aria-label="Current job"]').dataset.jobState === 'cancelled'
-	);
+	await page.getByRole('heading', { name: 'Print stopped', exact: true }).waitFor();
 	const combined = form();
 	combined.set('print', 'true');
 	combined.set('file', new Blob([gcode]), 'modern-slicer.gcode');

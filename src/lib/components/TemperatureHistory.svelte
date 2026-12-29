@@ -41,8 +41,11 @@
 	const yScale = scaleLinear();
 	let chart = $state<ChartState<Point, typeof xScale, typeof yScale>>();
 	const gradientId = $props.id();
+	const helpId = `${gradientId}-inspection-help`;
+	let plot = $state<HTMLDivElement>();
 	let selected = $state(untrack(() => (combined ? '*' : 'extruder')));
 	const all = $derived(selected === '*');
+	const compact = $derived(combined && standalone);
 	const palette = ['var(--accent)', '#a47740', '#8a78bd', '#548ba9', '#b36980', '#6b8750'];
 	const color = (index: number) => palette[index % palette.length];
 	const preferences = preferencesContext();
@@ -89,6 +92,13 @@
 			: (points.find((point) => point.at.getTime() >= inspectedAt!) ?? points.at(-1))
 	);
 	const index = $derived(inspected ? points.indexOf(inspected) : 0);
+	const hasPlot = $derived(!!sensor && points.length > 1 && values.length > 0);
+	const showSample = $derived(inspectedAt !== null || !connected || unavailable || !hasPlot);
+
+	function clearInspection() {
+		inspectedAt = null;
+		pinned = false;
+	}
 	function inspect(event: PointerEvent & { currentTarget: EventTarget & HTMLDivElement }) {
 		const bounds = event.currentTarget.getBoundingClientRect();
 		const fraction = Math.max(
@@ -110,8 +120,7 @@
 	function inspectKey(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
 			event.preventDefault();
-			inspectedAt = null;
-			pinned = false;
+			clearInspection();
 			return;
 		}
 		const direction = ['ArrowLeft', 'ArrowDown'].includes(event.key)
@@ -141,7 +150,36 @@
 		value === null || value === undefined ? 'Unavailable' : `${value.toFixed(1)}°C`;
 </script>
 
-<section class="thermal-history" class:standalone aria-label="Temperature history">
+{#snippet windowControl()}
+	<label>
+		Window
+		<select
+			bind:value={minutes}
+			onchange={(event) => {
+				preferences?.update({
+					temperatureMinutes: Number(event.currentTarget.value) as 5 | 15 | 60
+				});
+				clearInspection();
+			}}
+		>
+			<option value={5}>5 minutes</option>
+			<option value={15}>15 minutes</option>
+			<option value={60}>1 hour</option>
+		</select>
+	</label>
+{/snippet}
+
+{#snippet chartKey()}
+	<p class="chart-key">
+		<span class="actual-key">━ Actual</span>
+		{#if compact || all || sensor?.heater}
+			<span class="target-key" class:concealed={compact && !all && !sensor?.heater}>┄ Target</span>
+		{/if}
+		<span>°C</span>
+	</p>
+{/snippet}
+
+<section class="thermal-history" class:compact class:standalone aria-label="Temperature history">
 	<div class="history-heading">
 		<h3>Temperature history</h3>
 		<span class="history-status"
@@ -152,76 +190,36 @@
 					: 'Disconnected · history retained'}</span
 		>
 	</div>
-	<div class="history-options">
-		{#if !combined}
-			<label
-				>Sensor<select
-					value={all ? '*' : (sensor?.id ?? '')}
-					onchange={(event) => {
-						selected = event.currentTarget.value;
-						inspectedAt = null;
-						pinned = false;
-					}}
-					>{#if combined}<option value="*">All sensors</option>{/if}{#each sensors as item}<option
-							value={item.id}>{item.label}</option
-						>{/each}</select
-				></label
-			>{/if}
-		<label
-			>Window<select
-				bind:value={minutes}
-				onchange={(event) => {
-					preferences?.update({
-						temperatureMinutes: Number(event.currentTarget.value) as 5 | 15 | 60
-					});
-					inspectedAt = null;
-					pinned = false;
-				}}
-				><option value={5}>5 minutes</option><option value={15}>15 minutes</option><option
-					value={60}>1 hour</option
-				></select
-			></label
-		>
-	</div>
-	<p class="chart-key">
-		<span class="actual-key">━ Actual</span>{#if all || sensor?.heater}<span class="target-key"
-				>┄ Target</span
-			>{/if}<span>°C</span>
-	</p>
-	{#if combined}<div class="sensor-readings" aria-label="Temperature sensors">
-			<button
-				class="sensor-all"
-				aria-pressed={all}
-				onclick={() => {
-					selected = '*';
-					inspectedAt = null;
-					pinned = false;
-				}}>All sensors</button
-			>
-			<div class="sensor-heading" aria-hidden="true">
-				<span>Sensor</span><span>Actual</span><span>Target</span>
-			</div>
-			{#each sensors as item, i}<button
-					class="sensor-row"
-					aria-pressed={selected === item.id}
-					aria-label={`Focus ${item.label} history. Actual ${connected ? reading(item.current) : 'Unavailable'}. ${item.heater ? `Target ${connected ? reading(item.target) : 'Unavailable'}.` : 'Read-only sensor.'}`}
-					onclick={() => {
-						selected = item.id;
-						inspectedAt = null;
-						pinned = false;
-					}}
-					><span><i style:background={color(i)}></i>{item.label}</span><strong
-						>{connected ? reading(item.current) : 'Unavailable'}</strong
-					><span
-						>{item.heater ? (connected ? reading(item.target) : 'Unavailable') : 'Read-only'}</span
-					></button
-				>{/each}
-		</div>{:else if all}<div class="sensor-key">
-			{#each sensors as item, i}<span style:--sensor-color={color(i)}>{item.label}</span>{/each}
-		</div>{/if}
-	{#if sensor && points.length > 1 && values.length}
+	{#if compact}
+		<div class="chart-toolbar">
+			{@render windowControl()}
+			{@render chartKey()}
+		</div>
+	{:else}
+		<div class="history-options">
+			{#if !combined}
+				<label>
+					Sensor
+					<select
+						value={sensor?.id ?? ''}
+						onchange={(event) => {
+							selected = event.currentTarget.value;
+							clearInspection();
+						}}
+					>
+						{#each sensors as item}<option value={item.id}>{item.label}</option>{/each}
+					</select>
+				</label>
+			{/if}
+			{@render windowControl()}
+		</div>
+		{@render chartKey()}
+		{#if combined}{@render sensorControls()}{/if}
+	{/if}
+	{#if sensor && hasPlot}
 		<div
 			class="temperature-chart"
+			bind:this={plot}
 			role="slider"
 			tabindex="0"
 			aria-valuemin={0}
@@ -230,7 +228,7 @@
 			aria-valuetext={inspected
 				? `${time(inspected.at, true)}, ${all ? sensors.map((item) => `${item.label}: actual ${reading(inspected.readings[item.id]?.current)}${item.heater ? `, target ${reading(inspected.readings[item.id]?.target)}` : ''}`).join('; ') : `actual ${reading(inspected.current)}${sensor.heater ? `, target ${reading(inspected.target)}` : ''}`}`
 				: 'Unavailable'}
-			aria-describedby="history-interaction-help"
+			aria-describedby={helpId}
 			onkeydown={inspectKey}
 			onpointermove={(event) => {
 				if (event.pointerType === 'mouse') {
@@ -245,7 +243,7 @@
 			onpointerleave={() => {
 				if (!pinned) inspectedAt = null;
 			}}
-			aria-label={`${all ? 'All sensor' : sensor.label} temperatures over the last ${minutes} minutes.${all ? '' : ` Actual ${reading(sensor.current)}${sensor.heater ? `, target ${reading(sensor.target)}` : ''}.`} Gaps indicate unavailable readings.`}
+			aria-label={`${all ? 'All sensor' : sensor.label} temperatures over the last ${minutes} minutes.${compact || all ? '' : ` Actual ${reading(sensor.current)}${sensor.heater ? `, target ${reading(sensor.target)}` : ''}.`} Gaps indicate unavailable readings.`}
 		>
 			<div aria-hidden="true">
 				<Chart
@@ -366,35 +364,112 @@
 			<p>{sensor ? 'Collecting temperature history…' : 'Waiting for temperature sensors…'}</p>
 			<small>History starts when the backend starts. Missing readings appear as gaps.</small>
 		</div>{/if}
-	{#if inspected}<div class="sample-reading">
-			<strong>{inspectedAt === null ? 'Latest' : 'Selected'} · {time(inspected.at, true)}</strong
-			>{#if all}{#each sensors as item, i}<span
-						class="sensor-reading"
-						style:--sensor-color={color(i)}
-						>{item.label}
-						{reading(inspected.readings[item.id]?.current)}{item.heater
-							? ` / ${reading(inspected.readings[item.id]?.target)} target`
-							: ''}</span
-					>{/each}{:else}<span>Actual {reading(inspected.current)}</span>{#if sensor?.heater}<span
-						>Target {reading(inspected.target)}</span
-					>{/if}{/if}
-		</div>{/if}
-	{#if points.length > 1}<p id="history-interaction-help" class="history-help">
-			Hover or tap the chart to inspect a reading. Use arrow keys when focused.
+	{#if compact && inspected}
+		<div class="sample-heading">
+			<strong>{inspectedAt === null ? 'Latest' : 'Selected'} · {time(inspected.at, true)}</strong>
+			{#if hasPlot}
+				<button
+					class="button secondary latest"
+					class:concealed={!pinned}
+					onclick={() => {
+						clearInspection();
+						plot?.focus();
+					}}>Return to latest</button
+				>
+			{/if}
+		</div>
+		<div class="sample-details">
+			{#if hasPlot}
+				<p id={helpId} class="history-help" class:concealed={showSample}>
+					Inspect a sample by hovering, tapping, or using the arrow keys.
+				</p>
+			{/if}
+			<div class="sample-reading" class:concealed={!showSample}>
+				{@render sampleValues(inspected)}
+			</div>
+		</div>
+	{:else if !compact}
+		{#if inspected}
+			<div class="sample-reading">
+				<strong>{inspectedAt === null ? 'Latest' : 'Selected'} · {time(inspected.at, true)}</strong>
+				{@render sampleValues(inspected)}
+			</div>
+		{/if}
+		{#if hasPlot}
+			<p id={helpId} class="history-help">
+				Hover or tap the chart to inspect a reading. Use arrow keys when focused.
+			</p>
+			{#if pinned}
+				<button class="button secondary latest" onclick={clearInspection}>Return to latest</button>
+			{/if}
+		{/if}
+		<p class="history-help">
+			Up to one hour retained by the backend. Disconnects leave gaps; a backend restart starts a new
+			history.
 		</p>
-		{#if pinned}<button
-				class="button secondary latest"
-				onclick={() => {
-					inspectedAt = null;
-					pinned = false;
-				}}>Return to latest</button
-			>{/if}{/if}
-
-	<p class="history-help">
-		Up to one hour retained by the backend. Disconnects leave gaps; a backend restart starts a new
-		history.
-	</p>
+	{/if}
+	{#if compact}{@render sensorControls()}{/if}
 </section>
+
+{#snippet allButton()}
+	<button
+		class="sensor-all"
+		aria-pressed={all}
+		onclick={() => {
+			selected = '*';
+			clearInspection();
+		}}>All sensors</button
+	>
+{/snippet}
+
+{#snippet sensorControls()}
+	<div class="sensor-readings" role="group" aria-label="Temperature sensors">
+		{#if !compact}{@render allButton()}{/if}
+		<div class="sensor-heading">
+			{#if compact}{@render allButton()}{:else}<span>Sensor</span>{/if}
+			<span>Actual</span><span>Target</span>
+		</div>
+		{#each sensors as item, i}
+			{@const actual = reading(connected ? item.current : null)}
+			{@const target = reading(connected ? item.target : null)}
+			<button
+				class="sensor-row"
+				aria-pressed={selected === item.id}
+				aria-label={`Focus ${item.label} history. Actual ${actual}. ${item.heater ? `Target ${target}.` : 'Read-only sensor.'}`}
+				onclick={() => {
+					selected = item.id;
+					clearInspection();
+				}}
+			>
+				<span><i style:background={color(i)}></i>{item.label}</span>
+				<span class="sensor-value">
+					<span class="stacked-label" aria-hidden="true">Actual</span>
+					<strong>{!compact && actual === 'Unavailable' ? '—' : actual}</strong>
+				</span>
+				<span class="sensor-value">
+					<span class="stacked-label" aria-hidden="true">Target</span>
+					{item.heater ? (!compact && target === 'Unavailable' ? '—' : target) : 'Read-only'}
+				</span>
+			</button>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet sampleValues(sample: Point)}
+	{#if all}
+		{#each sensors as item, i}
+			<span class="sensor-reading" style:--sensor-color={color(i)}
+				>{item.label}
+				{reading(sample.readings[item.id]?.current)}{item.heater
+					? ` / ${reading(sample.readings[item.id]?.target)} target`
+					: ''}</span
+			>
+		{/each}
+	{:else}
+		<span>Actual {reading(sample.current)}</span>
+		{#if sensor?.heater}<span>Target {reading(sample.target)}</span>{/if}
+	{/if}
+{/snippet}
 
 <style>
 	.sensor-readings {
@@ -441,6 +516,9 @@
 	.sensor-row strong {
 		overflow-wrap: anywhere;
 	}
+	.stacked-label {
+		display: none;
+	}
 	.sensor-row i {
 		display: inline-block;
 		width: 7px;
@@ -459,28 +537,35 @@
 		outline-offset: 2px;
 	}
 
-	.sensor-key {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.5rem 1rem;
-		margin: 0.75rem 0;
-		font-size: 0.75rem;
-	}
-	.sensor-key span::before {
-		content: '';
-		display: inline-block;
-		width: 0.6rem;
-		height: 0.6rem;
-		border-radius: 50%;
-		margin-right: 0.4rem;
-		background: var(--sensor-color);
-	}
 	.thermal-history {
 		--chart-target: #6965a2;
 		border-top: 1px solid var(--border);
 		margin-top: 1.25rem;
 		padding-top: 1rem;
 		min-width: 0;
+	}
+	.compact {
+		container-type: inline-size;
+		overflow-wrap: anywhere;
+	}
+	.compact .sensor-readings {
+		margin: 0.5rem 0 0;
+	}
+	.compact .sensor-all {
+		min-height: 44px;
+		margin: 0;
+		padding: 0.4rem;
+		justify-self: start;
+		overflow-wrap: anywhere;
+	}
+	.compact .sensor-heading {
+		padding: 0 0.5rem 0.25rem;
+	}
+	.compact .sensor-row {
+		padding: 0.4rem 0.5rem;
+	}
+	.compact .history-empty {
+		min-height: 230px;
 	}
 	.standalone {
 		border-top: 0;
@@ -513,6 +598,28 @@
 		gap: 0.75rem;
 		margin: 1rem 0;
 	}
+	.chart-toolbar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+		margin: 0.5rem 0;
+	}
+	.chart-toolbar label {
+		display: flex;
+		align-items: center;
+		flex-wrap: wrap;
+		min-width: 0;
+	}
+	.chart-toolbar select {
+		width: auto;
+		max-width: 100%;
+	}
+	.chart-toolbar .chart-key {
+		margin: 0;
+		gap: 0.25rem 0.55rem;
+	}
 	label {
 		font-size: 0.8rem;
 		display: grid;
@@ -535,6 +642,36 @@
 		flex-wrap: wrap;
 		gap: 0.75rem;
 		font-size: 0.8rem;
+	}
+	.sample-heading {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		flex-wrap: wrap;
+		gap: 0.25rem 0.75rem;
+		font-size: 0.8rem;
+		margin-top: 0.25rem;
+	}
+	.sample-heading .latest {
+		margin: 0;
+		padding-inline: 0.5rem;
+	}
+	.sample-details {
+		display: grid;
+		margin-top: 0.25rem;
+		overflow-wrap: anywhere;
+	}
+	/* Keep the hint and sample in the same space while inspecting the chart. */
+	.sample-details > * {
+		grid-area: 1 / 1;
+		align-self: start;
+		margin: 0;
+	}
+	.sample-details .sample-reading {
+		gap: 0.25rem 0.75rem;
+	}
+	.concealed {
+		visibility: hidden;
 	}
 	.sensor-reading {
 		color: var(--text);
@@ -595,6 +732,24 @@
 	.history-help {
 		line-height: 1.6;
 		margin-bottom: 0;
+	}
+	@container (max-width: 11rem) {
+		.sensor-heading,
+		.sensor-row {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.25rem;
+		}
+		.sensor-heading > span {
+			display: none;
+		}
+		.sensor-value {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.15rem 0.4rem;
+		}
+		.stacked-label {
+			display: inline;
+		}
 	}
 	@media (prefers-color-scheme: dark) {
 		.thermal-history {

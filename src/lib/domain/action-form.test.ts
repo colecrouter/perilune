@@ -1,11 +1,6 @@
 import { expect, test } from 'vite-plus/test';
 import { parseActionForm } from './action-form.js';
-const data = (values: Record<string, string | undefined>) => {
-	const d = new FormData();
-	for (const [key, value] of Object.entries({ id: crypto.randomUUID(), ...values }))
-		if (value !== undefined) d.append(key, value);
-	return d;
-};
+const data = (values: Record<string, unknown>) => ({ id: crypto.randomUUID(), ...values });
 test('decodes explicit heater and job forms without inferring current job identity', () => {
 	expect(
 		parseActionForm(data({ intent: 'temperature', heater: 'bed', target: '60' })).command
@@ -14,7 +9,7 @@ test('decodes explicit heater and job forms without inferring current job identi
 		parseActionForm(data({ intent: 'pause', filename: 'example.gcode', runId: 'run' })).command
 	).toEqual({ type: 'pause', expectedJob: { filename: 'example.gcode', runId: 'run' } });
 });
-test('rejects blank targets, duplicate fields, unsupported intents and unconfirmed cancellation', () => {
+test('rejects blank targets, nested, repeated and missing fields, unsupported intents and unconfirmed cancellation', () => {
 	for (const values of [
 		{ intent: 'temperature', heater: 'bed', target: '' },
 		{ intent: 'temperature', heater: 'bed', target: 'NaN' },
@@ -37,7 +32,7 @@ test('rejects blank targets, duplicate fields, unsupported intents and unconfirm
 		}
 	])
 		expect(() => parseActionForm(data(values))).toThrow();
-	const repeated = data({ intent: 'home', axes: 'all' });
-	repeated.append('axes', 'z');
-	expect(() => parseActionForm(repeated)).toThrow();
+	for (const axes of [['all', 'z'], { value: 'all' }, new File([], 'all'), undefined])
+		expect(() => parseActionForm(data({ intent: 'home', axes }))).toThrow();
+	expect(() => parseActionForm(Object.create({ ...data({ intent: 'cooldown' }) }))).toThrow();
 });

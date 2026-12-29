@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { ConfigRecovery } from '#lib/domain/config-application.js';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
 	import { DropdownMenu } from 'bits-ui';
 	import { page } from '$app/state';
@@ -12,8 +13,14 @@
 	let {
 		children,
 		active = 'Overview',
+		onRecovery,
 		snapshot
-	}: { children: Snippet; active?: string; snapshot?: PrinterSnapshot } = $props();
+	}: {
+		children: Snippet;
+		active?: string;
+		snapshot?: PrinterSnapshot;
+		onRecovery?: (recovery: ConfigRecovery | null) => void;
+	} = $props();
 	const navigation = [
 		{ label: 'Overview', icon: 'overview', href: '/' },
 		{ label: 'Controls', icon: 'calibration', href: '/controls' },
@@ -25,8 +32,13 @@
 		{ label: 'Account', icon: 'account', href: '/account' },
 		{ label: 'Help', icon: 'help', href: '/help' }
 	] as const;
+	// The routes enforce access themselves. Do not offer links that lead to a refusal.
 	const visibleNavigation = $derived(
-		navigation.filter((item) => item.label !== 'Activity' || page.data.user?.role !== 'viewer')
+		navigation.filter((item) =>
+			item.label === 'Configuration'
+				? page.data.user?.role === 'owner'
+				: !['Activity', 'Console'].includes(item.label) || page.data.user?.role !== 'viewer'
+		)
 	);
 </script>
 
@@ -164,6 +176,7 @@
 		<PrinterSafetyRegion {snapshot} initial={page.data.initial?.printer} />
 		{#if page.data.user?.role === 'owner' && active !== 'Configuration'}<ConfigurationRecovery
 				compact
+				{onRecovery}
 			/>{/if}
 		{@render children()}
 	</main>

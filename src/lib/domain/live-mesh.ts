@@ -1,3 +1,4 @@
+import { actionPending } from './pending-action.js';
 import { filamentChangeActive } from './filament-change.js';
 import { safetyReason } from './safety.js';
 import type { PrinterSnapshot } from './printer.js';
@@ -77,8 +78,7 @@ export function liveMeshReason(state: PrinterSnapshot, allowReservation = false)
 				['probing', 'review', 'uncertain', 'saving'].includes(state.meshProbe.session.stage)))
 	)
 		return 'Another calibration workflow owns the printer.';
-	if (state.actions.some((a) => ['queued', 'sending'].includes(a.status)))
-		return 'Another action is pending.';
+	if (actionPending(state)) return 'Another action is pending.';
 	if (state.heaters.bed.target !== 0 || state.heaters.nozzle.target !== 0)
 		return 'Turn heater targets off before this cold probing run.';
 	if ([state.heaters.bed.current, state.heaters.nozzle.current].some((t) => t === null || t > 40))
@@ -142,7 +142,6 @@ export function meshProfileReason(state: PrinterSnapshot, allowReservation = fal
 	if (filamentChangeActive(state.filamentChange) || (!allowReservation && state.motion.calibration))
 		return 'Finish the current calibration or filament workflow.';
 	if (state.bedMesh.omittedProfiles > 0) return 'The full saved mesh list must be available.';
-	if (state.actions.some((a) => ['queued', 'sending'].includes(a.status)))
-		return 'Another action is pending.';
+	if (actionPending(state)) return 'Another action is pending.';
 	return null;
 }

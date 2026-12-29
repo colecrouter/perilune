@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { actionPending } from '#lib/domain/pending-action.js';
 	import { submitTrackedPrintAction } from '#lib/client/submit-print-action.js';
 	import { Dialog } from 'bits-ui';
 	import { isHttpError } from '@sveltejs/kit';
 	import CancelDialog from './CancelDialog.svelte';
+	import WorkflowProgress from './WorkflowProgress.svelte';
 	import {
 		meshProbeActive,
 		meshProbeReason,
@@ -90,15 +92,9 @@
 	const commandReady = $derived(connected && ready);
 	const homed = $derived(ready && allAxesHomed(snapshot));
 	const off = $derived(ready && heaterTargetsOff(snapshot));
-	const liveIdle = $derived(
-		!live ||
-			(snapshot.motion.busy === false &&
-				!snapshot.actions.some((a) => ['queued', 'sending'].includes(a.status)))
-	);
+	const liveIdle = $derived(!live || (snapshot.motion.busy === false && !actionPending(snapshot)));
 	const idle = $derived(ready && ['standby', 'complete', 'cancelled'].includes(snapshot.job.state));
-	const pending = $derived(
-		submitting || snapshot.actions.some((action) => ['queued', 'sending'].includes(action.status))
-	);
+	const pending = $derived(submitting || actionPending(snapshot));
 	const reason = $derived(
 		!canOperate
 			? 'An operator account is required.'
@@ -192,6 +188,9 @@
 		{#if failure}<p class="error-text" role="alert">{failure}</p>{/if}
 		{#if session}
 			{#if active}<div class="probe-panel">
+					{#if ready && (session.stage === 'probing' || session.stage === 'saving')}
+						<WorkflowProgress {snapshot} workflow="mesh" />
+					{/if}
 					{#if ['review', 'uncertain'].includes(session.stage)}<div class="probe-heading">
 							<div>
 								<p class="eyebrow">
@@ -374,7 +373,8 @@
 <CancelDialog
 	bind:open={stopOpen}
 	available={commandReady}
-	targetsAvailable={ready}
+	targetsAvailable={commandReady}
+	unavailableReason="Wait for fresh printer status before stopping the simulation."
 	bedTarget={snapshot.heaters.bed.target}
 	nozzleTarget={snapshot.heaters.nozzle.target}
 	onConfirm={(coolBed, coolNozzle) =>

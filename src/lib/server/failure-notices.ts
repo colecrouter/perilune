@@ -1,6 +1,8 @@
 import { Effect } from 'effect';
 import { SqlClient } from 'effect/sql/SqlClient';
+import type { SqlError } from 'effect/sql/SqlError';
 import type { PrinterSnapshot, FailureNotice } from '#lib/domain/printer.js';
+import { viewerSnapshot } from '#lib/domain/viewer-snapshot.js';
 
 /** Receipts remain immutable history. Only unresolved, unacknowledged failures are alerts. */
 export const failureNotices = (snapshot: PrinterSnapshot, owner: string) =>
@@ -31,10 +33,16 @@ export const failureNotices = (snapshot: PrinterSnapshot, owner: string) =>
 				.map((a): FailureNotice => ({ ...a, path: '/safety' }))
 		].sort((a, b) => b.createdAt - a.createdAt);
 	});
-export const withFailureNotices = (snapshot: PrinterSnapshot, owner: string) =>
-	failureNotices(snapshot, owner).pipe(
-		Effect.map((notices) => ({ ...snapshot, failureNotices: notices }))
-	);
+/** The only projection of printer state that leaves the server, for SSR and live updates. */
+export const printerView = (
+	snapshot: PrinterSnapshot,
+	{ id, role }: { id: string; role: string }
+): Effect.Effect<PrinterSnapshot, SqlError, SqlClient> =>
+	role === 'owner' || role === 'operator'
+		? failureNotices(snapshot, id).pipe(
+				Effect.map((notices) => ({ ...snapshot, failureNotices: notices }))
+			)
+		: Effect.succeed(viewerSnapshot(snapshot));
 
 export const acknowledgeFailures = (
 	snapshot: PrinterSnapshot,
