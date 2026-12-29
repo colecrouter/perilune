@@ -29,6 +29,8 @@ supports it, and keep another recovery method available. A browser session lasts
 90 days rather than being extended by background traffic. Each device has an
 independent session. For SMTP verification, password reset and owner-generated
 reset links, follow [Accounts and email](account-email.md).
+The unreleased Better Auth update preserves unexpired host recovery links by
+converting their stored timestamps during upgrade.
 
 ## Pair a browser that cannot use passkeys
 

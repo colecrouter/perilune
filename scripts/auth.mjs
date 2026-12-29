@@ -49,7 +49,7 @@ function main() {
 				throw cause;
 			}
 		}
-		for (const version of [2, 3, 4, 5, 6]) {
+		for (const version of [2, 3, 4, 5, 6, 7]) {
 			db.exec('BEGIN IMMEDIATE');
 			try {
 				if (!db.prepare('SELECT 1 FROM auth_migrations WHERE version=?').get(version)) {
@@ -123,9 +123,9 @@ function main() {
 					randomBytes(16).toString('hex'),
 					`reset-password:${token}`,
 					String(user.id),
-					Date.now() + 1800000,
-					Date.now(),
-					Date.now()
+					new Date(Date.now() + 1800000).toISOString(),
+					new Date().toISOString(),
+					new Date().toISOString()
 				);
 				db.prepare('INSERT INTO auth_audit(actor,event,subject,created) VALUES(NULL,?,?,?)').run(
 					'owner.recovery',

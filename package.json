@@ -9,12 +9,12 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"dependencies": {
-		"@better-auth/kysely-adapter": "1.7.7",
-		"@better-auth/passkey": "1.7.7",
+		"@better-auth/kysely-adapter": "1.7.32",
+		"@better-auth/passkey": "1.7.32",
 		"@effect/opentelemetry": "4.2.2",
 		"@effect/sql-sqlite-node": "4.2.2",
 		"@opentelemetry/api": "1.10.0",
-		"better-auth": "1.7.7",
+		"better-auth": "1.7.32",
 		"d3-scale": "^4.0.2",
 		"d3-shape": "^3.2.0",
 		"drizzle-orm": "1.0.0-rc.5",
@@ -74,10 +74,7 @@
 		"ws": "^8.22.0"
 	},
 	"overrides": {
-		"@better-auth/core": "1.7.7",
-		"@better-auth/utils": "0.4.2",
 		"@sveltejs/kit": "$@sveltejs/kit",
-		"better-call": "1.4.0",
 		"vite": "$vite",
 		"vite-plus": {
 			"oxlint": "1.99.0",
