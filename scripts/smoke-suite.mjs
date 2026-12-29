@@ -8,12 +8,11 @@ const groups = {
 		'test:smoke:live',
 		'test:smoke:camera',
 		'test:smoke:auth',
-		'test:smoke:access',
 		'test:smoke:account-email',
 		'test:smoke:readiness'
 	],
 	calibration: ['test:smoke:calibration', 'test:smoke:mesh-probe', 'test:smoke:live-mesh'],
-	workspaces: ['test:smoke:jobs', 'test:smoke:configuration'],
+	workspaces: ['test:smoke:jobs'],
 	actions: ['test:smoke:console', 'test:smoke:progressive', 'test:smoke:live-actions']
 };
 const listed = Object.values(groups).flat();

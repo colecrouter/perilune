@@ -60,34 +60,44 @@ application URLs are required. New journeys use the app's own remote client.
 
 ## Production regression inventory
 
-`node scripts/smoke-suite.mjs --check` compares package scripts to the four CI
+`node scripts/smoke-suite.mjs --check` compares smoke tasks to the four CI
 groups and rejects missing or duplicate entries. To repeat a group after a build,
 run e.g. `node scripts/smoke-suite.mjs workspaces`. The inventory below identifies
 the behavior to keep as more journeys move out of those scripts.
 
-| Group       | Vite+ task                 | Retained coverage                                                                                              |
-| ----------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Platform    | `test:smoke`               | Built simulator, shared updates, preferences, operator controls, navigation, reconnects and container boot     |
-| Platform    | `test:smoke:live`          | Read-only Moonraker connection, telemetry, privacy and disconnect handling                                     |
-| Platform    | `test:smoke:camera`        | Media transport, bounded playback, quality selection, snapshots and failure states                             |
-| Platform    | `test:smoke:auth`          | Account, pairing, invitations, revocation, recovery, private routes and removed endpoint checks                |
-| Platform    | `test:smoke:access`        | Viewer privacy in pages and live queries, personal notices, page status and form roles, origins and validation |
-| Platform    | `test:smoke:account-email` | Account mail, verification and password recovery                                                               |
-| Platform    | `test:smoke:readiness`     | Responsive layout, accessibility and keyboard navigation on core pages                                         |
-| Calibration | `test:smoke:calibration`   | Simulator Z adjustment, competing sessions, saved and temporary outcomes                                       |
-| Calibration | `test:smoke:mesh-probe`    | Simulator probing, interruption and profile management                                                         |
-| Calibration | `test:smoke:live-mesh`     | Stateful synthetic Moonraker probing, calibration lifecycle and persistence                                    |
-| Workspaces  | `test:smoke:jobs`          | Upload, inspection, active-file protection, history, shared print controls and slicer contracts                |
-| Workspaces  | `test:smoke:configuration` | Reference artifact, authorization, cross-origin rejection and read-only enforcement                            |
-| Actions     | `test:smoke:console`       | Console permissions, history, pins and connectivity                                                            |
-| Actions     | `test:smoke:progressive`   | JavaScript-disabled forms, server-rendered review and duplicate prevention                                     |
-| Actions     | `test:smoke:live-actions`  | Simulated live controls, calibration, filament, emergency stop and uncertain outcomes                          |
+| Group       | Vite+ task                 | Retained coverage                                                                               |
+| ----------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
+| Platform    | `test:smoke`               | Built simulator assets, hydration, service worker and shared reconnect                          |
+| Platform    | `test:smoke:live`          | Read-only Moonraker connection, telemetry, privacy and disconnect handling                      |
+| Platform    | `test:smoke:camera`        | Media transport, bounded playback, quality selection, snapshots and failure states              |
+| Platform    | `test:smoke:auth`          | Account, pairing, invitations, revocation, recovery, private routes and removed endpoint checks |
+| Platform    | `test:smoke:account-email` | Account mail, verification and password recovery                                                |
+| Platform    | `test:smoke:readiness`     | Desktop and 320px keyboard, shell fit and public recovery gate                                  |
+| Calibration | `test:smoke:calibration`   | Simulator Z adjustment, competing sessions, saved and temporary outcomes                        |
+| Calibration | `test:smoke:mesh-probe`    | Simulator probing, interruption and profile management                                          |
+| Calibration | `test:smoke:live-mesh`     | Stateful synthetic Moonraker probing, calibration lifecycle and persistence                     |
+| Workspaces  | `test:smoke:jobs`          | Upload, inspection, active-file protection, history, shared print controls and slicer contracts |
+| Actions     | `test:smoke:console`       | Console permissions, history, pins and connectivity                                             |
+| Actions     | `test:smoke:progressive`   | JavaScript-disabled forms, server-rendered review and duplicate prevention                      |
+| Actions     | `test:smoke:live-actions`  | Simulated live controls, calibration, filament, emergency stop and uncertain outcomes           |
 
 Configuration editor, read-only and recovery interactions now live in named
 Playwright tests. The former extrusion smoke has been retired in favor of a
 measurement, review, save and export journey. Overview, movement and authorization
 journeys supplement the integration checks. Keep the old assertion until its
-replacement proves the same behavior. The camera setup check, companion probes,
+replacement proves the same behavior. The unreleased readiness split keeps a short desktop and 320px gate in routine
+validation. The dedicated accessibility CI job runs the full theme, viewport,
+and text enlargement sweep via `vp run test:accessibility` after a build.
+
+The unreleased test split moves access and configuration protocol coverage to Node Vitest
+with `vp run test:integration` after a build. Repeated viewport journeys share
+one installation and capture desktop and 320px evidence. CI keeps the real-time
+extrusion journey in `vp run test:e2e:slow`.
+
+The container job runs `vp run test:production:extended` for the full platform
+workflow, including uncertainty, preferences and navigation.
+
+The camera setup check, companion probes,
 Compose validation and native image rehearsals remain separate CI jobs.
 
 CI saves Storybook evidence with the checks job and app evidence with the smoke

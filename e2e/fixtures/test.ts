@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { test as base, expect, type Browser, type Locator, type Page } from '@playwright/test';
 import { startInstallation, type Connection } from './installation.ts';
+import { authenticate } from '../../scripts/smoke-auth-helper.mjs';
 
 type Fixtures = {
 	connection: Connection;
@@ -36,13 +36,9 @@ export const test = base.extend<Fixtures>({
 			if (entry.type() === 'error' && entry.text().includes('during beforeunload'))
 				errors.push(entry.text());
 		});
-		const setup = execFileSync(process.execPath, ['scripts/auth.mjs', 'setup'], {
-			env: { PERILUNE_DATABASE: installation.database },
-			encoding: 'utf8'
-		});
-		await page.goto('/setup');
-		await page.getByLabel('Setup token').fill(setup.trim().split('\n').at(-1)!);
-		await register(page, 'owner');
+		await authenticate(context, installation.origin, installation.database);
+		await page.goto('/');
+		await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
 		await use(page);
 		if (messages.length)
 			await info.attach('console.log', { body: messages.join('\n'), contentType: 'text/plain' });
@@ -113,3 +109,15 @@ export async function capture(page: Page, name: string, fullPage = false) {
 	});
 }
 export { expect };
+
+export async function captureDesktop(page: Page, name: string) {
+	const viewport = page.viewportSize();
+	if (!viewport) throw Error('The journey must set a viewport');
+	try {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await capture(page, name);
+		await capture(page, `${name}-page`, true);
+	} finally {
+		await page.setViewportSize(viewport);
+	}
+}

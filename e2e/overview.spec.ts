@@ -1,68 +1,71 @@
-import { test, expect, capture, enrollOperator, expectContentsFit } from './fixtures/test.ts';
+import {
+	test,
+	expect,
+	capture,
+	captureDesktop,
+	enrollOperator,
+	expectContentsFit
+} from './fixtures/test.ts';
 
-for (const width of [1440, 390, 320]) {
-	test.describe(`Overview at ${width}px`, () => {
-		test.use({ viewport: { width, height: width === 1440 ? 1000 : 800 } });
-		test('pause an active simulator print and resume after reconnection', async ({
-			owner: page
-		}) => {
-			await expect(page).toHaveTitle('Overview · Perilune');
-			const status = page.getByRole('region', { name: 'Print status' });
-			const pause = status.getByRole('button', { name: 'Pause print' });
-			const resume = status.getByRole('button', { name: 'Resume print' });
-			const summary = page.getByRole('region', { name: 'Printer summary' });
-			const nozzle = summary.getByRole('link', { name: /Nozzle/ });
-			const bed = summary.getByRole('link', { name: /Bed/ });
-			const layer = summary.getByRole('link', { name: /Layer/ });
-			const height = summary.getByRole('link', { name: /Z position/ });
-			await expect(pause).toBeEnabled();
-			await expect(pause).toBeInViewport();
-			await expect(status.getByText('Printing', { exact: true })).toBeVisible();
-			await expect(page.getByRole('progressbar', { name: 'Print progress' })).toHaveCount(1);
-			await expect(page.getByText('orbital-bracket.gcode', { exact: true })).toHaveCount(1);
-			await expect(nozzle).toContainText('210°C');
-			await expect(bed).toContainText('60°C');
-			await expect(layer).toContainText(/\d+ \/ 200/);
-			await expect(height).toContainText('20.00 mm');
-			await capture(page, 'printing');
-			await expectContentsFit(summary.getByRole('link'));
-			await pause.click();
-			await expect(resume).toBeEnabled();
-			await expect(resume).toBeInViewport();
-			await expect(status.getByText('Print paused', { exact: true })).toBeVisible();
-			await expect(status).toContainText('Check the printer and messages before resuming.');
-			await expect(status).not.toContainText('min remaining');
-			await expect(status.getByRole('link', { name: /receipt/i })).toHaveCount(0);
-			await capture(page, 'paused');
+test.describe('Overview at 320px', () => {
+	test.use({ viewport: { width: 320, height: 800 } });
+	test('pause an active simulator print and resume after reconnection', async ({ owner: page }) => {
+		await expect(page).toHaveTitle('Overview · Perilune');
+		const status = page.getByRole('region', { name: 'Print status' });
+		const pause = status.getByRole('button', { name: 'Pause print' });
+		const resume = status.getByRole('button', { name: 'Resume print' });
+		const summary = page.getByRole('region', { name: 'Printer summary' });
+		const nozzle = summary.getByRole('link', { name: /Nozzle/ });
+		const bed = summary.getByRole('link', { name: /Bed/ });
+		const layer = summary.getByRole('link', { name: /Layer/ });
+		const height = summary.getByRole('link', { name: /Z position/ });
+		await expect(pause).toBeEnabled();
+		await expect(pause).toBeInViewport();
+		await expect(status.getByText('Printing', { exact: true })).toBeVisible();
+		await expect(page.getByRole('progressbar', { name: 'Print progress' })).toHaveCount(1);
+		await expect(page.getByText('orbital-bracket.gcode', { exact: true })).toHaveCount(1);
+		await expect(nozzle).toContainText('210°C');
+		await expect(bed).toContainText('60°C');
+		await expect(layer).toContainText(/\d+ \/ 200/);
+		await expect(height).toContainText('20.00 mm');
+		await capture(page, 'printing');
+		await captureDesktop(page, 'printing');
+		await expectContentsFit(summary.getByRole('link'));
+		await pause.click();
+		await expect(resume).toBeEnabled();
+		await expect(resume).toBeInViewport();
+		await expect(status.getByText('Print paused', { exact: true })).toBeVisible();
+		await expect(status).toContainText('Check the printer and messages before resuming.');
+		await expect(status).not.toContainText('min remaining');
+		await expect(status.getByRole('link', { name: /receipt/i })).toHaveCount(0);
+		await capture(page, 'paused');
 
-			await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
-			await expect(resume).toBeDisabled();
-			await expect(status.getByText('Last known print', { exact: true })).toBeVisible();
-			await expect(
-				status.getByRole('progressbar', { name: 'Last known print progress' })
-			).toBeVisible();
-			await expect(status).toContainText('Last known progress is retained.');
-			await expect(status).not.toContainText('min remaining');
-			for (const link of [nozzle, bed, layer, height])
-				await expect(link).toContainText('Last known');
-			await capture(page, 'disconnected');
-			await expectContentsFit(summary.getByRole('link'));
-			if (width < 500) {
-				await summary.scrollIntoViewIfNeeded();
-				await capture(page, 'disconnected-summary');
-			}
-			await page.getByRole('button', { name: 'Reconnect', exact: true }).click();
-			await expect(resume).toBeEnabled();
-			await expect(summary).not.toContainText('Last known');
-			await resume.click();
-			await expect(pause).toBeEnabled();
-			await expect(status.getByText('Printing', { exact: true })).toBeVisible();
-			await nozzle.click();
-			await expect(page.locator('#temperature-controls')).toBeFocused();
-			await expect(page.getByRole('spinbutton', { name: 'Nozzle target' })).toBeInViewport();
-		});
+		await page.getByRole('button', { name: 'Disconnect', exact: true }).click();
+		await expect(resume).toBeDisabled();
+		await expect(status.getByText('Last known print', { exact: true })).toBeVisible();
+		await expect(
+			status.getByRole('progressbar', { name: 'Last known print progress' })
+		).toBeVisible();
+		await expect(status).toContainText('Last known progress is retained.');
+		await expect(status).not.toContainText('min remaining');
+		for (const link of [nozzle, bed, layer, height]) await expect(link).toContainText('Last known');
+		await capture(page, 'disconnected');
+		await expectContentsFit(summary.getByRole('link'));
+		{
+			await summary.scrollIntoViewIfNeeded();
+			await capture(page, 'disconnected-summary');
+		}
+		await page.getByRole('button', { name: 'Reconnect', exact: true }).click();
+		await expect(resume).toBeEnabled();
+		await expect(summary).not.toContainText('Last known');
+		await resume.click();
+		await expect(pause).toBeEnabled();
+		await expect(status.getByText('Printing', { exact: true })).toBeVisible();
+		await nozzle.click();
+		await expect(page.locator('#temperature-controls')).toBeFocused();
+		await expect(page.getByRole('spinbutton', { name: 'Nozzle target' })).toBeInViewport();
 	});
-}
+});
 
 test.describe('Stop print at 320px', () => {
 	test.use({ viewport: { width: 320, height: 800 } });
