@@ -247,7 +247,26 @@ try {
 	await page.getByRole('dialog').getByRole('button', { name: 'Stop print', exact: true }).click();
 	await page.getByRole('heading', { name: 'Print stopped', exact: true }).waitFor();
 	await history.filter({ hasText: 'cancelled' }).waitFor();
-	await page.getByRole('button', { name: 'Start simulation…', exact: true }).click();
+	await page.locator('.job-panel').getByRole('button', { name: 'Review & retry' }).click();
+	const review = page.getByRole('dialog');
+	await review.getByText('Material · PLA').waitFor();
+	await review.getByText(/1h 12m/).waitFor();
+	await review.getByText(/1 manual filament change/).waitFor();
+	assert.equal(page.url(), slicerReturnHref);
+	await review.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await page.goto(base + '/');
+	await page.locator('.job-panel').getByRole('button', { name: 'Review & retry' }).click();
+	await review.getByText('Material · PLA').waitFor();
+	await review.getByRole('button', { name: 'Cancel', exact: true }).click();
+	await page.goto(slicerReturnHref);
+	await page
+		.locator('.history .run')
+		.filter({ hasText: 'fixture-bracket.gcode' })
+		.first()
+		.getByRole('button', { name: 'Review & retry' })
+		.click();
+	await review.getByText('Material · PLA').waitFor();
+	await review.screenshot({ path: 'test-results/repeat-job.png', animations: 'disabled' });
 	await page
 		.getByRole('dialog')
 		.getByRole('button', { name: 'Start simulated print', exact: true })
@@ -304,6 +323,15 @@ try {
 			.count(),
 		2
 	);
+	await page
+		.locator('.history .run')
+		.filter({ hasText: 'fixture-bracket.gcode' })
+		.first()
+		.getByRole('button', { name: 'Review & retry' })
+		.click();
+	await review.getByText(/original file was removed or replaced/).waitFor();
+	assert.equal(await review.getByRole('button', { name: 'Start simulated print' }).count(), 0);
+	await review.getByRole('button', { name: 'Close', exact: true }).click();
 	// Real GET forms/links and server HTML must work without hydration.
 	for (let index = 0; index < 12; index++) {
 		const response = await context.request.post(

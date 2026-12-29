@@ -36,6 +36,8 @@
 		temperatureReason
 	} from '#lib/domain/temperature.js';
 	import HeaterControl from '#lib/components/HeaterControl.svelte';
+	import StartPrintDialog from '#lib/components/StartPrintDialog.svelte';
+	let review: StartPrintDialog;
 	import CurrentJob from '#lib/components/CurrentJob.svelte';
 	import CameraPanel from '#lib/components/CameraPanel.svelte';
 	import type { PrinterCommand } from '#lib/domain/printer.js';
@@ -290,7 +292,10 @@
 		</div>
 		{#if !active && ((thermalReady && !configurationAttention) || ['complete', 'cancelled', 'error'].includes(snapshot.job.state))}
 			<div class="job-anchor">
-				<CurrentJob {snapshot} />
+				<StartPrintDialog bind:this={review} {snapshot} available={transportConnected} /><CurrentJob
+					{snapshot}
+					onRepeat={(id, name) => void review.repeat(id, name)}
+				/>
 			</div>{/if}
 		<div class="overview-panels" class:compact={layout.preset === 'compact'}>
 			{#each layout.order as panel (panel)}

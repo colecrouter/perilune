@@ -173,6 +173,7 @@ export {
 	offline as reconcilePrinterAction,
 	offline as resetSimulator,
 	offline as setSimulatorConnection,
+	offline as inspectRun,
 	offline as submitAction
 };
 

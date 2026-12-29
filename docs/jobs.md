@@ -24,6 +24,19 @@ in use. **Recent prints** lists runs after they end, so it cannot show stale
 progress for a job you just resumed. Failed or unconfirmed starts stay visible.
 Use **Review printer activity** to inspect earlier commands.
 
+## Printing again (unreleased)
+
+Choose **Print again** on the last job or a finished entry in **Recent prints**.
+For a stopped or interrupted print, choose **Review & retry**. This starts a new
+print from the beginning. Check what caused the interruption and clear the bed.
+Review the preview when available, material, estimate and manual pauses, then
+confirm **Start print** or **Start simulated print**. Closing the dialog leaves
+your library selection and filters intact.
+
+If the original file was removed, replaced or cannot be verified, choose a file
+manually. Prints without a verified Perilune start receipt require manual selection. Moonraker file identity
+uses path, modification time and size. Changes preserving all three cannot be detected.
+
 ## Browsing the library
 
 Desktop uses a TanStack table with optional columns for material, estimated time,

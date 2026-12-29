@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { liveQuery } from '#lib/client/live-query.js';
-	import { submitTrackedPrintAction } from '#lib/client/submit-print-action.js';
+	import StartPrintDialog from './StartPrintDialog.svelte';
 	import { printActionJournal } from '#lib/client/print-action-journal.svelte.js';
 	import { removeJob } from '../../routes/jobs/jobs.remote.js';
 	import { onMount, untrack } from 'svelte';
@@ -19,8 +19,14 @@
 	import { resolve } from '$app/paths';
 	import AppShell from '#lib/components/AppShell.svelte';
 	import Icon from '#lib/components/Icon.svelte';
-	import { durationLabel, startReason, MAX_GCODE_BYTES, type JobFile } from '#lib/domain/jobs.js';
-	import { getPrinter, submitAction } from '../../routes/printer.remote.js';
+	import {
+		repeatLabel,
+		durationLabel,
+		startReason,
+		MAX_GCODE_BYTES,
+		type JobFile
+	} from '#lib/domain/jobs.js';
+	import { getPrinter } from '../../routes/printer.remote.js';
 	let {
 		data
 	}: {
@@ -79,7 +85,7 @@
 	let failure = $state('');
 	let stale = $state(false);
 	let submitting = $state(false);
-	let startOpen = $state(false);
+	let review: StartPrintDialog;
 	let startReceipt = $state<ActionRecord | null>(null);
 	let startedFileId = $state<string | null>(null);
 	const currentStart = $derived(
@@ -90,7 +96,7 @@
 	let removeOpen = $state(false);
 	$effect(() => {
 		void routePath;
-		startOpen = false;
+		review?.close();
 		removeOpen = false;
 	});
 	let uploadProgress = $state<number | null>(null);
@@ -191,30 +197,6 @@
 			if (fileInput) fileInput.value = '';
 		}
 	}
-	async function start() {
-		if (!selected || cannotStart) return;
-		const fileId = selected.id;
-		submitting = true;
-		failure = '';
-		try {
-			startReceipt = await submitTrackedPrintAction(
-				account,
-				{ id: crypto.randomUUID(), command: { type: 'start', fileId } },
-				submitAction
-			);
-			startedFileId = fileId;
-			message = '';
-			startOpen = false;
-		} catch (cause) {
-			failure = isHttpError(cause)
-				? cause.body.message
-				: cause instanceof Error
-					? cause.message
-					: 'Could not submit the action.';
-		} finally {
-			submitting = false;
-		}
-	}
 	async function remove() {
 		if (!selected || inUse || submitting) return;
 		submitting = true;
@@ -255,7 +237,7 @@
 					: 'Simulator · no physical printer is controlled'}
 			</span>
 		</header>
-		{#if failure && !startOpen && !removeOpen}<p role="alert" class="notice error-text">
+		{#if failure && !removeOpen}<p role="alert" class="notice error-text">
 				{failure}
 			</p>{/if}
 		{#if message}<p role="status" class="notice">{message}</p>{/if}
@@ -268,7 +250,11 @@
 		{#if stale || !catalog.available}<p class="notice">
 				Library connection unavailable. Showing the last known files; your selection is retained.
 			</p>{/if}
-		<CurrentJob {snapshot} inLibrary />
+		<CurrentJob
+			onRepeat={canOperate ? (id, name) => void review.repeat(id, name) : undefined}
+			{snapshot}
+			inLibrary
+		/>
 		<div
 			class="library-grid"
 			class:detail={Boolean(page.params.id)}
@@ -474,7 +460,7 @@
 							onclick={(event) => {
 								event.preventDefault();
 								if (cannotStart) return;
-								startOpen = true;
+								review.reviewFile(selected);
 								failure = '';
 							}}
 						>
@@ -523,6 +509,16 @@
 						</span><span class="run-state">{run.state}</span><span class="muted">
 							{run.progress === null ? '—' : `${Math.round(run.progress)}%`}
 						</span>
+						{#if canOperate && run.ended !== null}<form
+								method="GET"
+								action={run.fileId ? resolve('/jobs/[id]', { id: run.fileId }) : resolve('/jobs')}
+								onsubmit={(event) => {
+									event.preventDefault();
+									void review.repeat(run.id, run.filename);
+								}}
+							>
+								<button class="button secondary" type="submit">{repeatLabel(run.state)}</button>
+							</form>{/if}
 					</div>{:else}<p>No past prints yet.</p>{/each}
 			</div>
 			{#if pastRuns.length > 5}<button
@@ -542,41 +538,18 @@
 		{/if}
 	</div>
 </AppShell>
-<Dialog.Root bind:open={startOpen}>
-	<Dialog.Portal>
-		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
-			<Dialog.Title class="dialog-title">
-				{live ? 'Start this print?' : 'Start this simulated print?'}
-			</Dialog.Title><Dialog.Description class="muted">
-				{selected?.name}. {live
-					? 'This starts the job on your physical printer. Check that the bed and toolhead path are clear.'
-					: 'This changes simulator state only. It will not move or heat your real printer.'}
-			</Dialog.Description><JobInterventions
-				inspection={selected?.metadata?.manualInterventions}
-			/>{#if reason}<p class="error-text">
-					{reason}
-				</p>
-				{#if snapshot.liveRecovery || snapshot.safety?.halted || (printActionJournal.account === account && printActionJournal.entries.length)}<a
-						href="/recovery"
-					>
-						Restore print controls →
-					</a>{/if}{/if}{#if failure}<p role="alert" class="error-text">
-					{failure}
-				</p>{/if}
-			<div class="dialog-actions">
-				<Dialog.Close class="button secondary" disabled={submitting}>
-					Keep reviewing
-				</Dialog.Close><button
-					class="button primary"
-					disabled={cannotStart}
-					onclick={() => void start()}
-				>
-					{submitting ? 'Submitting…' : live ? 'Start print' : 'Start simulated print'}
-				</button>
-			</div>
-		</Dialog.Content>
-	</Dialog.Portal>
-</Dialog.Root>
+<StartPrintDialog
+	bind:this={review}
+	{snapshot}
+	available={updates.available}
+	selectionMissing={missing}
+	blocked={stale || !catalog.available ? 'Library connection unavailable.' : undefined}
+	onStarted={(receipt, id) => {
+		startReceipt = receipt;
+		startedFileId = id;
+		message = '';
+	}}
+/>
 <Dialog.Root bind:open={removeOpen}>
 	<Dialog.Portal>
 		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
@@ -812,7 +785,7 @@
 		font-size: 0.85rem;
 	}
 	.run > span:first-child {
-		flex: 1;
+		flex: 1 1 8rem;
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
@@ -865,6 +838,7 @@
 			padding: 1rem;
 		}
 		.run {
+			flex-wrap: wrap;
 			gap: 0.5rem;
 		}
 	}
