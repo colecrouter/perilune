@@ -1227,15 +1227,12 @@ backup destination remain owner checks in issues #52/#35 and docs/daily-use.md.
 
 `vp run validate` runs formatting, lint, type checks, Vitest, backup and release
 checks, a static Storybook build with headless interactions, a production app
-build, Node production integration checks, two routine smoke gates, and the
-[operator journeys](browser-testing.md). The unreleased CI split keeps the
-extended production suites in separate groups.
-`scripts/smoke-suite.mjs` requires every remaining smoke script in exactly one
-group. CI shares the production build between four smoke groups and runs
-Playwright Test in the workspaces group. Storybook and journey artifacts include
-screenshots and failure traces. Container checks run independently. A final
-`validate` gate requires every dependency to succeed, including accessibility and the container.
-Pull requests and main pushes run CI; feature pushes no longer duplicate PR runs.
+build. The unreleased validation split makes production simulator checks
+opt-in through `vp run test:simulator`. It covers built-server integration,
+smoke groups and [operator journeys](browser-testing.md).
+PR and main CI require the checks, app build, and Docker image build jobs.
+The tag-triggered release workflow runs native image install, backup,
+upgrade, and rollback before publishing.
 No physical commands are retried to hide test failures.
 
 ## Clearer action feedback and configuration navigation

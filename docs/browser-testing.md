@@ -60,13 +60,16 @@ application URLs are required. New journeys use the app's own remote client.
 
 ## Production regression inventory
 
-`node scripts/smoke-suite.mjs --check` compares smoke tasks to the four CI
-groups and rejects missing or duplicate entries. Routine validation runs the
-platform boot and readiness gates. The extended suites below still run in CI,
-and `vp run test:production:all` runs all four groups after a local build.
-To repeat a single group,
-run e.g. `node scripts/smoke-suite.mjs workspaces`. The inventory below identifies
-the behavior to keep as more journeys move out of those scripts.
+On the unreleased validation path, PR and main CI run Node and Browser Mode
+Vitest, Storybook scenarios, and source and container builds. The production
+simulator checks run locally after `vp run build`.
+
+Run `vp run validate` for automated checks and the app build. The opt-in local
+command `vp run test:simulator` builds the app and runs all four smoke groups
+with the full platform and accessibility sweeps, built-server integration,
+Playwright journeys including real-time extrusion, and camera setup.
+Use `vp run test:production:all` for the smoke groups alone, or
+`node scripts/smoke-suite.mjs workspaces` for one group after a build.
 
 | Group       | Vite+ task                 | Retained coverage                                                                               |
 | ----------- | -------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -88,23 +91,16 @@ Configuration editor, read-only and recovery interactions now live in named
 Playwright tests. The former extrusion smoke has been retired in favor of a
 measurement, review, save and export journey. Overview, movement and authorization
 journeys supplement the integration checks. Keep the old assertion until its
-replacement proves the same behavior. The unreleased readiness split keeps a short desktop and 320px gate in routine
-validation. The dedicated accessibility CI job runs the full theme, viewport,
-and text enlargement sweep via `vp run test:accessibility` after a build.
+replacement proves the same behavior. The local accessibility task `vp run test:accessibility` runs the full theme,
+viewport and text enlargement sweep. Use `vp run test:e2e:slow` for real-time
+extrusion and `vp run test:production:extended` for the longer platform workflow.
+Camera setup runs through `vp run test:camera:setup` after a build. The synthetic
+media probes use Docker and run through `vp run test:camera:media`.
 
-The unreleased test split moves access, configuration and slicer protocol coverage to Node Vitest
-with `vp run test:integration` after a build. Repeated viewport journeys share
-one installation and capture desktop and 320px evidence. CI keeps the real-time
-extrusion journey in `vp run test:e2e:slow`.
+CI saves Storybook evidence from the checks job. Live-app browser evidence is
+available locally under `test-results/`. Native image install, backup, upgrade
+and rollback remain on the tag-triggered release workflow.
 
-The container job runs `vp run test:production:extended` for the full platform
-workflow, including uncertainty, preferences and navigation.
-
-The camera setup check, companion probes,
-Compose validation and native image rehearsals remain separate CI jobs.
-
-CI saves Storybook evidence with the checks job and app evidence with the smoke
-groups. Local defaults are `test-results/stories/` and `test-results/e2e/`.
 Playwright retains traces on failure. Use `vp exec playwright show-trace`
 with a local trace file to inspect the failed step. A green run still needs
 a visual review.

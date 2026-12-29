@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tasks } from './tasks.mjs';
 
-// Each group runs serially; CI gives groups separate runners and isolated ports/data.
+// Local smoke groups run serially against isolated test installations.
 const groups = {
 	platform: [
 		'test:smoke',
@@ -26,11 +26,14 @@ if (
 	expected.some((name) => !listed.includes(name)) ||
 	listed.some((name) => !/^node scripts\/smoke[\w-]*\.mjs$/.test(tasks[name] ?? ''))
 )
-	throw new Error('Every production smoke script must belong to exactly one CI group.');
-const selected = process.argv[2] ?? 'all';
+	throw new Error('Every production smoke script must belong to exactly one group.');
+const [selected = 'all', option] = process.argv.slice(2);
+if (option !== undefined && (selected !== 'all' || option !== '--full'))
+	throw new Error('The --full option only applies to the all group.');
+const full = option === '--full';
 if (selected === '--check') {
 	console.log(
-		`Smoke inventory: ${listed.length} suites in ${Object.keys(groups).length} groups, ${routine.length} in routine validation.`
+		`Smoke inventory: ${listed.length} suites in ${Object.keys(groups).length} groups, ${routine.length} in the short local group.`
 	);
 } else {
 	if (selected !== 'all' && selected !== 'routine' && !Object.hasOwn(groups, selected))
@@ -40,7 +43,9 @@ if (selected === '--check') {
 	for (const name of selectedTasks) {
 		console.log(`\nRunning ${name}`);
 		const status = await new Promise((resolve, reject) => {
-			const child = spawn(process.execPath, [tasks[name].slice('node '.length)], {
+			const args = [tasks[name].slice('node '.length)];
+			if (full && routine.includes(name)) args.push('--full');
+			const child = spawn(process.execPath, args, {
 				stdio: 'inherit'
 			});
 			child.once('error', reject);

@@ -38,7 +38,7 @@ an accepted pause to its receipt. Inspect the desktop and 320px Overview capture
 
 ## Extrusion
 
-Run this slow journey with `vp run test:e2e:slow`. CI runs it after the routine journeys.
+Run this slow journey with `vp run test:e2e:slow`. Run it locally after building the app.
 
 The [extrusion journey](extrusion.spec.ts) stops the simulator print without cooling the nozzle, then navigates away during the 50-second feed. It checks the measured proposal and export, reloads after finishing, and captures the desktop and 320-pixel layouts. On the phone layout it reviews and saves the proposed setting, then exports `printer.cfg` from a fresh configuration page to verify the saved source.
 

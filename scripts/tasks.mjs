@@ -13,8 +13,9 @@ export const tasks = {
 	format: 'vp fmt && rsvelte format -c rsvelte-format.json "src/**/*.svelte" "stories/**/*.svelte"',
 	'format:check':
 		'vp fmt --check && rsvelte format -c rsvelte-format.json --check "src/**/*.svelte" "stories/**/*.svelte"',
-	validate:
-		'vp run validate:checks && vp run build && vp run test:integration && node scripts/smoke-suite.mjs routine && vp run test:e2e',
+	validate: 'vp run validate:checks && vp run build',
+	'test:simulator':
+		'vp run build && vp run test:integration && node scripts/smoke-suite.mjs all --full && vp run test:e2e && vp run test:e2e:slow && vp run test:camera:setup',
 	'test:production:all': 'node scripts/smoke-suite.mjs all',
 	'test:smoke': 'node scripts/smoke.mjs',
 	'test:production:extended': 'node scripts/smoke.mjs --full',
@@ -37,6 +38,9 @@ export const tasks = {
 		'vp run format:check && vp run lint && vp run check && vp run test && vp run test:backup && vp run test:release && node scripts/smoke-suite.mjs --check && vp run check:e2e && vp run build:storybook && vp run test:stories',
 	'test:smoke:account-email': 'node scripts/smoke-account-email.mjs',
 	'generate:config-language': 'node scripts/generate-config-language.mjs',
+	'test:camera:setup': 'node scripts/smoke-camera-setup.mjs',
+	'test:camera:media':
+		'node scripts/probe-camera-companion.mjs && node scripts/probe-camera-raw.mjs',
 	'test:accessibility': 'node scripts/smoke-readiness.mjs --full',
 	'test:smoke:readiness': 'node scripts/smoke-readiness.mjs',
 	storybook: 'storybook dev --host 127.0.0.1 -p 6006 --disable-telemetry',

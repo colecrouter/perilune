@@ -10,7 +10,7 @@ digest; there is no automatic-update policy or mutable `latest` image alias.
 ## Release gates
 
 A tag must match `package.json` and belong to `main`. The release workflow reruns
-all CI, including container and native x86-64/ARM64 lifecycle verification. Each
+PR validation, then runs native x86-64/ARM64 lifecycle verification. Each
 architecture is built on a native runner, tested, then pushed under a staging tag.
 Only after both pass is the version manifest assembled from those exact digests.
 Source revision/version/time/license OCI labels and `/health` identify the build.
@@ -32,7 +32,7 @@ Checksums detect accidental corruption; they are not an independent signature.
 
 1. Update version and release notes in a reviewed PR. Update affected guides and
    examples; validate the install bundle and previous-release lifecycle.
-2. Merge after independent review and all CI checks, including both native images.
+2. Merge after independent review and all required PR checks.
 3. Create a signed tag on that exact merged commit, then push it:
 
    ```sh

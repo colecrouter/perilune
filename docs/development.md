@@ -33,7 +33,8 @@ records implemented behavior and outstanding milestones.
 
 ## Toolchain (unreleased)
 
-Run `vp run validate` for the full validation suite. Vite+ runs TSRS for
+Run `vp run validate` for automated checks and the app build. Run
+`vp run test:simulator` separately for production simulator coverage. Vite+ runs TSRS for
 TypeScript checks and rsvelte for Svelte type checking, linting, and formatting.
 All rsvelte lint categories report findings. Correctness errors fail validation.
 Effect warnings remain visible during type checking. Use `vp run check:watch`
