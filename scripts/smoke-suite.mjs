@@ -16,8 +16,11 @@ const groups = {
 	actions: ['test:smoke:console', 'test:smoke:progressive', 'test:smoke:live-actions']
 };
 const listed = Object.values(groups).flat();
+const routine = ['test:smoke', 'test:smoke:readiness'];
 const expected = Object.keys(tasks).filter((name) => /^test:smoke(?::|$)/.test(name));
 if (
+	new Set(routine).size !== routine.length ||
+	routine.some((name) => !listed.includes(name)) ||
 	new Set(listed).size !== listed.length ||
 	listed.length !== expected.length ||
 	expected.some((name) => !listed.includes(name)) ||
@@ -26,11 +29,15 @@ if (
 	throw new Error('Every production smoke script must belong to exactly one CI group.');
 const selected = process.argv[2] ?? 'all';
 if (selected === '--check') {
-	console.log(`Smoke inventory: ${listed.length} suites in ${Object.keys(groups).length} groups.`);
+	console.log(
+		`Smoke inventory: ${listed.length} suites in ${Object.keys(groups).length} groups, ${routine.length} in routine validation.`
+	);
 } else {
-	if (selected !== 'all' && !Object.hasOwn(groups, selected))
+	if (selected !== 'all' && selected !== 'routine' && !Object.hasOwn(groups, selected))
 		throw new Error(`Unknown smoke group: ${selected}`);
-	for (const name of selected === 'all' ? listed : groups[selected]) {
+	const selectedTasks =
+		selected === 'routine' ? routine : selected === 'all' ? listed : groups[selected];
+	for (const name of selectedTasks) {
 		console.log(`\nRunning ${name}`);
 		const status = await new Promise((resolve, reject) => {
 			const child = spawn(process.execPath, [tasks[name].slice('node '.length)], {

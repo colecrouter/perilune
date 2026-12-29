@@ -14,7 +14,8 @@ export const tasks = {
 	'format:check':
 		'vp fmt --check && rsvelte format -c rsvelte-format.json --check "src/**/*.svelte" "stories/**/*.svelte"',
 	validate:
-		'vp run validate:checks && vp run build && vp run test:integration && node scripts/smoke-suite.mjs && vp run test:e2e',
+		'vp run validate:checks && vp run build && vp run test:integration && node scripts/smoke-suite.mjs routine && vp run test:e2e',
+	'test:production:all': 'node scripts/smoke-suite.mjs all',
 	'test:smoke': 'node scripts/smoke.mjs',
 	'test:production:extended': 'node scripts/smoke.mjs --full',
 	'test:backup': 'node --test scripts/backup.test.mjs scripts/restore.test.mjs',

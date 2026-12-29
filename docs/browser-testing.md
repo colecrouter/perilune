@@ -61,7 +61,10 @@ application URLs are required. New journeys use the app's own remote client.
 ## Production regression inventory
 
 `node scripts/smoke-suite.mjs --check` compares smoke tasks to the four CI
-groups and rejects missing or duplicate entries. To repeat a group after a build,
+groups and rejects missing or duplicate entries. Routine validation runs the
+platform boot and readiness gates. The extended suites below still run in CI,
+and `vp run test:production:all` runs all four groups after a local build.
+To repeat a single group,
 run e.g. `node scripts/smoke-suite.mjs workspaces`. The inventory below identifies
 the behavior to keep as more journeys move out of those scripts.
 
@@ -76,7 +79,7 @@ the behavior to keep as more journeys move out of those scripts.
 | Calibration | `test:smoke:calibration`   | Simulator Z adjustment, competing sessions, saved and temporary outcomes                        |
 | Calibration | `test:smoke:mesh-probe`    | Simulator probing, interruption and profile management                                          |
 | Calibration | `test:smoke:live-mesh`     | Stateful synthetic Moonraker probing, calibration lifecycle and persistence                     |
-| Workspaces  | `test:smoke:jobs`          | Upload, inspection, active-file protection, history, shared print controls and slicer contracts |
+| Workspaces  | `test:smoke:jobs`          | Upload UI, inspection, active-file protection, history, shared print controls and slicer setup  |
 | Actions     | `test:smoke:console`       | Console permissions, history, pins and connectivity                                             |
 | Actions     | `test:smoke:progressive`   | JavaScript-disabled forms, server-rendered review and duplicate prevention                      |
 | Actions     | `test:smoke:live-actions`  | Simulated live controls, calibration, filament, emergency stop and uncertain outcomes           |
@@ -89,7 +92,7 @@ replacement proves the same behavior. The unreleased readiness split keeps a sho
 validation. The dedicated accessibility CI job runs the full theme, viewport,
 and text enlargement sweep via `vp run test:accessibility` after a build.
 
-The unreleased test split moves access and configuration protocol coverage to Node Vitest
+The unreleased test split moves access, configuration and slicer protocol coverage to Node Vitest
 with `vp run test:integration` after a build. Repeated viewport journeys share
 one installation and capture desktop and 320px evidence. CI keeps the real-time
 extrusion journey in `vp run test:e2e:slow`.

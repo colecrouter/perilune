@@ -168,7 +168,7 @@ jobs:
   # Stable required check: never green when a dependency fails or is skipped.
   validate:
     if: always()
-    needs: [checks, build, smoke, container, camera, release-images]
+    needs: [checks, build, smoke, accessibility, container, camera, release-images]
     runs-on: ubuntu-latest
     steps:
       - name: Require every validation group
@@ -176,6 +176,7 @@ jobs:
           CHECKS: ${{ needs.checks.result }}
           BUILD: ${{ needs.build.result }}
           SMOKE: ${{ needs.smoke.result }}
+          ACCESSIBILITY: ${{ needs.accessibility.result }}
           CONTAINER: ${{ needs.container.result }}
           CAMERA: ${{ needs.camera.result }}
           RELEASE_IMAGES: ${{ needs.release-images.result }}
@@ -183,6 +184,7 @@ jobs:
           test "$CHECKS" = success
           test "$BUILD" = success
           test "$SMOKE" = success
+          test "$ACCESSIBILITY" = success
           test "$CONTAINER" = success
           test "$CAMERA" = success
           test "$RELEASE_IMAGES" = success
