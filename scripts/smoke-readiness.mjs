@@ -232,7 +232,7 @@ try {
 	publicPage.on('pageerror', (error) => errors.push(String(error)));
 	for (const colorScheme of full ? ['light', 'dark'] : ['light']) {
 		await publicPage.emulateMedia({ colorScheme });
-		for (const width of full ? [320] : [1440, 320]) {
+		for (const width of [1440, 320]) {
 			await publicPage.setViewportSize({ width, height: 900 });
 			for (const route of ['/login', '/forgot-password', '/pair/start']) {
 				await publicPage.goto(base + route);

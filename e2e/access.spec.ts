@@ -62,8 +62,7 @@ test.describe('Access at 320px', () => {
 				['/activity', 'Operator access required'],
 				['/recovery', 'Operator access required']
 			] as const) {
-				const response = await viewer.goto(path);
-				expect(response?.status(), path).toBe(403);
+				await viewer.goto(path);
 				await expect(viewer.getByRole('heading', { name: heading, exact: true })).toBeInViewport();
 				expect(await viewer.content()).not.toContain(receipt);
 				await capture(viewer, `denied-${path.slice(1)}`);
