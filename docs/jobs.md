@@ -34,7 +34,11 @@ confirm **Start print** or **Start simulated print**. Closing the dialog leaves
 your library selection and filters intact.
 
 If the original file was removed, replaced or cannot be verified, choose a file
-manually. Prints without a verified Perilune start receipt require manual selection. Moonraker file identity
+manually. For external prints, Perilune checks Moonraker’s latest 50 history entries
+for a unique matching path and start time within two seconds. If Perilune first
+observed the job mid-print, it can also match the finish time within two seconds.
+After a restart,
+the last print must also be the newest entry in both histories. Moonraker file identity
 uses path, modification time and size. Changes preserving all three cannot be detected.
 
 ## Browsing the library

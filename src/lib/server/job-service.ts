@@ -55,6 +55,7 @@ export class JobService extends Context.Service<
 			authorized: Effect.Effect<boolean, JobError>
 		) => Effect.Effect<JobFile, JobError>;
 		refresh?: Effect.Effect<void, JobError>;
+		repeatFileId: (id: string, filename: string) => Effect.Effect<string | null, JobError>;
 		inspect: (id: string) => Effect.Effect<JobFile, JobError>;
 		remove: (
 			id: string,
@@ -86,6 +87,41 @@ export class JobService extends Context.Service<
 >()('perilune/JobService') {}
 const failure = (message: string) => new JobError({ message });
 const digest = (value: string | Uint8Array) => createHash('sha256').update(value).digest('hex');
+// A restart loses the live run ID. In that case both histories must agree on
+// the newest print. Never search backwards for a matching filename.
+export function historyFileId(run: PrintRun, jobs: unknown, latest: boolean): string | null {
+	if (!Array.isArray(jobs) || run.ended === null) return null;
+	// A reconnect can make the first local observation much later than the start.
+	const ended = run.ended;
+	const matches = jobs.filter(
+		(job) =>
+			job?.filename === run.filename &&
+			typeof job.start_time === 'number' &&
+			(Math.abs(job.start_time * 1000 - run.started) <= 2000 ||
+				(typeof job.end_time === 'number' &&
+					job.start_time * 1000 <= run.started &&
+					run.started <= job.end_time * 1000 &&
+					Math.abs(job.end_time * 1000 - ended) <= 2000))
+	);
+	if (matches.length !== 1 || (latest && matches[0] !== jobs[0])) return null;
+	const job = matches[0];
+	const modified = number(job.metadata?.modified);
+	const size = number(job.metadata?.size);
+	const end = number(job.end_time);
+	if (
+		!modified ||
+		!size ||
+		!Number.isSafeInteger(size) ||
+		modified > job.start_time ||
+		!end ||
+		end < job.start_time ||
+		job.status === 'in_progress' ||
+		job.exists === false
+	)
+		return null;
+	const id = digest(`${run.filename}:${modified * 1000}:${size}`);
+	return run.fileId && run.fileId !== id ? null : id;
+}
 const number = (value: unknown): number | null =>
 	typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null;
 const text = (value: unknown): string | null =>
@@ -214,7 +250,7 @@ export const JobServiceLive = Layer.effect(
 				catch: () => failure('Moonraker file information is unavailable. Retry when connected.')
 			});
 		const refreshRuns = Effect.gen(function* () {
-			// Only a verified start ties a run to a file version. External prints can reuse names.
+			// Keep the verified start receipt authoritative when available.
 			const rows = yield* sql<PrintRun>`
 				SELECT r.*, json_extract(a.payload,'$.fileId') AS fileId
 				FROM print_runs r
@@ -649,6 +685,31 @@ export const JobServiceLive = Layer.effect(
 					)
 				),
 			refresh: mapErrors(refresh),
+			repeatFileId: (id, filename) =>
+				mapErrors(
+					Effect.gen(function* () {
+						const catalog = yield* SubscriptionRef.get(state);
+						const run = id ? catalog.runs.find((r) => r.id === id) : catalog.runs[0];
+						if (
+							!catalog.historyAvailable ||
+							!run ||
+							run.filename !== filename ||
+							run.ended === null
+						)
+							return null;
+						if (id && run.fileId) return run.fileId;
+						if (!live) return null;
+						const bytes = yield* transfers.withPermits(1)(
+							upstream('/server/history/list?limit=50&order=desc')
+						);
+						return yield* Effect.try({
+							try: () =>
+								historyFileId(run, JSON.parse(new TextDecoder().decode(bytes))?.result?.jobs, !id),
+							catch: () => failure('Invalid print history from Moonraker.')
+						});
+					})
+				),
+
 			inspect: (id) =>
 				mapErrors(
 					lock.withPermits(1)(

@@ -176,9 +176,10 @@ export class Catalog extends Context.Service<Catalog, Effect.Success<typeof cata
 ) {}
 
 export const manageJobs = Effect.gen(function* () {
-	const { refresh, remove, issueKey, revokeKey, keys } = yield* JobService;
+	const { refresh, repeatFileId, remove, issueKey, revokeKey, keys } = yield* JobService;
 	return {
 		refresh,
+		repeatFileId,
 		remove: (id: string) => asOperator((actor) => remove(id, Effect.sync(actor.authorized))),
 		keys: asOperator((actor) => keys(actor.id)),
 		issueKey: (name: string, canPrint: boolean, expiresDays?: number) =>

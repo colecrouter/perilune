@@ -12,21 +12,21 @@ export const inspectRun = command(
 		})
 	),
 	Operator.handler(function* ({ id, filename }: { id: string; filename: string }) {
-		const { refresh } = yield* ManageJobs;
+		const { refresh, repeatFileId } = yield* ManageJobs;
 		if (refresh) yield* jobOperation(refresh);
 		const service = yield* Catalog;
 		const catalog = yield* service.state;
-		const run = catalog.runs.find((run) => run.id === id && run.filename === filename);
-		if (!catalog.historyAvailable || !run?.fileId || run.ended === null)
+		const fileId = yield* jobOperation(repeatFileId(id, filename));
+		if (!fileId)
 			return {
 				error:
 					'The original file could not be verified. Select a file from the library to review it.'
 			};
-		if (!catalog.files.some((file) => file.id === run.fileId && file.name === filename))
+		if (!catalog.files.some((file) => file.id === fileId && file.name === filename))
 			return {
 				error: 'The original file was removed or replaced. Select another file from the library.'
 			};
-		return { file: yield* jobOperation(service.inspect(run.fileId)) };
+		return { file: yield* jobOperation(service.inspect(fileId)) };
 	})
 );
 export const removeJob = command(

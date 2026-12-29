@@ -14,7 +14,13 @@ import { afterEach, expect, it, vi } from 'vite-plus/test';
 import { Effect, Layer, ManagedRuntime } from 'effect';
 import * as SubscriptionRef from 'effect/SubscriptionRef';
 import * as SqliteClient from '@effect/sql-sqlite-node/SqliteClient';
-import { JobService, JobServiceLive, JobsConfig, checkedPng } from './job-service.js';
+import {
+	JobService,
+	JobServiceLive,
+	JobsConfig,
+	checkedPng,
+	historyFileId
+} from './job-service.js';
 import { ActionStoreLive } from './action-store.js';
 import { PrinterService, makePrinterService } from './printer-service.js';
 vi.mock('effect/SubscriptionRef', async (importOriginal) => {
@@ -257,6 +263,44 @@ it('validates thumbnail types and rejects oversized dimensions', () => {
 	huge.writeUInt32BE(999999, 16);
 	expect(() => checkedPng(huge)).toThrow();
 	expect(() => checkedPng(new TextEncoder().encode('<svg/>'))).toThrow();
+});
+it('recovers external prints from Moonraker after restart without trusting a replacement', async () => {
+	const filename = 'parts/bracket.gcode';
+	const metadata = { size: 200, modified: 5 };
+	const server = createServer((request, response) => {
+		const result = request.url?.startsWith('/server/history/list')
+			? { jobs: [{ filename, start_time: 10, end_time: 320, status: 'completed', metadata }] }
+			: [{ path: filename, size: 200, modified: 5 }];
+		response.end(JSON.stringify({ result }));
+	});
+	await new Promise<void>((accept) => server.listen(0, '127.0.0.1', accept));
+	cleanup.push(
+		() =>
+			new Promise<void>((accept) => {
+				server.closeAllConnections();
+				server.close(() => accept());
+			})
+	);
+	const { port } = server.address() as { port: number };
+	const { runtime, jobs, catalog } = await create(':memory:', `ws://127.0.0.1:${port}/websocket`);
+	await expect.poll(async () => (await catalog()).files.length).toBe(1);
+	const run = {
+		id: 'external',
+		filename,
+		// Reconnected four minutes into the print.
+		started: 250001,
+		ended: 320001,
+		state: 'complete',
+		progress: 100,
+		fileId: null
+	};
+	await runtime.runPromise(SubscriptionRef.update(jobs.state, (s) => ({ ...s, runs: [run] })));
+	const original = (await catalog()).files[0]!.id;
+	for (const id of ['', run.id])
+		expect(await runtime.runPromise(jobs.repeatFileId(id, filename))).toBe(original);
+	metadata.size++;
+	expect(await runtime.runPromise(jobs.repeatFileId('', filename))).not.toBe(original);
+	expect(await runtime.runPromise(jobs.repeatFileId('unknown', filename))).toBeNull();
 });
 it('reads live files and sanitized metadata without exposing upstream URLs or allowing writes', async () => {
 	const server = createServer((request, response) => {
@@ -930,4 +974,36 @@ it('rolls back simulator uploads and removals when authority ends while waiting 
 	}
 	expect(await stored()).toEqual([{ name: file.name }]);
 	expect((await catalog()).files.map((entry) => entry.id)).toEqual([file.id]);
+});
+
+it('binds external prints to a unique history entry and checks the newest run after restart', () => {
+	const run = {
+		id: 'run',
+		filename: 'part.gcode',
+		started: 100000,
+		ended: 110000,
+		state: 'complete',
+		progress: 100
+	};
+	const job = {
+		filename: run.filename,
+		start_time: 99.99,
+		end_time: 110,
+		status: 'completed',
+		metadata: { modified: 80, size: 200 }
+	};
+	const newer = { ...job, start_time: 120, end_time: 130 };
+	const id = historyFileId(run, [job], true);
+	expect(id).toBeTruthy();
+	expect(historyFileId(run, [newer, job], true)).toBeNull();
+	expect(historyFileId(run, [newer, job], false)).toBe(id);
+	expect(historyFileId(run, [job, { ...job, start_time: 101 }], false)).toBeNull();
+	expect(historyFileId(run, [{ ...job, metadata: { size: 200 } }], false)).toBeNull();
+	expect(historyFileId({ ...run, fileId: 'different' }, [job], true)).toBeNull();
+	for (const metadata of [
+		{ modified: 81, size: 200 },
+		{ modified: 80, size: 201 }
+	]) {
+		expect(historyFileId(run, [{ ...job, metadata }], false)).not.toBe(id);
+	}
 });
