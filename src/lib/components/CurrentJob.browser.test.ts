@@ -1,20 +1,22 @@
-import { expect, test } from 'vite-plus/test';
+import { expect, test, vi } from 'vite-plus/test';
 import { render } from 'vitest-browser-svelte';
 import { initialSnapshot } from '#lib/domain/printer.js';
 import CurrentJob from './CurrentJob.svelte';
 
-test('finished jobs replace active progress with a review link, never an automatic retry', async () => {
+test('finished jobs replace active progress with a review action, never an automatic retry', async () => {
 	const snapshot = structuredClone(initialSnapshot());
 	snapshot.job.state = 'complete';
 	snapshot.job.progress = 100;
 	snapshot.job.filename = 'bracket & base.gcode';
-	const screen = await render(CurrentJob, { snapshot });
+	const onRepeat = vi.fn();
+	const screen = await render(CurrentJob, { snapshot, onRepeat });
 	await expect.element(screen.getByRole('heading', { name: 'Print complete' })).toBeVisible();
 	await expect.element(screen.getByRole('progressbar')).not.toBeInTheDocument();
 	await expect.element(screen.getByRole('button', { name: 'Pause print' })).not.toBeInTheDocument();
-	await expect
-		.element(screen.getByRole('link', { name: 'Review & print again' }))
-		.toHaveAttribute('href', '/jobs?q=bracket%20%26%20base.gcode');
+	await screen.getByRole('button', { name: 'Print again' }).click();
+	expect(onRepeat).toHaveBeenCalledWith(snapshot.job.runId, snapshot.job.filename);
+	await screen.rerender({ snapshot: { ...snapshot, job: { ...snapshot.job, state: 'error' } } });
+	await expect.element(screen.getByRole('button', { name: 'Review & retry' })).toBeVisible();
 	await screen.rerender({ snapshot: { ...snapshot, job: { ...snapshot.job, state: 'standby' } } });
 	await expect.element(screen.getByRole('link', { name: 'Choose a file' })).toBeVisible();
 });

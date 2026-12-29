@@ -17,6 +17,10 @@ can observe the same job without becoming its controller.
 4. If controls are locked, use the explanation and recovery destination in the
    notice. Reloading is not a recovery action.
 
+**Unreleased** — Choose **Print again** or **Review & retry** on the last job
+to [review the original file](jobs.md#printing-again-unreleased) without leaving
+Overview. Confirm only after clearing the bed.
+
 **Customize** lets you hide and reorder optional panels. Save commits the layout
 to your account; Cancel abandons the staged edit. Printer status, safety and heater
 readings remain available even when optional panels are hidden. Camera panels stop

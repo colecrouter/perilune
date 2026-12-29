@@ -214,14 +214,15 @@ export const JobServiceLive = Layer.effect(
 				catch: () => failure('Moonraker file information is unavailable. Retry when connected.')
 			});
 		const refreshRuns = Effect.gen(function* () {
-			const rows = yield* sql<{
-				id: string;
-				filename: string;
-				started: number;
-				ended: number | null;
-				state: string;
-				progress: number | null;
-			}>`SELECT * FROM print_runs ORDER BY started DESC LIMIT 50`;
+			// Only a verified start ties a run to a file version. External prints can reuse names.
+			const rows = yield* sql<PrintRun>`
+				SELECT r.*, json_extract(a.payload,'$.fileId') AS fileId
+				FROM print_runs r
+				LEFT JOIN job_attribution j ON j.run_id = r.id
+				LEFT JOIN actions a ON a.id = j.action_id AND a.status = 'completed'
+					AND json_extract(a.payload,'$.type') = 'start'
+				ORDER BY r.started DESC LIMIT 50
+			`;
 			yield* SubscriptionRef.update(state, (s) => ({
 				...s,
 				runs: [...rows],

@@ -21,6 +21,9 @@ final visual and owner release review. These notes are provisional.
 - An invitation keeps the access level chosen while the Account page is loading.
 - Recovery after an unconfirmed Stop print leads with **Restore print controls**.
   Printer checks and corrective actions come before the optional receipt.
+
+- Overview, Jobs and Recent prints open a shared confirmation for repeat prints
+  when the original file can be verified.
 - More consistent loading, retained server state through browser reconnects,
   stable live Z controls and verified workshop-dialog completion.
 - Core contrast fixes and automated accessibility/reflow/keyboard coverage.

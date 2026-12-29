@@ -26,7 +26,11 @@ export interface JobFile {
 	source: 'local' | 'moonraker';
 	metadata: JobMetadata | null;
 }
+export function repeatLabel(state: string) {
+	return state === 'complete' ? 'Print again' : 'Review & retry';
+}
 export interface PrintRun {
+	fileId?: string | null;
 	id: string;
 	filename: string;
 	started: number;

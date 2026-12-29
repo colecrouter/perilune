@@ -181,7 +181,9 @@ it('starts a shared simulated print once, protects its file, and records cancell
 		.toBe('cancelled');
 	await runtime.runPromise(jobs.remove(file.id, Effect.succeed(true)));
 	expect((await catalog()).files).toHaveLength(0);
-	expect((await catalog()).runs.some((run) => run.id === request.id)).toBe(true);
+	const replacement = await runtime.runPromise(jobs.upload(file.name, bytes, Effect.succeed(true)));
+	expect(replacement.id).not.toBe(file.id);
+	expect((await catalog()).runs.find((run) => run.id === request.id)?.fileId).toBe(file.id);
 });
 it('keeps a simulator file reserved between start validation and durable admission', async () => {
 	const { runtime, jobs, printer, snapshot, catalog } = await create();
@@ -400,6 +402,8 @@ it('bounds queued live inspections, cancels abandoned upstream reads, and splits
 	await expect.poll(async () => (await catalog()).runs.length).toBe(1);
 	await runtime.runPromise(printer.ingest({ ...(await snapshot()), connection: 'disconnected' }));
 	await expect.poll(async () => (await catalog()).runs[0]?.state).toBe('interrupted');
+	// An externally observed run cannot establish which version of part.gcode printed.
+	expect((await catalog()).runs[0]?.fileId).toBeNull();
 	await runtime.runPromise(
 		printer.ingest({
 			...(await snapshot()),

@@ -1,10 +1,18 @@
 <script lang="ts">
+	import { repeatLabel } from '#lib/domain/jobs.js';
 	import { page } from '$app/state';
 	import type { PrinterSnapshot } from '#lib/domain/printer.js';
 	import { jobDescriptions } from '#lib/domain/current-job.js';
 
-	let { snapshot, inLibrary = false }: { snapshot: PrinterSnapshot; inLibrary?: boolean } =
-		$props();
+	let {
+		snapshot,
+		onRepeat,
+		inLibrary = false
+	}: {
+		snapshot: PrinterSnapshot;
+		onRepeat?: (id: string, name: string) => void;
+		inLibrary?: boolean;
+	} = $props();
 	const job = $derived(snapshot.job);
 	const finished = $derived(['complete', 'cancelled', 'error'].includes(job.state));
 	const choose = $derived(!inLibrary && (job.state === 'standby' || job.state === 'unknown'));
@@ -21,9 +29,23 @@
 		</div>
 		<div class="next-actions">
 			{#if finished && job.filename}
-				<a class="button secondary" href={`/jobs?q=${encodeURIComponent(job.filename)}`}>
-					Review &amp; print again
-				</a>
+				{#if onRepeat && page.data.user?.role !== 'viewer'}<form
+						method="GET"
+						action="/jobs"
+						onsubmit={(event) => {
+							event.preventDefault();
+							onRepeat?.(job.runId ?? '', job.filename!);
+						}}
+					>
+						<input type="hidden" name="q" value={job.filename} /><button
+							class="button primary"
+							type="submit"
+						>
+							{repeatLabel(job.state)}
+						</button>
+					</form>{:else}<a href={`/jobs?q=${encodeURIComponent(job.filename)}`}>
+						Find in library
+					</a>{/if}
 			{:else if !inLibrary}
 				<a class="button primary" href="/jobs">Choose a file</a>
 			{/if}
