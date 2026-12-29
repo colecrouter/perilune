@@ -7,7 +7,7 @@ COPY patches ./patches
 # Task definitions and SvelteKit sync need the application source.
 RUN npm ci --ignore-scripts
 COPY . .
-RUN npm exec --offline -- vp run prepare && npm exec --offline -- vp run build
+RUN npm run prepare && npm exec --offline -- vp run build
 
 FROM node-base AS production-dependencies
 WORKDIR /app

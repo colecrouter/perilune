@@ -8,6 +8,9 @@
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
 	},
+	"scripts": {
+		"prepare": "patch-package --error-on-fail && effect-tsgo patch --typescript --tsrs && svelte-kit sync"
+	},
 	"dependencies": {
 		"@better-auth/kysely-adapter": "1.7.32",
 		"@better-auth/passkey": "1.7.32",

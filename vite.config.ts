@@ -84,7 +84,11 @@ export default defineConfig({
 			},
 			{
 				extends: true,
-				optimizeDeps: { include: ['vite-plus/test/browser', 'vitest-browser-svelte', 'effect'] },
+				optimizeDeps: {
+					// Discover component dependencies before the first browser workers import them.
+					entries: ['src/**/*.browser.test.ts'],
+					include: ['vite-plus/test/browser', 'vitest-browser-svelte', 'effect']
+				},
 				test: {
 					name: 'browser',
 					include: ['src/**/*.browser.test.ts'],

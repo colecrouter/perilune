@@ -2,8 +2,6 @@ export const tasks = {
 	dev: 'vp dev --port 4181',
 	build: 'vp build',
 	preview: 'vp preview',
-	prepare:
-		'patch-package --error-on-fail && effect-tsgo patch --typescript --tsrs && svelte-kit sync',
 	check:
 		'svelte-kit sync && tsrs --noEmit && rsvelte typecheck && tsrs --noEmit --project src/service-worker/tsconfig.json',
 	'check:watch': 'svelte-kit sync && tsrs --noEmit --watch',

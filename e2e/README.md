@@ -6,7 +6,7 @@ These headless Playwright Test scenarios drive the built app through setup, sign
 vp exec playwright install chromium
 vp run build
 vp run test:e2e
-vp run test:e2e configuration-recovery --grep 390px
+vp run test:e2e configuration-recovery --grep 320px
 vp run check:e2e
 ```
 
@@ -63,11 +63,11 @@ The [job authorization journeys](job-authorization.spec.ts) hold a metadata read
 
 The former configuration smoke script combined these responsibilities. Each row identifies where to extend its coverage.
 
-| Area                | Coverage                                                                                                                                                                                                                               | Location                                                               |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Simulator editor    | Guided and raw edits, reference search, draft isolation, disappearing files, conflicts, backup restoration, protected source and offline refresh                                                                                       | [Editor journeys](configuration-editor.spec.ts)                        |
-| Read-only printer   | Draft export, extrusion calibration handoff, independent edits, reload, dashboard privacy and absence of writes                                                                                                                        | [Read-only journeys](configuration-readonly.spec.ts)                   |
-| Apply and recover   | Startup failure, reload, diagnostic and snapshot exports, Overview entry, explicit restore and verified startup at 1280, 390 and 320 pixels. Lost acknowledgement, no replay, external edits and operator restrictions run separately. | [Recovery journeys](configuration-recovery.spec.ts)                    |
-| Protocol boundaries | Published reference artifact, role checks on SSR and remote calls, cross-origin rejection, server-side read-only enforcement                                                                                                           | [Configuration protocol checks](../integration/configuration.test.mjs) |
+| Area                | Coverage                                                                                                                                                                                                                                           | Location                                                               |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Simulator editor    | Guided and raw edits, reference search, draft isolation, disappearing files, conflicts, backup restoration, protected source and offline refresh                                                                                                   | [Editor journeys](configuration-editor.spec.ts)                        |
+| Read-only printer   | Draft export, extrusion calibration handoff, independent edits, reload, dashboard privacy and absence of writes                                                                                                                                    | [Read-only journeys](configuration-readonly.spec.ts)                   |
+| Apply and recover   | Startup failure, reload, diagnostic and snapshot exports, Overview entry, explicit restore and verified startup at 320px with a desktop failure capture. Lost acknowledgement, no replay, external edits and operator restrictions run separately. | [Recovery journeys](configuration-recovery.spec.ts)                    |
+| Protocol boundaries | Published reference artifact, role checks on SSR and remote calls, cross-origin rejection, server-side read-only enforcement                                                                                                                       | [Configuration protocol checks](../integration/configuration.test.mjs) |
 
 Use role and label locators for actions. Inspect the result before acting again, since Playwright can scroll a hidden action into view automatically. Keep protocol-specific assertions in the boundary checks. New journeys should not depend on generated remote hashes, a wire codec or a production test endpoint.

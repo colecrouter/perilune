@@ -1,12 +1,12 @@
 # Development and source installations
 
-Install Node.js 24.13+ and Vite+. Vite+ uses npm and the committed package lock.
+Install Node.js 24.13+ and Vite+. Vite+ uses npm and the committed package lock. The npm prepare hook applies
+dependency patches and syncs SvelteKit during installation.
 
 ```sh
 git clone https://github.com/colecrouter/perilune.git
 cd perilune
 vp install
-vp run prepare
 vp run dev
 ```
 
@@ -24,7 +24,7 @@ For a source-built container, use `cp .env.example .env` and
 `docker compose up -d --build`. This retains the source Compose volume convention;
 it does not switch to the published install bundle’s volumes. Stop the server,
 back up data and secrets, fetch the intended tag, run `vp install --frozen-lockfile`
-then `vp run prepare` and build before restarting. A custom deployment should preserve its existing
+and build before restarting. A custom deployment should preserve its existing
 paths, private environment and rollback procedure.
 
 [Contribution guidelines](../CONTRIBUTING.md) describe validation, independent
