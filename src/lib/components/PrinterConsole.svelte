@@ -273,20 +273,16 @@
 <div class="console-grid">
 	<section class="panel macros">
 		<h2>Printer macros</h2>
-		<label class="search"
-			>Find a macro<input
-				type="search"
-				bind:value={search}
-				placeholder="Name or description"
-			/></label
-		>
-		<label class="check"
-			><SettingSwitch
+		<label class="search">
+			Find a macro<input type="search" bind:value={search} placeholder="Name or description" />
+		</label>
+		<label class="check">
+			<SettingSwitch
 				bind:checked={showInternal}
 				onchange={(event) =>
 					preferences?.update({ consoleShowInternal: event.currentTarget.checked })}
-			/>Show internal macros</label
-		>
+			/>Show internal macros
+		</label>
 		{#each macros as macro}<article>
 				<div class="macro-title">
 					<h3>{macro.name}</h3>
@@ -295,8 +291,10 @@
 						disabled={!!pinPending || !connected}
 						aria-label={`${snapshot.pins.includes(macro.name) ? 'Unpin' : 'Pin'} ${macro.name}`}
 						aria-pressed={snapshot.pins.includes(macro.name)}
-						onclick={() => pin(macro.name)}>{snapshot.pins.includes(macro.name) ? '★' : '☆'}</button
+						onclick={() => pin(macro.name)}
 					>
+						{snapshot.pins.includes(macro.name) ? '★' : '☆'}
+					</button>
 				</div>
 				<p>{macro.description}</p>
 				<button
@@ -305,8 +303,10 @@
 					disabled={!connected || !!reason || pending || !!uncertain}
 					onclick={() => {
 						void submit(macro.name);
-					}}>Run</button
+					}}
 				>
+					Run
+				</button>
 			</article>{:else}<p class="muted">
 				{search
 					? 'No matching macros.'
@@ -314,9 +314,9 @@
 						? 'No macros discovered yet. They appear when Klipper is ready.'
 						: 'No macros to show.'}
 			</p>{/each}
-		<a href="https://www.klipper3d.org/Command_Templates.html" target="_blank" rel="noreferrer"
-			>Understanding Klipper macros ↗</a
-		>
+		<a href="https://www.klipper3d.org/Command_Templates.html" target="_blank" rel="noreferrer">
+			Understanding Klipper macros ↗
+		</a>
 	</section>
 	<section class="panel console">
 		<div class="console-heading">
@@ -330,40 +330,41 @@
 							: 'Live responses · execution disabled'}
 				</p>
 			</div>
-			<span class="connection"
-				>{snapshot.connection === 'connected' ? 'Connected' : 'Printer unavailable'}</span
-			>
+			<span class="connection">
+				{snapshot.connection === 'connected' ? 'Connected' : 'Printer unavailable'}
+			</span>
 		</div>
 		<details class="log-options">
 			<summary>History display</summary>
 			<div class="log-tools">
-				<label
-					>Show<select
+				<label>
+					Show<select
 						bind:value={filter}
 						onchange={(event) =>
 							preferences?.update({
 								consoleFilter: event.currentTarget.value as 'all' | 'errors' | 'commands'
 							})}
-						><option value="all">All activity</option><option value="errors"
-							>Errors & unknown outcomes</option
-						><option value="commands">Submitted commands</option></select
-					></label
-				><label class="check"
-					><SettingSwitch
+					>
+						<option value="all">All activity</option><option value="errors">
+							Errors & unknown outcomes
+						</option><option value="commands">Submitted commands</option>
+					</select>
+				</label><label class="check">
+					<SettingSwitch
 						bind:checked={follow}
 						onchange={(event) => {
 							if (!event.currentTarget.checked) pauseFollowing();
 							preferences?.update({ consoleFollow: event.currentTarget.checked });
 						}}
-					/>Follow latest</label
-				>
-				<label class="check"
-					><SettingSwitch
+					/>Follow latest
+				</label>
+				<label class="check">
+					<SettingSwitch
 						bind:checked={compact}
 						onchange={(event) =>
 							preferences?.update({ consoleCompact: event.currentTarget.checked })}
-					/>Group repeated responses</label
-				>
+					/>Group repeated responses
+				</label>
 			</div>
 		</details>
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (Readers can focus output and interrupt automatic scrolling with keyboard, touch or pointer.) -->
@@ -398,13 +399,13 @@
 								if (event.currentTarget.open) pauseFollowing();
 							}}
 						>
-							<summary
-								><span
-									>{group.temperature ? 'Temperature updates' : 'Repeated response'} · {group.lines
-										.length} messages</span
-								>
-								<pre>{line.text}</pre></summary
-							>
+							<summary>
+								<span>
+									{group.temperature ? 'Temperature updates' : 'Repeated response'} · {group.lines
+										.length} messages
+								</span>
+								<pre>{line.text}</pre>
+							</summary>
 							<button class="collapse-group" onclick={collapseGroup}>Collapse messages</button>
 							<ol>
 								{#each group.lines as original (original.id)}<li>
@@ -416,11 +417,12 @@
 							class="recall-command"
 							aria-label={`Copy command to draft: ${line.text}`}
 							title="Copy to command draft"
-							onclick={() => void recallCommand(line.text)}><pre>{line.text}</pre></button
-						>{:else}<pre>{line.text}</pre>{/if}
+							onclick={() => void recallCommand(line.text)}
+						>
+							<pre>{line.text}</pre>
+						</button>{:else}<pre>{line.text}</pre>{/if}
 					{#if 'receipt' in line && line.receipt}<div class="output">
-							{#each line.receipt.output as output}<pre>{output}</pre>{/each}{#if line.receipt.message}<p
-								>
+							{#each line.receipt.output as output}<pre>{output}</pre>{/each}{#if line.receipt.message}<p>
 									{line.receipt.message}
 								</p>{/if}{#if ['queued', 'sending'].includes(line.receipt.status)}<p role="status">
 									{line.receipt.status === 'queued'
@@ -434,8 +436,8 @@
 						: 'Responses and submitted commands will appear here.'}
 				</p>{/each}
 		</div>
-		<label class="composer"
-			>Command<textarea
+		<label class="composer">
+			Command<textarea
 				bind:this={composer}
 				bind:value={draft}
 				onkeydown={historyKey}
@@ -448,8 +450,8 @@
 				placeholder={snapshot.mode === 'simulator'
 					? 'Try HELP, M105, or PERILUNE_STATUS'
 					: 'Enter G-code or a macro to send to the printer.'}
-				spellcheck="false"></textarea></label
-		>
+				spellcheck="false"></textarea>
+		</label>
 
 		{#if snapshot.mode === 'moonraker'}<p class="muted small">
 				Commands and macros run on the real printer and may move or heat it.
@@ -457,14 +459,18 @@
 		<button
 			class="button primary send-command"
 			disabled={!connected || !!reason || pending || !!uncertain || !draft.trim()}
-			onclick={() => void submit()}>Send command</button
+			onclick={() => void submit()}
 		>
+			Send command
+		</button>
 		<FeedbackRegion active={!!reason} roomy label="Console readiness">
 			{#if reason}<p class="notice" role="status">
 					{reason}
 					{#if connected && snapshot.guidance && canReviewPrinterLock(snapshot.guidance, page.data.user?.role)}<a
-							href={snapshot.guidance.href}>{snapshot.guidance.label} →</a
-						>{/if}
+							href={snapshot.guidance.href}
+						>
+							{snapshot.guidance.label} →
+						</a>{/if}
 				</p>{/if}
 		</FeedbackRegion>
 		<p id="console-history-hint" class="muted small keyboard-hint">
@@ -475,8 +481,10 @@
 				<p>Unconfirmed request: <code>{uncertain.id}</code></p>
 				<button disabled={pending} onclick={check}>Check receipt</button><button
 					disabled={pending}
-					onclick={stopTracking}>Stop tracking…</button
+					onclick={stopTracking}
 				>
+					Stop tracking…
+				</button>
 			</div>{/if}
 		{#if message}<p role="status" class="notice">{message}</p>{/if}
 	</section>

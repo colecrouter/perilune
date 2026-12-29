@@ -30,7 +30,7 @@ unknown outcomes. Target 44px for primary touch controls without shrinking text.
 
 Preserve drafts, auth/permission semantics, physical attendance and confirmation,
 exact change review, source conflicts, idempotency and no-replay recovery. Validate
-with meaningful regression coverage, `pnpm validate`, Docker CI and independent
+with meaningful regression coverage, `vp run validate`, Docker CI and independent
 review. Use synthetic fixtures; hardware acceptance remains separately tracked.
 
 Email infrastructure, an ORM migration, camera transcoding, a dashboard builder,

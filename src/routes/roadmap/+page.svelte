@@ -3,8 +3,8 @@
 </script>
 
 <svelte:head><title>Development · Perilune</title></svelte:head>
-<AppShell active=""
-	><div class="roadmap page-frame serif">
+<AppShell active="">
+	<div class="roadmap page-frame serif">
 		<h1>Building Perilune</h1>
 		<p class="muted">
 			Perilune now supports persistent live printer connectivity and a self-hosted daily-use
@@ -49,8 +49,8 @@
 				remain future work.
 			</p>
 		</section>
-		<a class="button primary" href="https://github.com/colecrouter/perilune/milestones"
-			>Follow development on GitHub</a
-		>
-	</div></AppShell
->
+		<a class="button primary" href="https://github.com/colecrouter/perilune/milestones">
+			Follow development on GitHub
+		</a>
+	</div>
+</AppShell>

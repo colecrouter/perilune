@@ -104,20 +104,20 @@
 	{/if}
 	{#if message && !submitted}<p role="alert">{message}</p>{/if}
 	{#if !compact}<p>
-			These changes are staged in Klipper and are not saved yet. Review <strong
-				>every pending setting</strong
-			>, including changes from other calibrations or printer apps. Saving updates the main
+			These changes are staged in Klipper and are not saved yet. Review <strong>
+				every pending setting
+			</strong>, including changes from other calibrations or printer apps. Saving updates the main
 			configuration, keeps a recovery copy, and restarts Klipper.
 		</p>{/if}
-	<button class="button secondary" type="button" onclick={inspect} disabled={busy || submitted}
-		>{busy && !review
+	<button class="button secondary" type="button" onclick={inspect} disabled={busy || submitted}>
+		{busy && !review
 			? 'Loading pending settings…'
 			: review
 				? 'Refresh pending settings'
 				: autoInspect
 					? 'Try reviewing again'
-					: 'Review pending settings'}</button
-	>
+					: 'Review pending settings'}
+	</button>
 	{#if empty}<p role="status">
 			No pending printer settings. Edits in the configuration editor remain separate drafts.
 		</p>{/if}
@@ -127,8 +127,7 @@
 			<strong>{review.path}</strong>.
 		</p>
 		<dl aria-busy={busy} class:loading={busy}>
-			{#each Object.entries(review.manifest) as [section, options]}{#each Object.entries(options) as [key, value]}<div
-					>
+			{#each Object.entries(review.manifest) as [section, options]}{#each Object.entries(options) as [key, value]}<div>
 						<dt>[{section}] {key}</dt>
 						<dd><code>{value}</code></dd>
 					</div>{/each}{/each}
@@ -138,22 +137,23 @@
 					? 'Discarding is currently unavailable.'
 					: 'Saving is currently unavailable.'} Check configuration status before continuing.
 			</p>{/if}
-		<label
-			><input
+		<label>
+			<input
 				type="checkbox"
 				bind:checked={confirmed}
 				disabled={busy || submitted || !saveEnabled}
 			/>I reviewed every pending setting and {mode === 'discard'
 				? 'want to discard them all'
-				: 'am ready to save them all'} and restart the printer.</label
-		>
+				: 'am ready to save them all'} and restart the printer.
+		</label>
 		<button
 			class={mode === 'discard' ? 'button danger-outline' : 'button primary'}
 			type="button"
 			onclick={save}
 			disabled={!saveEnabled || !confirmed || busy || submitted}
-			>{mode === 'discard' ? 'Discard settings & restart' : 'Save settings & restart'}</button
 		>
+			{mode === 'discard' ? 'Discard settings & restart' : 'Save settings & restart'}
+		</button>
 	{/if}
 	{#if message && submitted}<p role="status">{message}</p>{/if}
 </section>

@@ -64,9 +64,9 @@ upgrade and matching-backup rollback. Use the nearest previous tagged ancestor
 as the baseline.
 
 ```sh
-pnpm exec playwright install chromium
-pnpm validate
-pnpm test:compose
+vp exec playwright install chromium
+vp run validate
+vp run test:compose
 actionlint .github/workflows/*.yml
 version=$(node -p "require('./package.json').version")
 docker build -t perilune:release-candidate --build-arg VERSION="$version" \

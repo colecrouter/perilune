@@ -70,67 +70,69 @@
 		<Dialog.Overlay class="dialog-overlay" />
 		<Dialog.Content class="dialog-content">
 			<Dialog.Title class="dialog-title">Stop this print?</Dialog.Title>
-			<Dialog.Description class="muted"
-				>Choose which heaters to cool down after stopping.</Dialog.Description
-			>
+			<Dialog.Description class="muted">
+				Choose which heaters to cool down after stopping.
+			</Dialog.Description>
 			{#if jobName}<p class="reviewed-job">{jobName}</p>{/if}
 			{#if !available && unavailableReason}<p role="status">{unavailableReason}</p>{/if}
 			<div class="cooldown-options">
-				<label
-					><input
+				<label>
+					<input
 						type="checkbox"
 						aria-label="Cool down nozzle"
 						bind:checked={coolNozzle}
 						disabled={submitting || !available || !targetsAvailable || !nozzleTarget}
-					/><span
-						>Cool down nozzle<small
-							>{!targetsAvailable
+					/><span>
+						Cool down nozzle<small>
+							{!targetsAvailable
 								? 'Waiting for current heater targets.'
 								: nozzleTarget === 0
 									? 'Target already off; the nozzle may still be cooling.'
 									: nozzleTarget === null
 										? 'Target unavailable.'
-										: `Current target: ${nozzleTarget}°C`}</small
-						></span
-					></label
-				>
-				<label
-					><input
+										: `Current target: ${nozzleTarget}°C`}
+						</small>
+					</span>
+				</label>
+				<label>
+					<input
 						type="checkbox"
 						aria-label="Cool down bed"
 						bind:checked={coolBed}
 						disabled={submitting || !available || !targetsAvailable || !bedTarget}
-					/><span
-						>Cool down bed<small
-							>{!targetsAvailable
+					/><span>
+						Cool down bed<small>
+							{!targetsAvailable
 								? 'Waiting for current heater targets.'
 								: bedTarget === 0
 									? 'Target already off; the bed may still be cooling.'
 									: bedTarget === null
 										? 'Target unavailable.'
-										: `Current target: ${bedTarget}°C`}</small
-						></span
-					></label
-				>
+										: `Current target: ${bedTarget}°C`}
+						</small>
+					</span>
+				</label>
 			</div>
 			{#if showHeatWarning}
 				<div class="heat-warning" role="status" id={heatWarningId}>
-					<strong
-						>The {keepNozzle ? (keepBed ? 'nozzle and bed' : 'nozzle') : 'bed'} will stay heated after
-						stopping.</strong
-					>
+					<strong>
+						The {keepNozzle ? (keepBed ? 'nozzle and bed' : 'nozzle') : 'bed'} will stay heated
+						after stopping.
+					</strong>
 				</div>
 			{/if}
 			{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
 			<div class="dialog-actions">
-				<Dialog.Close class="button secondary"
-					>{submitting ? 'Close' : paused ? 'Keep paused' : 'Keep printing'}</Dialog.Close
-				><button
+				<Dialog.Close class="button secondary">
+					{submitting ? 'Close' : paused ? 'Keep paused' : 'Keep printing'}
+				</Dialog.Close><button
 					class="button danger"
 					aria-describedby={showHeatWarning ? heatWarningId : undefined}
 					disabled={submitting || !available || reviewExpired}
-					onclick={confirm}>{submitting ? 'Submitting…' : 'Stop print'}</button
+					onclick={confirm}
 				>
+					{submitting ? 'Submitting…' : 'Stop print'}
+				</button>
 			</div>
 		</Dialog.Content>
 	</Dialog.Portal>

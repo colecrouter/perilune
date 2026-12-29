@@ -24,12 +24,14 @@
 			aria-label={label}
 			aria-busy={busy}
 			{disabled}
-			{onclick}><Icon name={icon} size={20} /></Tooltip.Trigger
+			{onclick}
 		>
-		<Tooltip.Portal
-			><Tooltip.Content role="tooltip" class="icon-tooltip" side="top" sideOffset={8}
-				>{label}</Tooltip.Content
-			></Tooltip.Portal
-		>
+			<Icon name={icon} size={20} />
+		</Tooltip.Trigger>
+		<Tooltip.Portal>
+			<Tooltip.Content role="tooltip" class="icon-tooltip" side="top" sideOffset={8}>
+				{label}
+			</Tooltip.Content>
+		</Tooltip.Portal>
 	</Tooltip.Root>
 </Tooltip.Provider>

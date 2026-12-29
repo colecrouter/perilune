@@ -201,8 +201,8 @@
 <section class="panel camera-panel" class:unconfigured={!camera.configured}>
 	<div class="section-header">
 		<h2>Camera</h2>
-		<span class="tag"
-			>{!camera.configured
+		<span class="tag">
+			{!camera.configured
 				? 'Not connected'
 				: camera.snapshotOnly
 					? 'Still image'
@@ -214,8 +214,8 @@
 								? 'Unsupported'
 								: status === 'reconnecting'
 									? 'Reconnecting'
-									: 'Connecting'}</span
-		>
+									: 'Connecting'}
+		</span>
 	</div>
 	{#if camera.configured && camera.snapshotOnly && camera.snapshotUrl}
 		<div class="camera-video" class:portrait={camera.rotation === 90 || camera.rotation === 270}>
@@ -248,23 +248,23 @@
 		{#if captureError}<p class="error-text" role="alert">{captureError}</p>{/if}
 	{:else if camera.configured}
 		<div class="camera-video" class:portrait={camera.rotation === 90 || camera.rotation === 270}>
-			<video bind:this={video} style:transform autoplay muted playsinline aria-label={camera.name}
-				><track kind="captions" /></video
-			>
+			<video bind:this={video} style:transform autoplay muted playsinline aria-label={camera.name}>
+				<track kind="captions" />
+			</video>
 			{#if showFallback}<div class="camera-empty camera-fallback" role="status">
 					<Icon name="camera" size={52} />
 					<h3>{fallbackTitle}</h3>
 					<p>Your camera will appear here through a secure app URL.</p>
 				</div>{/if}
 		</div>
-		{#if camera.qualities && camera.qualities.length > 1}<label class="camera-quality"
-				>Video quality<select
+		{#if camera.qualities && camera.qualities.length > 1}<label class="camera-quality">
+				Video quality<select
 					value={selectedQuality}
 					onchange={(event) => chooseQuality(event.currentTarget.value)}
-					>{#each camera.qualities as item}<option value={item.id}>{item.label}</option
-						>{/each}</select
-				></label
-			>{/if}
+				>
+					{#each camera.qualities as item}<option value={item.id}>{item.label}</option>{/each}
+				</select>
+			</label>{/if}
 		<div class="camera-tools">
 			<small class="muted">{camera.name}</small>
 			<div class="camera-actions">
@@ -306,9 +306,9 @@
 	{:else}
 		<p class="camera-unconfigured muted">No camera configured.</p>
 	{/if}
-	{#if page.data.user?.role === 'owner'}<a class="camera-setup-link" href="/camera"
-			>Camera settings</a
-		>{/if}
+	{#if page.data.user?.role === 'owner'}<a class="camera-setup-link" href="/camera">
+			Camera settings
+		</a>{/if}
 </section>
 
 <style>

@@ -48,8 +48,8 @@
 </script>
 
 <svelte:head><title>Filament & extrusion · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Calibration"
-	><div class="page page-frame serif">
+<AppShell {snapshot} active="Calibration">
+	<div class="page page-frame serif">
 		<header>
 			<h1>Filament & extrusion</h1>
 			<p class="muted">Check the distance. Understand the adjustment.</p>
@@ -62,8 +62,8 @@
 			onSubmit={submit}
 			onReviewProposal={reviewProposal}
 		/>
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	.page {

@@ -21,9 +21,9 @@
 		</div>
 		<div class="next-actions">
 			{#if finished && job.filename}
-				<a class="button secondary" href={`/jobs?q=${encodeURIComponent(job.filename)}`}
-					>Review &amp; print again</a
-				>
+				<a class="button secondary" href={`/jobs?q=${encodeURIComponent(job.filename)}`}>
+					Review &amp; print again
+				</a>
 			{:else if !inLibrary}
 				<a class="button primary" href="/jobs">Choose a file</a>
 			{/if}

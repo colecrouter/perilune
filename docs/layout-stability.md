@@ -29,7 +29,7 @@ outside the scrolling notice details and are never suppressed as routine feedbac
 
 ## Layout state gallery
 
-Run `pnpm storybook` and open **Components → Layout State Gallery**. Select
+Run `vp run storybook` and open **Components → Layout State Gallery**. Select
 Ready, Loading, Pending, Success, Error or Reconnect. The gallery uses synthetic
 local controls, sends no printer/configuration requests and is no longer served
 as a `/dev/layout-states` application route. Use [Storybook](scenarios.md)
@@ -56,7 +56,7 @@ sample labels use ordinary text color with decorative sensor-color markers, so
 readings remain legible independently of chart colors. Dark-theme teal text and
 the movement destination legend also retain readable contrast.
 
-`pnpm test:smoke:readiness` runs an isolated simulator with synthetic accounts. Its
+`vp run test:smoke:readiness` runs an isolated simulator with synthetic accounts. Its
 143 route/state checks cover light/dark core routes at 320, 390, 700 and 1440 CSS
 pixels, plus 200% root text enlargement at 640px. It checks document overflow,
 automated WCAG 2 A/AA and 2.1 AA rules, page identity and uncaught page errors.

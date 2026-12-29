@@ -10,8 +10,8 @@
 			<p class="summary">
 				{inspection.filamentChanges} manual filament {inspection.filamentChanges === 1
 					? 'change'
-					: 'changes'} and {inspection.pauses} other {inspection.pauses === 1 ? 'pause' : 'pauses'} requested
-				by this file.
+					: 'changes'} and {inspection.pauses} other {inspection.pauses === 1 ? 'pause' : 'pauses'}
+				requested by this file.
 			</p>
 			<details>
 				<summary>Show command locations</summary>
@@ -31,9 +31,9 @@
 		</p>{/if}
 	<p class="hint">
 		Printer macros determine what happens and can introduce other pauses. This inspection does not
-		check whether a file is safe to print. <a href="/help#printing"
-			>About manual changes and resuming</a
-		>
+		check whether a file is safe to print. <a href="/help#printing">
+			About manual changes and resuming
+		</a>
 	</p>
 </div>
 

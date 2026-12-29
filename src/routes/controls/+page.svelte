@@ -16,8 +16,8 @@
 </script>
 
 <svelte:head><title>Printer controls · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Controls"
-	><div class="controls-page page-frame serif">
+<AppShell {snapshot} active="Controls">
+	<div class="controls-page page-frame serif">
 		<header>
 			<h1>Printer controls</h1>
 			{#if data.user?.role !== 'viewer'}<a href="/filament">Filament-change setup →</a>{/if}
@@ -32,8 +32,8 @@
 				onCheckReceipt={(id) => reconcilePrinterAction({ id, accountId: data.user!.id })}
 			/>
 		{/key}
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	.controls-page {

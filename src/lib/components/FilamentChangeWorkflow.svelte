@@ -211,21 +211,23 @@
 			</p>
 		{:else}<p>Start a sliced print with a filament-change pause.</p>{/if}
 		{#if (active || snapshot.job.state === 'paused') && (settings.mode === 'slicer' || active)}
-			<label class="check"
-				><input
+			<label class="check">
+				<input
 					type="checkbox"
 					checked={confirmed}
 					disabled={!hydrated || pending}
 					onchange={(event) => {
 						confirmation = event.currentTarget.checked ? context : '';
 					}}
-				/>I am at the printer for this filament change.</label
-			>
+				/>I am at the printer for this filament change.
+			</label>
 			{#if !active}<button
 					class="button primary"
 					disabled={blocked || !!setupReason}
-					onclick={() => send('filamentChangeBegin')}>Begin filament change</button
+					onclick={() => send('filamentChangeBegin')}
 				>
+					Begin filament change
+				</button>
 			{:else if session}
 				{#if owned && ['paused', 'waiting'].includes(session.stage) && session.slicerManaged}
 					<details>
@@ -238,8 +240,9 @@
 								class="button secondary"
 								disabled={blocked}
 								onclick={() => send('filamentChangePark')}
-								>Nozzle is clear; enable manual controls</button
 							>
+								Nozzle is clear; enable manual controls
+							</button>
 						{:else}<ManualExtrusionControls
 								disabled={blocked}
 								onMove={(distance) =>
@@ -249,21 +252,27 @@
 					<button
 						class="button primary"
 						disabled={blocked}
-						onclick={() => send('filamentChangeResume')}>Resume print</button
+						onclick={() => send('filamentChangeResume')}
 					>
+						Resume print
+					</button>
 				{/if}
 				{#if role === 'owner' && (session.stage === 'review' || !owned)}<button
 						class="button secondary"
 						disabled={blocked}
-						onclick={() => send('filamentChangeRecover')}>Review &amp; take over</button
-					>{/if}
+						onclick={() => send('filamentChangeRecover')}
+					>
+						Review &amp; take over
+					</button>{/if}
 				{#if owned || role === 'owner'}<button
 						class="button secondary"
 						disabled={role === 'owner'
 							? !hydrated || pending || !confirmed || snapshot.storage !== 'healthy'
 							: blocked}
-						onclick={() => send('filamentChangeEnd')}>End guidance</button
-					>{/if}
+						onclick={() => send('filamentChangeEnd')}
+					>
+						End guidance
+					</button>{/if}
 			{/if}
 		{/if}
 		{#if !active && (setupReason || settings.mode !== 'slicer')}<p>

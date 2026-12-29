@@ -3,14 +3,14 @@
 These headless Playwright Test scenarios drive the built app through setup, sign-in and the actual UI. Each test creates its own temporary SQLite installation on loopback. The default connection is the Perilune simulator. The read-only and configuration fixtures use a local Moonraker stand-in with synthetic files shared with [Storybook](../stories/fixtures/klipper.ts). The child process receives an explicit environment, so a developer’s printer settings cannot enable hardware access.
 
 ```sh
-pnpm exec playwright install chromium
-pnpm build
-pnpm test:e2e
-pnpm test:e2e configuration-recovery --grep 390px
-pnpm check:e2e
+vp exec playwright install chromium
+vp run build
+vp run test:e2e
+vp run test:e2e configuration-recovery --grep 390px
+vp run check:e2e
 ```
 
-Rebuild after changing app code. To keep evidence from multiple runs, pass a distinct `--output` directory to each run. By default Playwright replaces `test-results/e2e` on each invocation. Look there for screenshots named by state and width, plus traces, server logs and screenshots on failure. Use `pnpm test:e2e --list` to find a single scenario. The protocol checks run separately with `pnpm test:smoke:configuration`.
+Rebuild after changing app code. To keep evidence from multiple runs, pass a distinct `--output` directory to each run. By default Playwright replaces `test-results/e2e` on each invocation. Look there for screenshots named by state and width, plus traces, server logs and screenshots on failure. Use `vp run test:e2e --list` to find a single scenario. The protocol checks run separately with `vp run test:smoke:configuration`.
 
 End each Moonraker journey with `printer.assertTraffic()` for read-only access or pass the exact sequence of expected HTTP mutations. This counts failed attempts and dropped responses. The fixture checks the identification key on each WebSocket connection and accepts only the read-only RPCs it implements. Unexpected app exits and failed shutdowns fail the test with the server logs.
 

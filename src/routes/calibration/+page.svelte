@@ -168,8 +168,8 @@
 </script>
 
 <svelte:head><title>Calibration · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Calibration"
-	>{#if snapshot.mode === 'moonraker'}<div class="calibration-page page-frame serif">
+<AppShell {snapshot} active="Calibration">
+	{#if snapshot.mode === 'moonraker'}<div class="calibration-page page-frame serif">
 			<h1>Z calibration</h1>
 			<LiveZCalibration
 				{snapshot}
@@ -255,8 +255,9 @@
 									disabled={blocked}
 									aria-pressed={observation === sample.id}
 									onclick={() => (observation = sample.id)}
-									><svg viewBox="0 0 220 130" aria-hidden="true"
-										><rect
+								>
+									<svg viewBox="0 0 220 130" aria-hidden="true">
+										<rect
 											width="220"
 											height="130"
 											rx="12"
@@ -268,9 +269,9 @@
 												height={sample.id === 'high' ? 10 : 16}
 												rx={sample.id === 'high' ? 5 : 2}
 												fill={sample.id === 'low' && index % 2 ? 'var(--muted)' : 'var(--accent)'}
-											/>{/each}</svg
-									><strong>{sample.title}</strong><span>{sample.description}</span></button
-								>{/each}
+											/>{/each}
+									</svg><strong>{sample.title}</strong><span>{sample.description}</span>
+								</button>{/each}
 						</div>
 						{#if observation && observation !== 'even'}<p class="notice">
 								{observation === 'high'
@@ -282,14 +283,16 @@
 								class="button secondary"
 								disabled={blocked}
 								onclick={() => sessionCommand({ type: 'calibrationStage', stage: 'adjusting' })}
-								>← Back to adjustment</button
-							><button
+							>
+								← Back to adjustment
+							</button><button
 								class="button primary"
 								disabled={blocked || observation !== 'even'}
 								onclick={() =>
 									sessionCommand({ type: 'calibrationStage', stage: 'review', confirmed: true })}
-								>Review this offset →</button
 							>
+								Review this offset →
+							</button>
 						</div>
 					</section>
 				{:else}<section class="panel finish">
@@ -305,8 +308,9 @@
 									class="button secondary"
 									disabled={blocked}
 									onclick={() => sessionCommand({ type: 'calibrationFinish', outcome: 'apply' })}
-									>Apply until restart</button
 								>
+									Apply until restart
+								</button>
 							</div>
 							<div>
 								<h3>Keep it for next time</h3>
@@ -317,16 +321,19 @@
 									onclick={() => {
 										review();
 										saveOpen = true;
-									}}>Save simulator default…</button
+									}}
 								>
+									Save simulator default…
+								</button>
 							</div>
 						</div>
 						<button
 							class="button secondary"
 							disabled={blocked}
 							onclick={() => sessionCommand({ type: 'calibrationStage', stage: 'adjusting' })}
-							>← Adjust again</button
 						>
+							← Adjust again
+						</button>
 					</section>{/if}
 				<section class="session-exit">
 					<div>
@@ -343,8 +350,10 @@
 							onclick={() => {
 								review();
 								cancelOpen = true;
-							}}>Cancel calibration…</button
-						>{:else if data.user?.role === 'owner'}<button
+							}}
+						>
+							Cancel calibration…
+						</button>{:else if data.user?.role === 'owner'}<button
 							class="button secondary"
 							disabled={pending ||
 								submitting ||
@@ -353,8 +362,10 @@
 							onclick={() => {
 								review(true);
 								cancelOpen = true;
-							}}>End abandoned session…</button
-						>{/if}
+							}}
+						>
+							End abandoned session…
+						</button>{/if}
 				</section>
 			{:else}
 				{#if session}<section class="panel outcome" role="status">
@@ -378,22 +389,23 @@
 					</p>
 					<ul class="prerequisites" aria-label="Automatic printer checks">
 						<li>
-							<label
-								><input type="checkbox" checked={ready} disabled /> Printer connected and ready</label
-							>
+							<label>
+								<input type="checkbox" checked={ready} disabled /> Printer connected and ready
+							</label>
 						</li>
 						<li>
-							<label
-								><input type="checkbox" checked={idle} disabled /> No running or paused job</label
-							>
+							<label>
+								<input type="checkbox" checked={idle} disabled /> No running or paused job
+							</label>
 						</li>
 						<li>
 							<label><input type="checkbox" checked={homed} disabled /> All axes homed</label>
 						</li>
 						<li>
-							<label
-								><input type="checkbox" checked={heatersOff} disabled /> Heater targets off for this exercise</label
-							>
+							<label>
+								<input type="checkbox" checked={heatersOff} disabled /> Heater targets off for this
+								exercise
+							</label>
 						</li>
 					</ul>
 					<p class="fine-hint">
@@ -411,8 +423,10 @@
 								onclick={() => {
 									stopJob = { filename: snapshot.job.filename, runId: snapshot.job.runId ?? null };
 									stopOpen = true;
-								}}>Stop current simulation…</button
-							>{/if}<button
+								}}
+							>
+								Stop current simulation…
+							</button>{/if}<button
 							class="button secondary"
 							disabled={!canOperate ||
 								currentJob ||
@@ -423,8 +437,9 @@
 								!updates.available}
 							title={homed ? 'All axes are already homed.' : undefined}
 							onclick={() => void send({ type: 'home', axes: 'all' }).catch(() => {})}
-							>Home all axes</button
-						><button
+						>
+							Home all axes
+						</button><button
 							class="button secondary"
 							disabled={!canOperate ||
 								pending ||
@@ -434,24 +449,25 @@
 								heatersOff}
 							title={heatersOff ? 'Both heater targets are already off.' : undefined}
 							onclick={() => void send({ type: 'cooldown' }).catch(() => {})}
-							>Turn heater targets off</button
 						>
+							Turn heater targets off
+						</button>
 					</div>
 					{#if homed || heatersOff}<p class="fine-hint">
 							{homed ? 'All axes are already homed.' : ''}
 							{heatersOff ? 'Heater targets are already off; surfaces may still be cooling.' : ''}
 						</p>{/if}
 					<div class="checklist">
-						<label
-							><input type="checkbox" bind:checked={clean} disabled={!canOperate} /> I’ve reviewed clean-nozzle
-							and clean-bed preparation.</label
-						><label
-							><input type="checkbox" bind:checked={clear} disabled={!canOperate} /> I’ve reviewed physical
-							bed clearance.</label
-						><label
-							><input type="checkbox" bind:checked={understand} disabled={!canOperate} /> I understand
-							this is a simulator exercise, not a probe measurement.</label
-						>
+						<label>
+							<input type="checkbox" bind:checked={clean} disabled={!canOperate} /> I’ve reviewed
+							clean-nozzle and clean-bed preparation.
+						</label><label>
+							<input type="checkbox" bind:checked={clear} disabled={!canOperate} /> I’ve reviewed
+							physical bed clearance.
+						</label><label>
+							<input type="checkbox" bind:checked={understand} disabled={!canOperate} /> I
+							understand this is a simulator exercise, not a probe measurement.
+						</label>
 					</div>
 					{#if startReason}<p class="notice">{startReason}</p>{/if}<button
 						class="button primary begin"
@@ -467,8 +483,10 @@
 								sessionId: crypto.randomUUID(),
 								expectedOffset: calibration.appliedOffset,
 								confirmed: true
-							}).catch(() => {})}>Begin simulator calibration</button
+							}).catch(() => {})}
 					>
+						Begin simulator calibration
+					</button>
 				</section>
 			{/if}
 			{#if !active}<aside class="panel resources">
@@ -481,14 +499,20 @@
 					<a
 						href="https://www.klipper3d.org/Bed_Level.html#the-paper-test"
 						target="_blank"
-						rel="noreferrer">Klipper: the paper test ↗</a
-					><a href="https://www.klipper3d.org/Probe_Calibrate.html" target="_blank" rel="noreferrer"
-						>Klipper: calibrating a probe ↗</a
-					><a href={resolve('/controls')}>Open motion controls →</a>
+						rel="noreferrer"
+					>
+						Klipper: the paper test ↗
+					</a><a
+						href="https://www.klipper3d.org/Probe_Calibrate.html"
+						target="_blank"
+						rel="noreferrer"
+					>
+						Klipper: calibrating a probe ↗
+					</a><a href={resolve('/controls')}>Open motion controls →</a>
 				</aside>{/if}
 		</div>
-	{/if}</AppShell
->
+	{/if}
+</AppShell>
 <CancelDialog
 	available={ready && updates.available}
 	targetsAvailable={ready && updates.available}
@@ -499,43 +523,52 @@
 	onConfirm={(coolBed, coolNozzle) =>
 		send({ type: 'cancel', coolBed, coolNozzle, expectedJob: stopJob })}
 />
-<Dialog.Root bind:open={saveOpen}
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content"
-			><Dialog.Title class="dialog-title">Save simulator default?</Dialog.Title><Dialog.Description
+<Dialog.Root bind:open={saveOpen}>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
+			<Dialog.Title class="dialog-title">Save simulator default?</Dialog.Title><Dialog.Description
 				class="muted"
-				>Save {offsetLabel(reviewed?.candidate ?? candidate)} in Perilune’s database. It will survive
-				backend restarts. Your printer configuration will not change.</Dialog.Description
-			>{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
+			>
+				Save {offsetLabel(reviewed?.candidate ?? candidate)} in Perilune’s database. It will survive
+				backend restarts. Your printer configuration will not change.
+			</Dialog.Description>{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
 			<div class="dialog-actions">
-				<Dialog.Close class="button secondary" disabled={submitting}>Keep reviewing</Dialog.Close
-				><button class="button primary" disabled={submitting || pending} onclick={() => void save()}
-					>Save simulator default</button
+				<Dialog.Close class="button secondary" disabled={submitting}>
+					Keep reviewing
+				</Dialog.Close><button
+					class="button primary"
+					disabled={submitting || pending}
+					onclick={() => void save()}
 				>
-			</div></Dialog.Content
-		></Dialog.Portal
-	></Dialog.Root
->
-<Dialog.Root bind:open={cancelOpen}
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content"
-			><Dialog.Title class="dialog-title"
-				>{reviewed?.force ? 'End this operator’s session?' : 'Cancel calibration?'}</Dialog.Title
-			><Dialog.Description class="muted"
-				>Discard the candidate adjustment and restore the previous applied offset. No heater targets
-				or saved defaults change.</Dialog.Description
-			>{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
+					Save simulator default
+				</button>
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
+<Dialog.Root bind:open={cancelOpen}>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
+			<Dialog.Title class="dialog-title">
+				{reviewed?.force ? 'End this operator’s session?' : 'Cancel calibration?'}
+			</Dialog.Title><Dialog.Description class="muted">
+				Discard the candidate adjustment and restore the previous applied offset. No heater targets
+				or saved defaults change.
+			</Dialog.Description>{#if failure}<p role="alert" class="error-text">{failure}</p>{/if}
 			<div class="dialog-actions">
-				<Dialog.Close class="button secondary" disabled={submitting}>Keep calibrating</Dialog.Close
-				><button
+				<Dialog.Close class="button secondary" disabled={submitting}>
+					Keep calibrating
+				</Dialog.Close><button
 					class="button danger"
 					disabled={submitting || pending}
-					onclick={() => void cancel()}>Discard adjustments</button
+					onclick={() => void cancel()}
 				>
-			</div></Dialog.Content
-		></Dialog.Portal
-	></Dialog.Root
->
+					Discard adjustments
+				</button>
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
 
 {#snippet offsetSummary()}
 	<dl class="offset-summary">

@@ -25,7 +25,8 @@
 		receipts?: ActionRecord[];
 		onSet: (target: number) => Promise<void>;
 	} & (
-		{ progressive: true; accountId: string } | { progressive?: false; accountId?: never }
+		| { progressive: true; accountId: string }
+		| { progressive?: false; accountId?: never }
 	) = $props();
 	// A draft belongs to this input, not to the incoming printer snapshot.
 	let enhanced = $state(false);
@@ -83,11 +84,11 @@
 	<div class="heater-reading" class:retained>
 		<Icon name={heater} size={28} />
 		<div>
-			<span class="muted">{title}</span><strong
-				>{current?.toFixed(0) ?? '—'}<span class="unit"> °C</span></strong
-			><small class="thermal-state">{thermalState}</small><small
-				>Target {target === null ? '—' : `${target}°C`}</small
-			>
+			<span class="muted">{title}</span><strong>
+				{current?.toFixed(0) ?? '—'}<span class="unit"> °C</span>
+			</strong><small class="thermal-state">{thermalState}</small><small>
+				Target {target === null ? '—' : `${target}°C`}
+			</small>
 		</div>
 	</div>
 	{#if progressive}<div class="heater-controls">
@@ -98,7 +99,8 @@
 				onAccepted={(_, submitted) => {
 					submittedTarget = Number(submitted.target);
 				}}
-				>{#snippet children({ pending: submitting, uncertain, name })}
+			>
+				{#snippet children({ pending: submitting, uncertain, name })}
 					<label for={`${heater}-target`}>Target (°C)</label>
 					<div class="heater-input">
 						<input
@@ -128,11 +130,11 @@
 								uncertain ||
 								(enhanced && unchanged)}
 						>
-							{readOnly ? 'Read-only' : 'Set'}</button
-						>
+							{readOnly ? 'Read-only' : 'Set'}
+						</button>
 					</div>
-				{/snippet}</ActionForm
-			>
+				{/snippet}
+			</ActionForm>
 			<ActionForm
 				accountId={accountId ?? ''}
 				{receipts}
@@ -144,7 +146,8 @@
 					}
 					submittedTarget = 0;
 				}}
-				>{#snippet children({ pending: submitting, uncertain, name })}<input
+			>
+				{#snippet children({ pending: submitting, uncertain, name })}<input
 						type="hidden"
 						name={name('previousDraft')}
 						value={draft ?? ''}
@@ -152,9 +155,10 @@
 						class="button secondary"
 						title={alreadyOff ? hint : undefined}
 						disabled={pending || readOnly || !available || submitting || uncertain || alreadyOff}
-						>Cool down {title.toLowerCase()}</button
-					>{/snippet}</ActionForm
-			>
+					>
+						Cool down {title.toLowerCase()}
+					</button>{/snippet}
+			</ActionForm>
 		</div>
 	{:else}
 		<form onsubmit={submit}>
@@ -175,8 +179,10 @@
 					class="button primary"
 					disabled={pending || readOnly || !available || submitting || unchanged}
 					title={hint}
-					type="submit">{readOnly ? 'Read-only' : 'Set'}</button
+					type="submit"
 				>
+					{readOnly ? 'Read-only' : 'Set'}
+				</button>
 			</div>
 			<button
 				class="button secondary"
@@ -196,8 +202,10 @@
 					} finally {
 						submitting = false;
 					}
-				}}>Cool down {title.toLowerCase()}</button
+				}}
 			>
+				Cool down {title.toLowerCase()}
+			</button>
 		</form>{/if}
 </div>
 {#if error}<p class="error-text" role="alert">{error}</p>{/if}

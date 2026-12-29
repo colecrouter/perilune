@@ -135,8 +135,8 @@
 </script>
 
 <svelte:head><title>Camera settings · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Overview"
-	><div class="camera-page page-frame serif">
+<AppShell {snapshot} active="Overview">
+	<div class="camera-page page-frame serif">
 		<header>
 			<h1>Camera settings</h1>
 			<p class="muted">
@@ -154,8 +154,10 @@
 					} catch {
 						failure = 'Current settings could not refresh. Your edits are preserved.';
 					}
-				}}>Refresh settings</button
-			>{/if}
+				}}
+			>
+				Refresh settings
+			</button>{/if}
 		{#if status}
 			<section class="panel">
 				<h2>Current camera</h2>
@@ -165,15 +167,18 @@
 						? 'Connected through Perilune’s camera service.'
 						: 'Choose a source below to connect your first camera.'}
 				</p>
-				{#if status.message}<p role="status">{status.message}</p>{/if}<a href="/">Open overview</a
-				>{#if status.name}<details class="disconnect">
+				{#if status.message}<p role="status">{status.message}</p>{/if}<a href="/">
+					Open overview
+				</a>{#if status.name}<details class="disconnect">
 						<summary>Disconnect this camera</summary>
 						<p>This stops camera playback. You can connect a camera again below.</p>
 						<button
 							class="button secondary"
 							disabled={Boolean(pending)}
-							onclick={() => void send('reset')}>Confirm disconnect</button
+							onclick={() => void send('reset')}
 						>
+							Confirm disconnect
+						</button>
 					</details>{/if}
 			</section>
 			{#if !status.enabled}<section class="panel">
@@ -189,8 +194,10 @@
 					<a
 						href="https://github.com/colecrouter/perilune/blob/main/docs/camera-compatibility.md"
 						target="_blank"
-						rel="noreferrer">Camera setup and supported sources ↗</a
+						rel="noreferrer"
 					>
+						Camera setup and supported sources ↗
+					</a>
 				</section>
 			{:else}<section class="panel">
 					<h2>Add or replace camera</h2>
@@ -203,15 +210,15 @@
 							void send('test');
 						}}
 					>
-						<label
-							>Camera source<select bind:value={candidate} disabled={!controller}
-								><option value="manual">Network or printer-host camera</option><option value="local"
-									>USB camera on this server</option
-								>{#each candidates as item}<option value={item.id}
-										>{item.name} · {item.protocol}</option
-									>{/each}</select
-							></label
-						>
+						<label>
+							Camera source<select bind:value={candidate} disabled={!controller}>
+								<option value="manual">Network or printer-host camera</option><option value="local">
+									USB camera on this server
+								</option>{#each candidates as item}<option value={item.id}>
+										{item.name} · {item.protocol}
+									</option>{/each}
+							</select>
+						</label>
 						{#if candidate === 'local'}
 							<p class="muted">
 								Find USB / Linux cameras attached to the computer running Perilune’s camera service.
@@ -222,16 +229,19 @@
 								type="button"
 								disabled={scanning || Boolean(pending)}
 								onclick={() => void scanLocal()}
-								>{scanning ? 'Checking devices…' : 'Find local cameras'}</button
 							>
+								{scanning ? 'Checking devices…' : 'Find local cameras'}
+							</button>
 							{#if localDevices.length}
-								<label
-									>Capture profile<select bind:value={localCandidate}
-										><option value="">Choose a detected profile</option
-										>{#each localDevices as item}<option value={item.id}>{item.name}</option
-											>{/each}</select
-									></label
-								>
+								<label>
+									Capture profile<select bind:value={localCandidate}>
+										<option value="">
+											Choose a detected profile
+										</option>{#each localDevices as item}<option value={item.id}>
+												{item.name}
+											</option>{/each}
+									</select>
+								</label>
 								<p class="muted help">
 									Prefer H.264 when offered; MJPEG may need conversion. Close other capture software
 									before testing a device.
@@ -250,24 +260,28 @@
 								</p>
 								<p>
 									Linux installations can add <code>compose.camera-usb.yaml</code> alongside the
-									normal camera Compose files. Set <code>PERILUNE_CAMERA_DEVICE</code> to the host’s camera
-									device. This grants access to one camera, without privileged mode. A camera already
-									captured by Crowsnest should use its network stream instead.
+									normal camera Compose files. Set <code>PERILUNE_CAMERA_DEVICE</code> to the host’s
+									camera device. This grants access to one camera, without privileged mode. A camera
+									already captured by Crowsnest should use its network stream instead.
 								</p>
 								<a
 									href="https://github.com/colecrouter/perilune/blob/main/docs/camera-setup.md#local-usb-capture"
 									target="_blank"
-									rel="noreferrer">USB installation guide ↗</a
+									rel="noreferrer"
 								>
+									USB installation guide ↗
+								</a>
 							</details>
 						{:else if candidate === 'manual'}
-							<label
-								>Camera location<select bind:value={captureHost}
-									><option value="printer">USB / CSI on the printer computer</option><option
-										value="ip">IP camera or another network source</option
-									></select
-								></label
-							>
+							<label>
+								Camera location<select bind:value={captureHost}>
+									<option value="printer">USB / CSI on the printer computer</option><option
+										value="ip"
+									>
+										IP camera or another network source
+									</option>
+								</select>
+							</label>
 							{#if captureHost === 'printer'}<p class="muted help">
 									Klipper controls the printer; Crowsnest, ustreamer or camera-streamer captures the
 									camera. Choose an imported Moonraker entry above when available, or enter that
@@ -281,23 +295,23 @@
 										printer web origin on the Perilune server; it can differ from Moonraker’s API
 										port. You can also enter the full stream endpoint below.
 									</p>
-									<a href="https://crowsnest.mainsail.xyz/" target="_blank" rel="noreferrer"
-										>Crowsnest setup guide ↗</a
-									>
+									<a href="https://crowsnest.mainsail.xyz/" target="_blank" rel="noreferrer">
+										Crowsnest setup guide ↗
+									</a>
 								</details>{:else}<p class="muted help">
 									Prefer the camera’s H.264 RTSP stream when available. HTTP video and MJPEG are
 									also supported; the camera’s viewer page is not a stream endpoint.
 								</p>{/if}
-							<label
-								>Connection type<select bind:value={mediaKind} disabled={!controller}
-									><option value="network">Video stream</option><option value="snapshot"
-										>Snapshot-only camera</option
-									></select
-								></label
-							>
+							<label>
+								Connection type<select bind:value={mediaKind} disabled={!controller}>
+									<option value="network">Video stream</option><option value="snapshot">
+										Snapshot-only camera
+									</option>
+								</select>
+							</label>
 							<label>Name<input bind:value={name} required maxlength="120" /></label>
-							<label
-								>{mediaKind === 'snapshot' ? 'Image endpoint' : 'Video endpoint'}<input
+							<label>
+								{mediaKind === 'snapshot' ? 'Image endpoint' : 'Video endpoint'}<input
 									bind:value={streamUrl}
 									required
 									autocomplete="off"
@@ -305,36 +319,37 @@
 									placeholder={mediaKind === 'snapshot'
 										? 'HTTP(S) JPEG endpoint'
 										: 'RTSP or HTTP(S) endpoint'}
-								/></label
-							>
+								/>
+							</label>
 							<p class="muted help">
 								{mediaKind === 'snapshot'
 									? 'Still images refresh on demand; this does not create a video stream.'
-									: 'Use the camera’s stream endpoint, rather than its viewer page.'} Endpoints and credentials
-								stay on the server. Relative webcam paths need the printer web origin configured.
+									: 'Use the camera’s stream endpoint, rather than its viewer page.'} Endpoints and
+								credentials stay on the server. Relative webcam paths need the printer web origin
+								configured.
 							</p>
-							{#if mediaKind === 'network'}<label
-									>Snapshot endpoint (optional)<input
+							{#if mediaKind === 'network'}<label>
+									Snapshot endpoint (optional)<input
 										bind:value={snapshotUrl}
 										autocomplete="off"
 										spellcheck="false"
 										placeholder="HTTP(S) image endpoint"
-									/></label
-								>
+									/>
+								</label>
 							{/if}
 
 							<div class="orientation">
-								<label
-									>Rotation<select bind:value={rotation}
-										><option value={0}>0°</option><option value={90}>90°</option><option value={180}
-											>180°</option
-										><option value={270}>270°</option></select
-									></label
-								><label class="check"
-									><input type="checkbox" bind:checked={flipHorizontal} />Flip horizontally</label
-								><label class="check"
-									><input type="checkbox" bind:checked={flipVertical} />Flip vertically</label
-								>
+								<label>
+									Rotation<select bind:value={rotation}>
+										<option value={0}>0°</option><option value={90}>90°</option><option value={180}>
+											180°
+										</option><option value={270}>270°</option>
+									</select>
+								</label><label class="check">
+									<input type="checkbox" bind:checked={flipHorizontal} />Flip horizontally
+								</label><label class="check">
+									<input type="checkbox" bind:checked={flipVertical} />Flip vertically
+								</label>
 							</div>
 						{/if}
 						<div class="actions">
@@ -343,15 +358,17 @@
 								type="submit"
 								disabled={Boolean(pending) || (candidate === 'local' && !localCandidate)}
 								aria-busy={pending === 'test'}
-								>{pending === 'test' ? 'Testing camera…' : 'Test connection'}</button
-							><button
+							>
+								{pending === 'test' ? 'Testing camera…' : 'Test connection'}
+							</button><button
 								class="button primary"
 								type="button"
 								disabled={!canSave || Boolean(pending)}
 								aria-busy={pending === 'save'}
 								onclick={() => void send('save')}
-								>{pending === 'save' ? 'Saving…' : 'Save camera'}</button
 							>
+								{pending === 'save' ? 'Saving…' : 'Save camera'}
+							</button>
 						</div>
 					</form>
 					{#if canSave && tested}<div class="preview">
@@ -370,8 +387,8 @@
 						</p>{/if}
 				</section>{/if}
 		{:else if !failure}<p role="status">Loading camera settings…</p>{/if}
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	.disconnect {

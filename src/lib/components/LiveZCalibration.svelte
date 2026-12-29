@@ -141,13 +141,13 @@
 	<p>
 		{cap?.method === 'endstop'
 			? 'Klipper opens its manual paper-test helper at the current position.'
-			: 'Klipper probes, then opens its manual paper-test helper.'} Adjust slowly until the paper has
-		slight drag. Stay at the printer; a camera cannot judge the gap.
+			: 'Klipper probes, then opens its manual paper-test helper.'} Adjust slowly until the paper
+		has slight drag. Stay at the printer; a camera cannot judge the gap.
 	</p>
 	<p>
-		<a href="https://www.klipper3d.org/Probe_Calibrate.html" target="_blank" rel="noreferrer"
-			>Klipper’s calibration guide ↗</a
-		>
+		<a href="https://www.klipper3d.org/Probe_Calibrate.html" target="_blank" rel="noreferrer">
+			Klipper’s calibration guide ↗
+		</a>
 	</p>
 
 	{#if session && ['staged', 'resolved'].includes(session.stage)}
@@ -168,19 +168,22 @@
 				</p>
 			</div>
 			<label><input type="checkbox" bind:checked={clean} /> The nozzle and bed are clean</label>
-			<label
-				><input type="checkbox" bind:checked={clear} /> The bed is clear and I am watching the printer</label
-			>
-			<label
-				><input type="checkbox" bind:checked={paper} /> I have paper ready and understand that adjustment
-				moves Z</label
-			>
+			<label>
+				<input type="checkbox" bind:checked={clear} /> The bed is clear and I am watching the
+				printer
+			</label>
+			<label>
+				<input type="checkbox" bind:checked={paper} /> I have paper ready and understand that
+				adjustment moves Z
+			</label>
 			<div class="preparation-actions">
 				<button
 					class="button secondary"
 					disabled={!operator || !connected || pending || !clear || homed || !!homeReason}
-					onclick={() => send({ type: 'home', axes: 'all' })}>Home All</button
+					onclick={() => send({ type: 'home', axes: 'all' })}
 				>
+					Home All
+				</button>
 				<p class="muted">
 					Clear the bed and confirm attendance before homing. Homing can move all axes.
 				</p>
@@ -203,8 +206,10 @@
 					startingRun = run;
 					if (!(await send({ type: 'zProbeBegin', run, confirmed: true })) && !uncertain)
 						startingRun = null;
-				}}>Begin paper test</button
+				}}
 			>
+				Begin paper test
+			</button>
 			{#if cap?.pending}<p class="notice">
 					There are pending calibration changes. Review/save them before starting a fresh test.
 				</p>{/if}
@@ -227,18 +232,18 @@
 				<fieldset>
 					<legend>Adjustment mode</legend>
 					<div class="segments">
-						<label class:selected={adjustment === 'fine'}
-							><input type="radio" name="live-z-mode" bind:group={adjustment} value="fine" />Fine
-							tuning</label
-						>
-						<label class:selected={adjustment === 'approach'}
-							><input
+						<label class:selected={adjustment === 'fine'}>
+							<input type="radio" name="live-z-mode" bind:group={adjustment} value="fine" />Fine
+							tuning
+						</label>
+						<label class:selected={adjustment === 'approach'}>
+							<input
 								type="radio"
 								name="live-z-mode"
 								bind:group={adjustment}
 								value="approach"
-							/>Coarse approach</label
-						>
+							/>Coarse approach
+						</label>
 					</div>
 				</fieldset>
 				<p class="muted approach-guidance">
@@ -250,15 +255,18 @@
 					<div class="segments">
 						{#if adjustment === 'fine'}{#each calibrationSteps as value}<label
 									class:selected={step === value}
-									><input type="radio" name="live-z-step" bind:group={step} {value} />{value}</label
-								>{/each}{:else}{#each [0.5, 1] as value}<label class:selected={coarseStep === value}
-									><input
+								>
+									<input type="radio" name="live-z-step" bind:group={step} {value} />{value}
+								</label>{/each}{:else}{#each [0.5, 1] as value}<label
+									class:selected={coarseStep === value}
+								>
+									<input
 										type="radio"
 										name="live-z-coarse-step"
 										bind:group={coarseStep}
 										{value}
-									/>{value}</label
-								>{/each}{/if}
+									/>{value}
+								</label>{/each}{/if}
 					</div>
 				</fieldset>
 				<div class="movement">
@@ -275,8 +283,10 @@
 								version: session!.version,
 								expectedZ: cap!.z!,
 								delta: selectedStep as Extract<LiveZCommand, { type: 'zProbeAdjust' }>['delta']
-							})}>Z +</button
-					><button
+							})}
+					>
+						Z +
+					</button><button
 						class="button secondary"
 						disabled={!connected || !!reason || pending || !withinTravel(-selectedStep)}
 						title={withinTravel(-selectedStep)
@@ -289,8 +299,10 @@
 								version: session!.version,
 								expectedZ: cap!.z!,
 								delta: -selectedStep as Extract<LiveZCommand, { type: 'zProbeAdjust' }>['delta']
-							})}>Z −</button
+							})}
 					>
+						Z −
+					</button>
 				</div>
 				<p class="coordinate" aria-live="off">
 					Current Z coordinate<strong>{cap.z?.toFixed(3) ?? '—'} <span>mm</span></strong>
@@ -303,10 +315,10 @@
 				</p>
 			</div>
 			<div class="accept">
-				<label
-					><input type="checkbox" bind:checked={accepted} /> I checked the paper drag in person and want
-					to accept this height</label
-				><button
+				<label>
+					<input type="checkbox" bind:checked={accepted} /> I checked the paper drag in person and
+					want to accept this height
+				</label><button
 					class="button primary"
 					disabled={!connected || !!reason || pending || !accepted || cap.z === null}
 					onclick={() =>
@@ -316,20 +328,23 @@
 							version: session!.version,
 							expectedZ: cap!.z!,
 							confirmed: true
-						})}>Accept height · stage result</button
+						})}
 				>
+					Accept height · stage result
+				</button>
 			</div>
 		{/if}
-		{#if abortable}<Dialog.Root bind:open={abortOpen}
-				><Dialog.Trigger class="button secondary" disabled={pending}
-					>Abort paper test…</Dialog.Trigger
-				><Dialog.Portal
-					><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content"
-						><Dialog.Title class="dialog-title">Abort the paper test?</Dialog.Title
-						><Dialog.Description
-							>Ends the current helper without accepting its height. No calibration setting will be
-							saved.</Dialog.Description
-						>
+		{#if abortable}<Dialog.Root bind:open={abortOpen}>
+				<Dialog.Trigger class="button secondary" disabled={pending}>
+					Abort paper test…
+				</Dialog.Trigger><Dialog.Portal>
+					<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
+						<Dialog.Title class="dialog-title">
+							Abort the paper test?
+						</Dialog.Title><Dialog.Description>
+							Ends the current helper without accepting its height. No calibration setting will be
+							saved.
+						</Dialog.Description>
 						<div class="movement">
 							<Dialog.Close class="button secondary">Keep calibrating</Dialog.Close><button
 								class="button danger"
@@ -344,12 +359,14 @@
 										})
 									)
 										abortOpen = false;
-								}}>Abort paper test</button
+								}}
 							>
-						</div></Dialog.Content
-					></Dialog.Portal
-				></Dialog.Root
-			>{/if}
+								Abort paper test
+							</button>
+						</div>
+					</Dialog.Content>
+				</Dialog.Portal>
+			</Dialog.Root>{/if}
 	{/if}
 	{#if failure || receipt?.status === 'failed' || receipt?.status === 'unknown'}<p
 			class="notice"

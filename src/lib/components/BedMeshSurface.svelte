@@ -165,8 +165,8 @@
 		</Chart>
 	</div>
 	<div class="surface-controls">
-		<label
-			>Rotation<input
+		<label>
+			Rotation<input
 				type="range"
 				min="-180"
 				max="180"
@@ -177,10 +177,10 @@
 						{ x: event.currentTarget.valueAsNumber, y: angle.y },
 						{ duration: 0 }
 					)}
-			/></label
-		>
-		<label
-			>Tilt<input
+			/>
+		</label>
+		<label>
+			Tilt<input
 				type="range"
 				min="15"
 				max="80"
@@ -191,22 +191,26 @@
 						{ x: angle.x, y: event.currentTarget.valueAsNumber },
 						{ duration: 0 }
 					)}
-			/></label
-		>
-		<label
-			>Height scale<select bind:value={amplification}
-				><option value={1}>×1 · actual proportions</option><option value={25}>×25</option><option
-					value={100}>×100</option
-				><option value={300}>×300</option></select
-			></label
-		>
+			/>
+		</label>
+		<label>
+			Height scale<select bind:value={amplification}>
+				<option value={1}>×1 · actual proportions</option><option value={25}>×25</option><option
+					value={100}
+				>
+					×100
+				</option><option value={300}>×300</option>
+			</select>
+		</label>
 		<button
 			class="button secondary"
 			onclick={() => {
 				context?.transform.reset({ instant: true });
 				amplification = 100;
-			}}>Reset view</button
+			}}
 		>
+			Reset view
+		</button>
 	</div>
 	<details class="surface-help">
 		<summary>View controls &amp; height scale</summary>

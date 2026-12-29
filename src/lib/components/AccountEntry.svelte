@@ -119,11 +119,12 @@
 	}
 </script>
 
-<svelte:head
-	><title
-		>{mode === 'setup' ? 'Welcome aboard' : mode === 'register' ? 'Join Perilune' : 'Sign in'} · Perilune</title
-	><meta name="referrer" content="no-referrer" /></svelte:head
->
+<svelte:head>
+	<title
+		>{mode === 'setup' ? 'Welcome aboard' : mode === 'register' ? 'Join Perilune' : 'Sign in'} ·
+		Perilune</title
+	><meta name="referrer" content="no-referrer" />
+</svelte:head>
 <EntryFrame>
 	<p class="eyebrow">Your printer, in orbit</p>
 	<h1>
@@ -169,54 +170,51 @@
 		<fieldset
 			disabled={!hydrated || pending || (mode === 'register' && invitation?.state !== 'ready')}
 		>
-			{#if mode === 'setup'}<label
-					>Setup token<input
-						bind:value={token}
-						required
-						autocomplete="off"
-						spellcheck="false"
-					/></label
-				>
+			{#if mode === 'setup'}<label>
+					Setup token<input bind:value={token} required autocomplete="off" spellcheck="false" />
+				</label>
 				<p class="entry-help">
-					On the server, run <code>node scripts/auth.mjs setup</code> to generate a token. It expires
-					in 30 minutes.
+					On the server, run <code>node scripts/auth.mjs setup</code> to generate a token. It
+					expires in 30 minutes.
 				</p>{/if}
-			{#if mode !== 'login'}<label
-					>Your name<input bind:value={name} required maxlength="100" autocomplete="name" /></label
-				>{/if}
-			{#if !reset}<label
-					>Email<input type="email" bind:value={email} required autocomplete="username" /></label
-				>{/if}
-			<label
-				>Password<input
+			{#if mode !== 'login'}<label>
+					Your name<input bind:value={name} required maxlength="100" autocomplete="name" />
+				</label>{/if}
+			{#if !reset}<label>
+					Email<input type="email" bind:value={email} required autocomplete="username" />
+				</label>{/if}
+			<label>
+				Password<input
 					type="password"
 					bind:value={password}
 					required
 					minlength={mode === 'login' && !reset ? 1 : 12}
 					maxlength="128"
 					autocomplete={mode === 'login' && !reset ? 'current-password' : 'new-password'}
-				/></label
-			>
+				/>
+			</label>
 			{#if mode !== 'login' || reset}<p class="entry-help">
 					Use at least 12 characters. A passphrase works well.
 				</p>{/if}
 			{#if message}<p role="alert" class="entry-message">{message}</p>{/if}
-			<button class="button primary" type="submit" disabled={!hydrated || pending}
-				>{pending
+			<button class="button primary" type="submit" disabled={!hydrated || pending}>
+				{pending
 					? 'Working…'
 					: reset
 						? 'Update password'
 						: mode === 'login'
 							? 'Sign in'
-							: 'Create account'}</button
-			>
+							: 'Create account'}
+			</button>
 		</fieldset>
 	</form>
 	{#if mode === 'login' && !reset}<button
 			class="secondary-button"
 			onclick={signInPasskey}
-			disabled={!hydrated || pending}>Sign in with a passkey</button
+			disabled={!hydrated || pending}
 		>
+			Sign in with a passkey
+		</button>
 		{#if !reauthenticate}<p><a href="/pair/start">Sign in with another browser</a></p>
 			<p class="entry-help">
 				Use this in a slicer Device tab or on a touchscreen where passkeys are unavailable.
@@ -229,9 +227,9 @@
 				ask the person hosting Perilune for help.
 			</p>
 			<p class="entry-help">
-				Hosting this installation? Stop Perilune, then recover an owner account on the server using <code
-					>node scripts/auth.mjs recover email --server-stopped</code
-				>.
+				Hosting this installation? Stop Perilune, then recover an owner account on the server using <code>
+					node scripts/auth.mjs recover email --server-stopped
+				</code>.
 			</p>
 		</details>{/if}
 </EntryFrame>

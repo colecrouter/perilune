@@ -59,7 +59,8 @@
 	let ready = $state(false),
 		failed = $state(false);
 	let editor:
-		ReturnType<typeof import('../editor/config-editor.js').createConfigEditor> | undefined;
+		| ReturnType<typeof import('../editor/config-editor.js').createConfigEditor>
+		| undefined;
 	onMount(() => {
 		let disposed = false;
 		void import('../editor/config-editor.js')
@@ -129,20 +130,22 @@
 <div class="source" bind:this={host}></div>
 {#if /\.(cfg|conf|ini)$/i.test(path) && ready}
 	<div class="language-tools">
-		<button class="button secondary" {disabled} onclick={() => editor?.complete()}
-			>Suggestions</button
-		>
+		<button class="button secondary" {disabled} onclick={() => editor?.complete()}>
+			Suggestions
+		</button>
 		<button
 			class="button secondary"
 			onclick={() => {
 				if (!editor) return;
 				editor.findDefinition();
-			}}>Find definition at cursor</button
+			}}
 		>
+			Find definition at cursor
+		</button>
 		<p class="help">
 			Assistance covers {workspace.length > 1 ? `${workspace.length} loaded drafts` : 'this draft'}
-			(up to 32 files and 2 MiB). Open a file to add its definitions. It does not validate firmware behavior
-			or include precedence.
+			(up to 32 files and 2 MiB). Open a file to add its definitions. It does not validate firmware
+			behavior or include precedence.
 		</p>
 	</div>
 	{#if assistanceMessage}<p class="help" role="status">{assistanceMessage}</p>{/if}
@@ -153,11 +156,11 @@
 		</p>
 	{/if}
 	<details class="problems" open={problems.length > 0}>
-		<summary
-			>Editor checks · {analysedText === normalizedValue
+		<summary>
+			Editor checks · {analysedText === normalizedValue
 				? `${problems.length} ${problems.length === 1 ? 'finding' : 'findings'}`
-				: 'checking…'}</summary
-		>
+				: 'checking…'}
+		</summary>
 		{#if analysedText === normalizedValue}
 			{#each problems as problem}
 				<button
@@ -170,9 +173,9 @@
 						});
 						editor.view.focus();
 					}}
-					><strong>{problem.severity} · line {problem.line}</strong><span>{problem.message}</span
-					></button
 				>
+					<strong>{problem.severity} · line {problem.line}</strong><span>{problem.message}</span>
+				</button>
 			{:else}<p class="help">These checks cover syntax. Only Klipper can verify startup.</p>{/each}
 		{/if}
 	</details>

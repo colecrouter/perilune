@@ -23,8 +23,10 @@
 		{#each states as value}<button
 				class="button secondary"
 				aria-pressed={fixtureState === value}
-				onclick={() => (fixtureState = value)}>{value}</button
-			>{/each}
+				onclick={() => (fixtureState = value)}
+			>
+				{value}
+			</button>{/each}
 	</nav>
 	<section class="fixture notice-fixture" aria-label="Persistent notice fixture">
 		<WorkflowNotice kind={fixtureState === 'Error' ? 'attention' : 'progress'}>
@@ -72,15 +74,12 @@
 					The draft below is retained.
 				</p>{/if}
 		</FeedbackRegion>
-		<label
-			>Retained draft<input
-				aria-label="Retained fixture draft"
-				value="Do not replace my draft"
-			/></label
-		>
-		<button class="button primary fixture-submit" disabled={fixtureState === 'Pending'}
-			>Save fixture</button
-		>
+		<label>
+			Retained draft<input aria-label="Retained fixture draft" value="Do not replace my draft" />
+		</label>
+		<button class="button primary fixture-submit" disabled={fixtureState === 'Pending'}>
+			Save fixture
+		</button>
 	</section>
 	<section class="panel fixture" aria-label="Review loading fixture">
 		<h2>Review loading</h2>
@@ -91,8 +90,10 @@
 		</div>
 		<button
 			class="button primary review-submit"
-			disabled={['Loading', 'Pending'].includes(fixtureState)}>Apply fixture</button
+			disabled={['Loading', 'Pending'].includes(fixtureState)}
 		>
+			Apply fixture
+		</button>
 	</section>
 </main>
 

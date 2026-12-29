@@ -177,13 +177,16 @@
 		{#if showTrigger && !active}<button
 				class="button primary"
 				disabled={!canOperate || pending || !connected || (live && !snapshot.liveMesh.enabled)}
-				onclick={() => prepare()}>New calibration…</button
-			>{/if}
+				onclick={() => prepare()}
+			>
+				New calibration…
+			</button>{/if}
 		{#if receipt && ['failed', 'unknown'].includes(receipt.status)}<p
 				role="alert"
 				class="error-text"
 			>
-				{receipt.label}: {receipt.status}. {receipt.message} This action will not be retried automatically.
+				{receipt.label}: {receipt.status}. {receipt.message} This action will not be retried
+				automatically.
 			</p>{/if}
 		{#if failure}<p class="error-text" role="alert">{failure}</p>{/if}
 		{#if session}
@@ -227,12 +230,16 @@
 							{#if !session.usual}<button
 									class="button primary"
 									disabled={!owns || !canOperate || !commandReady || pending || !liveIdle}
-									onclick={() => review('apply')}>Use temporarily…</button
-								>{/if}<button
+									onclick={() => review('apply')}
+								>
+									Use temporarily…
+								</button>{/if}<button
 								class="button secondary"
 								disabled={!owns || !canOperate || !commandReady || pending || !liveIdle}
-								onclick={() => review('save')}>{isNew ? 'Save as…' : 'Save replacement…'}</button
+								onclick={() => review('save')}
 							>
+								{isNew ? 'Save as…' : 'Save replacement…'}
+							</button>
 						</div>
 						<p class="fine-hint">
 							{live
@@ -244,16 +251,17 @@
 									: 'Temporary use ends on restart. Saving creates a new simulator profile without activating it. Unsaved review expires after ten minutes from the start.'}
 						</p>{/if}
 					{#if !owns}<p class="notice">
-							{session.ownerName} owns this workflow. You can follow progress; an account owner can cancel
-							an abandoned run.
+							{session.ownerName} owns this workflow. You can follow progress; an account owner can
+							cancel an abandoned run.
 						</p>{/if}
 					{#if session.stage === 'uncertain' && role === 'owner'}<button
 							class="button secondary"
 							disabled={!commandReady || pending}
 							onclick={() =>
 								basic({ type: 'meshProbeReconcile', probeId: session.id, confirmed: true })}
-							>Check saved outcome</button
-						>{/if}
+						>
+							Check saved outcome
+						</button>{/if}
 					{#if !session.operation}<div class="cancel-area">
 							<button
 								class="button secondary"
@@ -264,7 +272,8 @@
 									!liveIdle ||
 									(live && ['probing', 'saving'].includes(session.stage))}
 								onclick={cancel}
-								>{live
+							>
+								{live
 									? session.usual
 										? session.discardStarted
 											? 'Restore previous compensation…'
@@ -272,24 +281,24 @@
 										: 'Restore previous mesh…'
 									: owns
 										? 'Cancel and discard…'
-										: 'Cancel abandoned workflow…'}</button
-							>
+										: 'Cancel abandoned workflow…'}
+							</button>
 						</div>{/if}
 				</div>{:else if session.message}<p class="notice" role="status">{session.message}</p>{/if}
 		{/if}
 	</section>{/if}
-<Dialog.Root bind:open
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content probe-dialog"
-			><Dialog.Title class="dialog-title"
-				>{replacing
+<Dialog.Root bind:open>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content probe-dialog">
+			<Dialog.Title class="dialog-title">
+				{replacing
 					? `Replace ${target === 'default' ? 'Usual mesh' : target}`
-					: 'New bed-mesh calibration'}</Dialog.Title
-			><Dialog.Description class="muted"
-				>{live && plan
+					: 'New bed-mesh calibration'}
+			</Dialog.Title><Dialog.Description class="muted">
+				{live && plan
 					? `Cold probing: ${total} points across X ${plan.min[0]}–${plan.max[0]} and Y ${plan.min[1]}–${plan.max[1]} mm, with ${plan.samples} readings per point. The printer will home if needed, then probe and activate the result. Heater targets remain off.`
-					: 'A cold simulator exercise: 25 synthetic samples across X 20–200 and Y 20–200 mm. No movement, heating, actual probing or printer configuration write occurs.'}</Dialog.Description
-			>
+					: 'A cold simulator exercise: 25 synthetic samples across X 20–200 and Y 20–200 mm. No movement, heating, actual probing or printer configuration write occurs.'}
+			</Dialog.Description>
 			<p class="notice">
 				{replacing
 					? `This run replaces ${targetLabel} only when accepted.`
@@ -299,33 +308,41 @@
 					: 'No real printer settings are changed.'}
 			</p>
 			<div class="automatic-checks" aria-label="Automatic probing checks">
-				<label><input type="checkbox" checked={ready} disabled />Printer connected and ready</label
-				><label><input type="checkbox" checked={idle} disabled />No running or paused job</label
-				><label
-					><input type="checkbox" checked={homed} disabled />{live
+				<label>
+					<input type="checkbox" checked={ready} disabled />Printer connected and ready
+				</label><label>
+					<input type="checkbox" checked={idle} disabled />No running or paused job
+				</label><label>
+					<input type="checkbox" checked={homed} disabled />{live
 						? 'All axes homed (automatic homing if needed)'
-						: 'All axes homed'}</label
-				><label><input type="checkbox" checked={off} disabled />Heater targets off</label>
+						: 'All axes homed'}
+				</label><label><input type="checkbox" checked={off} disabled />Heater targets off</label>
 			</div>
 			{#if !live}<div class="prepare-actions">
 					<button
 						class="button secondary"
 						disabled={!canOperate || !commandReady || pending || homed || !idle || active}
 						title={homed ? 'All axes are already homed.' : undefined}
-						onclick={() => basic({ type: 'home', axes: 'all' })}>Home all axes</button
-					><button
+						onclick={() => basic({ type: 'home', axes: 'all' })}
+					>
+						Home all axes
+					</button><button
 						class="button secondary"
 						disabled={!canOperate || !commandReady || pending || off || active}
 						title={off ? 'Both heater targets are already off.' : undefined}
-						onclick={() => basic({ type: 'cooldown' })}>Turn heater targets off</button
-					>{#if ['printing', 'paused'].includes(snapshot.job.state)}<button
+						onclick={() => basic({ type: 'cooldown' })}
+					>
+						Turn heater targets off
+					</button>{#if ['printing', 'paused'].includes(snapshot.job.state)}<button
 							class="button secondary"
 							disabled={!canOperate || !commandReady || pending}
 							onclick={() => {
 								stopJob = { filename: snapshot.job.filename, runId: snapshot.job.runId ?? null };
 								stopOpen = true;
-							}}>Stop current simulation…</button
-						>{/if}
+							}}
+						>
+							Stop current simulation…
+						</button>{/if}
 				</div>{/if}
 			<p class="fine-hint">
 				The automatic checks follow printer state. An off target does not mean the heater has
@@ -336,16 +353,16 @@
 				area, and verify clearance along the probing path.
 			</p>
 			<div class="manual-checks">
-				<label
-					><input type="checkbox" bind:checked={clean} />I reviewed bed and probe cleanliness.</label
-				><label
-					><input type="checkbox" bind:checked={clear} />I reviewed physical clearance across the
-					probing area.</label
-				><label
-					><input type="checkbox" bind:checked={understand} />{live
+				<label>
+					<input type="checkbox" bind:checked={clean} />I reviewed bed and probe cleanliness.
+				</label><label>
+					<input type="checkbox" bind:checked={clear} />I reviewed physical clearance across the
+					probing area.
+				</label><label>
+					<input type="checkbox" bind:checked={understand} />{live
 						? 'I understand the printer will move and probe, and the result becomes active immediately.'
-						: 'I understand this run uses synthetic simulator samples.'}</label
-				>
+						: 'I understand this run uses synthetic simulator samples.'}
+				</label>
 			</div>
 			{#if reason}<p class="notice">{reason}</p>{/if}{#if failure}<p
 					class="error-text"
@@ -354,22 +371,19 @@
 					{failure}
 				</p>{/if}
 			<div class="dialog-actions">
-				<Dialog.Close class="button secondary" disabled={submitting}
-					>Back to inspection</Dialog.Close
-				><button
+				<Dialog.Close class="button secondary" disabled={submitting}>
+					Back to inspection
+				</Dialog.Close><button
 					class="button primary"
 					disabled={!connected || Boolean(reason) || pending || !clean || !clear || !understand}
 					onclick={begin}
-					>{submitting
-						? 'Submitting…'
-						: live
-							? 'Home and probe bed'
-							: 'Begin simulator probing'}</button
 				>
+					{submitting ? 'Submitting…' : live ? 'Home and probe bed' : 'Begin simulator probing'}
+				</button>
 			</div>
-		</Dialog.Content></Dialog.Portal
-	></Dialog.Root
->
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
 <CancelDialog
 	bind:open={stopOpen}
 	available={commandReady}
@@ -380,24 +394,24 @@
 	onConfirm={(coolBed, coolNozzle) =>
 		send({ type: 'cancel', coolBed, coolNozzle, expectedJob: stopJob })}
 />
-<Dialog.Root bind:open={finishOpen}
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content"
-			><Dialog.Title class="dialog-title"
-				>{reviewed?.outcome === 'save'
+<Dialog.Root bind:open={finishOpen}>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
+			<Dialog.Title class="dialog-title">
+				{reviewed?.outcome === 'save'
 					? isNew
 						? 'Save mesh as…'
 						: `Save replacement for ${targetLabel}?`
-					: 'Use this mesh temporarily?'}</Dialog.Title
-			>
-			<Dialog.Description class="muted"
-				>{reviewed?.outcome === 'save'
+					: 'Use this mesh temporarily?'}
+			</Dialog.Title>
+			<Dialog.Description class="muted">
+				{reviewed?.outcome === 'save'
 					? `${isNew ? 'Save this result with a new unique name. Existing saved meshes are unchanged.' : `Replace ${targetLabel} with the reviewed result.`} ${live ? 'Klipper will restart after saving. Your print-start configuration is unchanged.' : 'No real printer settings are changed.'}`
-					: 'Use this mesh temporarily until restart.'}</Dialog.Description
-			>
-			{#if reviewed?.outcome === 'save' && isNew}<label class="profile-name"
-					>Profile name<input bind:value={name} maxlength="40" placeholder="e.g. cold-bed" /></label
-				>
+					: 'Use this mesh temporarily until restart.'}
+			</Dialog.Description>
+			{#if reviewed?.outcome === 'save' && isNew}<label class="profile-name">
+					Profile name<input bind:value={name} maxlength="40" placeholder="e.g. cold-bed" />
+				</label>
 				<p class="fine-hint">
 					{live
 						? '1–40 letters, numbers, underscores or hyphens. Default and internal names are reserved.'
@@ -405,8 +419,9 @@
 				</p>{/if}
 			{#if failure}<p class="error-text" role="alert">{failure}</p>{/if}
 			<div class="dialog-actions">
-				<Dialog.Close class="button secondary" disabled={submitting}>Keep reviewing</Dialog.Close
-				><button
+				<Dialog.Close class="button secondary" disabled={submitting}>
+					Keep reviewing
+				</Dialog.Close><button
 					class="button primary"
 					disabled={!canOperate ||
 						!owns ||
@@ -429,32 +444,35 @@
 							/* retained in dialog */
 						}
 					}}
-					>{reviewed?.outcome === 'save'
+				>
+					{reviewed?.outcome === 'save'
 						? live
 							? 'Save and restart'
 							: 'Save profile'
-						: 'Use temporarily'}</button
-				>
+						: 'Use temporarily'}
+				</button>
 			</div>
-		</Dialog.Content></Dialog.Portal
-	></Dialog.Root
->
-<Dialog.Root bind:open={cancelOpen}
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content"
-			><Dialog.Title class="dialog-title">Cancel this bed mesh workflow?</Dialog.Title
-			><Dialog.Description class="muted"
-				>{live
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
+<Dialog.Root bind:open={cancelOpen}>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content class="dialog-content">
+			<Dialog.Title class="dialog-title">
+				Cancel this bed mesh workflow?
+			</Dialog.Title><Dialog.Description class="muted">
+				{live
 					? session?.usual
 						? session.discardStarted
 							? 'Verify saved configuration and restore the previous compensation. If the restart is already verified, it will not be repeated.'
 							: 'Restart Klipper WITHOUT saving this calibration, then restore the previously active saved mesh. Existing saved profiles remain unchanged. Unrelated pending settings block the restart.'
 						: 'Confirm the printer has stopped. Restore the previously active saved profile (or clear compensation if none was active) and remove this temporary profile. This does not undo configuration that was already written.'
-					: `Discard the unfinished run or unsaved result belonging to ${reviewed?.owner}. The previous active mesh and saved profiles are retained.`}</Dialog.Description
-			>{#if failure}<p class="error-text" role="alert">{failure}</p>{/if}
+					: `Discard the unfinished run or unsaved result belonging to ${reviewed?.owner}. The previous active mesh and saved profiles are retained.`}
+			</Dialog.Description>{#if failure}<p class="error-text" role="alert">{failure}</p>{/if}
 			<div class="dialog-actions">
-				<Dialog.Close class="button secondary" disabled={submitting}>Keep going</Dialog.Close
-				><button
+				<Dialog.Close class="button secondary" disabled={submitting}>
+					Keep going
+				</Dialog.Close><button
 					class="button danger"
 					disabled={!commandReady || !liveIdle || pending || !reviewed}
 					onclick={async () => {
@@ -471,18 +489,19 @@
 							/* retained in dialog */
 						}
 					}}
-					>{live
+				>
+					{live
 						? session?.usual
 							? session.discardStarted
 								? 'Restore previous compensation'
 								: 'Discard and restart'
 							: 'Restore previous mesh'
-						: 'Cancel and discard'}</button
-				>
-			</div></Dialog.Content
-		></Dialog.Portal
-	></Dialog.Root
->
+						: 'Cancel and discard'}
+				</button>
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
 
 <style>
 	.probe-panel {

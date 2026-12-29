@@ -1,0 +1,35 @@
+{
+	"categories": {
+		"correctness": "error",
+		"suspicious": "warn",
+		"pedantic": "warn",
+		"perf": "warn",
+		"style": "warn",
+		"restriction": "warn",
+		"nursery": "warn"
+	},
+	"rules": {
+		"svelte/valid-compile": "warn",
+		"svelte/indent": [
+			"warn",
+			{
+				"indent": "tab"
+			}
+		],
+		"svelte/block-lang": [
+			"warn",
+			{
+				"script": [null, "ts"]
+			}
+		],
+		"no-unused-vars": [
+			"error",
+			{
+				"argsIgnorePattern": "^_",
+				"varsIgnorePattern": "^_",
+				"caughtErrorsIgnorePattern": "^_"
+			}
+		]
+	},
+	"ignorePatterns": ["**/*.{ts,js,mts,mjs,cjs,cts}", "!**/*.svelte.ts", "!**/*.svelte.js"]
+}

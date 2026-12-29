@@ -59,8 +59,8 @@
 </script>
 
 <svelte:head><title>Filament changes · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Controls"
-	><div class="page-frame serif filament-page">
+<AppShell {snapshot} active="Controls">
+	<div class="page-frame serif filament-page">
 		<header>
 			<h1>Filament changes</h1>
 			<p>Let your slicer handle the change. Feed filament manually only when needed.</p>
@@ -92,9 +92,9 @@
 			>
 				<label for="filament-method">Method</label>
 				<select id="filament-method" bind:value={mode} disabled={!hydrated || !owner || pending}>
-					<option value="disabled">Not configured</option><option value="slicer"
-						>Slicer-managed changes</option
-					>
+					<option value="disabled">Not configured</option><option value="slicer">
+						Slicer-managed changes
+					</option>
 				</select>
 				{#if mode === 'slicer'}
 					<label for="resume-macro">Resume command</label>
@@ -105,11 +105,13 @@
 					>
 						<option value="RESUME">RESUME</option>
 						{#each (setup.capability?.macros ?? []).filter((name) => name !== 'RESUME') as name}<option
-								value={name}>{name}</option
-							>{/each}
+								value={name}
+							>
+								{name}
+							</option>{/each}
 					</select>
-					<label class="check"
-						><input
+					<label class="check">
+						<input
 							type="checkbox"
 							checked={reviewed}
 							onchange={(event) => {
@@ -117,30 +119,35 @@
 							}}
 							disabled={!hydrated || !owner || pending}
 						/>My slicer handles loading and purging. I reviewed that this Resume command returns to
-						printing in one call, without an extra filament-change sequence.</label
-					>
+						printing in one call, without an extra filament-change sequence.
+					</label>
 				{/if}
 				{#if owner}<button
 						class="button primary"
 						disabled={!hydrated ||
 							setupLocked ||
 							pending ||
-							(mode !== 'disabled' && (!reviewed || !setup.ready))}>Save plan</button
-					>{:else}<p>An owner can review this setup.</p>{/if}
+							(mode !== 'disabled' && (!reviewed || !setup.ready))}
+					>
+						Save plan
+					</button>{:else}<p>An owner can review this setup.</p>{/if}
 			</form>
 			{#if message}<p role="status">{message}</p>{/if}
 			{#if setup.reason}<p>{setup.reason}</p>{/if}
 			<details>
-				<summary>Printer compatibility</summary
-				>{#each setup.capability?.findings ?? [] as finding}<p>{finding}</p>{/each}<button
+				<summary>
+					Printer compatibility
+				</summary>{#each setup.capability?.findings ?? [] as finding}<p>{finding}</p>{/each}<button
 					class="button secondary"
 					disabled={!hydrated || pending}
-					onclick={() => query.refresh()}>Refresh discovery</button
+					onclick={() => query.refresh()}
 				>
+					Refresh discovery
+				</button>
 			</details>
 		</section>
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	.filament-page {

@@ -20,11 +20,12 @@
 	<div class="action-feedback" class:attention role={attention ? 'alert' : 'status'}>
 		<strong>{receipt.label}: {statusLabel}</strong>
 		{#if attention}
-			{#if receipt.message}<span>{receipt.message}</span
-				>{:else if receipt.status === 'unknown'}<span
-					>Check the printer and review this action before trying again. It will not be replayed
-					automatically.</span
-				>{/if}
+			{#if receipt.message}<span>
+					{receipt.message}
+				</span>{:else if receipt.status === 'unknown'}<span>
+					Check the printer and review this action before trying again. It will not be replayed
+					automatically.
+				</span>{/if}
 			<a href={`${receiptBase}/${receipt.id}`}>Review action</a>
 		{/if}
 	</div>

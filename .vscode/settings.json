@@ -1,6 +1,10 @@
 {
-	"typescript.tsdk": "node_modules/typescript/lib",
-	"typescript.enablePromptUseWorkspaceTsdk": true,
+	"js/ts.experimental.useTsgo": true,
+	"js/ts.tsdk.path": "./node_modules/tsrs/tsdk",
+	"js/ts.tsdk.promptToUseWorkspaceVersion": true,
 	"editor.insertSpaces": false,
-	"editor.defaultFormatter": "oxc.oxc-vscode"
+	"editor.defaultFormatter": "oxc.oxc-vscode",
+	"[svelte]": {
+		"editor.defaultFormatter": "baseballyama.rsvelte"
+	}
 }

@@ -84,7 +84,7 @@ tests cover independent per-file histories, guided edits, explicit history reset
 completion, read-only transitions, diagnostics and CRLF problem navigation.
 Worker tests cover bounded replacement, failure and disposal. Production browser
 QA uses synthetic simulator configuration only, including large sources and
-mobile layouts. Required validation is `pnpm validate` plus CI Docker checks.
+mobile layouts. Required validation is `vp run validate` plus CI Docker checks.
 
 Primary references:
 

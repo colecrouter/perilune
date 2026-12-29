@@ -63,10 +63,10 @@
 	}
 </script>
 
-<svelte:head
-	><title>{mode === 'verify' ? 'Verify recovery email' : 'Reset your password'} · Perilune</title
-	><meta name="referrer" content="no-referrer" /></svelte:head
->
+<svelte:head>
+	<title>{mode === 'verify' ? 'Verify recovery email' : 'Reset your password'} · Perilune</title
+	><meta name="referrer" content="no-referrer" />
+</svelte:head>
 <EntryFrame>
 	<p class="eyebrow">Account recovery</p>
 	<h1>
@@ -90,18 +90,18 @@
 					: 'Email recovery is not configured on this installation. Use a passkey, approve this browser from another signed-in device, or contact the host.'}
 			</p>{/if}
 		{#if token || (enabled && mode === 'forgot')}<form method="POST" onsubmit={submit}>
-				{#if mode === 'forgot' && !token}<label
-						>Email<input
+				{#if mode === 'forgot' && !token}<label>
+						Email<input
 							type="email"
 							bind:value={email}
 							required
 							maxlength="254"
 							autocomplete="username"
 							disabled={!hydrated || pending}
-						/></label
-					>{/if}
-				{#if mode === 'forgot' && token}<label
-						>New password<input
+						/>
+					</label>{/if}
+				{#if mode === 'forgot' && token}<label>
+						New password<input
 							type="password"
 							bind:value={password}
 							required
@@ -109,9 +109,9 @@
 							maxlength="128"
 							autocomplete="new-password"
 							disabled={!hydrated || pending}
-						/></label
-					><label
-						>Confirm new password<input
+						/>
+					</label><label>
+						Confirm new password<input
 							type="password"
 							bind:value={confirm}
 							required
@@ -119,18 +119,18 @@
 							maxlength="128"
 							autocomplete="new-password"
 							disabled={!hydrated || pending}
-						/></label
-					>
+						/>
+					</label>
 					<p class="help">Use at least 12 characters. A passphrase works well.</p>{/if}
-				<button class="button primary" disabled={!hydrated || pending}
-					>{pending
+				<button class="button primary" disabled={!hydrated || pending}>
+					{pending
 						? 'Working…'
 						: mode === 'verify'
 							? 'Verify recovery email'
 							: token
 								? 'Update password'
-								: 'Send reset link'}</button
-				>
+								: 'Send reset link'}
+				</button>
 			</form>
 		{:else if mode === 'verify'}<p>
 				Open the complete verification link from your email. If it expired, request another from

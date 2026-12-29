@@ -1,10 +1,12 @@
 import adapter from '@sveltejs/adapter-node';
 import { sveltekit } from '@sveltejs/kit/vite';
 import legacy from 'vite-plugin-sveltekit-legacy';
-import { defineConfig, lazyPlugins } from 'vite-plus';
+import { defineConfig } from 'vite-plus';
 import { playwright } from '@vitest/browser-playwright';
+import { tasks } from './scripts/tasks.mjs';
 
 export default defineConfig({
+	run: { tasks, cache: false },
 	fmt: {
 		useTabs: true,
 		singleQuote: true,
@@ -46,7 +48,7 @@ export default defineConfig({
 			}
 		]
 	},
-	plugins: lazyPlugins(() => [
+	plugins: [
 		sveltekit({
 			adapter: adapter(),
 			// Kit can receive unmatched requests from a browser component test.
@@ -65,8 +67,8 @@ export default defineConfig({
 				applyToEnvironment: (environment: { name: string }) => environment.name === 'client'
 			})
 		)
-	]),
-	ssr: { noExternal: ['@tanstack/svelte-table', '@tanstack/svelte-store'] },
+	],
+	ssr: { noExternal: ['@tanstack/svelte-table', '@tanstack/svelte-store', 'web-push-browser'] },
 	test: {
 		maxWorkers: 4,
 		expect: { poll: { timeout: 3000 } },

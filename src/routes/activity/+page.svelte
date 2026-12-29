@@ -23,8 +23,8 @@
 </script>
 
 <svelte:head><title>Printer activity · Perilune</title></svelte:head>
-<AppShell {snapshot} active="Activity"
-	><div class="safety-history page-frame serif">
+<AppShell {snapshot} active="Activity">
+	<div class="safety-history page-frame serif">
 		<h1>Printer activity</h1>
 		<p class="muted">Review recent commands and anything that needs attention.</p>
 		{#if snapshot.safety?.halted}<section id="emergency" class="panel">
@@ -45,48 +45,45 @@
 			<Tabs.Root bind:value={filter} activationMode="automatic" loop>
 				<Tabs.List class="activity-tabs" aria-label="Filter printer actions">
 					<Tabs.Trigger class="activity-tab" value="all">All actions</Tabs.Trigger>
-					<Tabs.Trigger class="activity-tab" value="attention"
-						>Needs attention ({attentionCount})</Tabs.Trigger
-					>
+					<Tabs.Trigger class="activity-tab" value="attention">
+						Needs attention ({attentionCount})
+					</Tabs.Trigger>
 				</Tabs.List>
-				<Tabs.Content value="all"
-					>{@render actionList(snapshot.actions, 'No recent printer actions.')}</Tabs.Content
-				>
-				<Tabs.Content value="attention"
-					>{@render actionList(
-						attentionActions,
-						'No printer actions need attention.'
-					)}</Tabs.Content
-				>
+				<Tabs.Content value="all">
+					{@render actionList(snapshot.actions, 'No recent printer actions.')}
+				</Tabs.Content>
+				<Tabs.Content value="attention">
+					{@render actionList(attentionActions, 'No printer actions need attention.')}
+				</Tabs.Content>
 			</Tabs.Root>
 		</section>
 		<section id="safety" class="panel">
 			<h2>Emergency and recovery actions</h2>
 			{#each snapshot.safety?.actions ?? [] as action (action.id)}<article>
 					<div>
-						<a href={`/safety/${action.id}`}>{action.label}</a><small
-							>{new Date(action.createdAt).toLocaleString()}</small
-						>{#if action.message}<p>{action.message}</p>{/if}
+						<a href={`/safety/${action.id}`}>{action.label}</a><small>
+							{new Date(action.createdAt).toLocaleString()}
+						</small>{#if action.message}<p>{action.message}</p>{/if}
 					</div>
-					<span class="action-status" data-status={action.status}
-						>{actionStatusLabel[action.status]}{action.reviewedAt ? ' · reviewed' : ''}</span
-					>
+					<span class="action-status" data-status={action.status}>
+						{actionStatusLabel[action.status]}{action.reviewedAt ? ' · reviewed' : ''}
+					</span>
 				</article>{:else}<p>No recent safety actions.</p>{/each}
 		</section>
 		<a href="/">← Return to overview</a>
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 {#snippet actionList(items: typeof snapshot.actions, emptyMessage: string)}
 	{#each items as action (action.id)}<article>
 			<div>
-				<a href={`/actions/${action.id}`}>{action.label}</a><small
-					>{new Date(action.createdAt).toLocaleString()}</small
-				>{#if action.message}<p>{action.message}</p>{/if}
+				<a href={`/actions/${action.id}`}>{action.label}</a><small>
+					{new Date(action.createdAt).toLocaleString()}
+				</small>{#if action.message}<p>{action.message}</p>{/if}
 			</div>
-			<span class="action-status" data-status={action.status}
-				>{actionStatusLabel[action.status]}</span
-			>
+			<span class="action-status" data-status={action.status}>
+				{actionStatusLabel[action.status]}
+			</span>
 		</article>{:else}<p class="empty-actions">{emptyMessage}</p>{/each}
 {/snippet}
 

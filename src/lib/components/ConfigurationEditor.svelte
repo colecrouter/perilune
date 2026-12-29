@@ -514,13 +514,15 @@
 			</p>
 		</details>
 		<div class="toolbar">
-			<button disabled={busy || !mounted || !!revisionOf || !dirty} onclick={discard}
-				>Discard draft…</button
-			><button
+			<button disabled={busy || !mounted || !!revisionOf || !dirty} onclick={discard}>
+				Discard draft…
+			</button><button
 				class="primary"
 				disabled={busy || !!revisionOf || !dirty || invalidField || conflict}
-				onclick={review}>Review changes…</button
+				onclick={review}
 			>
+				Review changes…
+			</button>
 		</div>
 	</footer>
 {/snippet}
@@ -542,21 +544,18 @@
 			class="file-browser-toggle"
 			aria-expanded={fileBrowserOpen}
 			onclick={() => (fileBrowserOpen = !fileBrowserOpen)}
-			>Browse files <span>{source.path}</span><span aria-hidden="true"
-				>{fileBrowserOpen ? '−' : '+'}</span
-			></button
 		>
+			Browse files <span>{source.path}</span><span aria-hidden="true">
+				{fileBrowserOpen ? '−' : '+'}
+			</span>
+		</button>
 		<div class:file-browser-collapsed={!fileBrowserOpen}>
 			<p class="muted">
 				{source.source === 'simulator' ? 'Simulator examples' : 'Private · owner access'}
 			</p>
-			<label class="file-search"
-				>Find a file<input
-					type="search"
-					bind:value={fileQuery}
-					placeholder="Name or folder"
-				/></label
-			>
+			<label class="file-search">
+				Find a file<input type="search" bind:value={fileQuery} placeholder="Name or folder" />
+			</label>
 			<nav aria-label="Configuration files">
 				{#snippet fileLink(file: ConfigFile)}<a
 						href={`?file=${encodeURIComponent(file.path)}`}
@@ -564,12 +563,15 @@
 						data-sveltekit-reset="false"
 						aria-current={file.path === source.path ? 'page' : undefined}
 					>
-						<span>{file.path}</span
-						>{#if drafts[file.path] && drafts[file.path]!.text !== drafts[file.path]!.base.text}<span
+						<span>
+							{file.path}
+						</span>{#if drafts[file.path] && drafts[file.path]!.text !== drafts[file.path]!.base.text}<span
 								class="draft-dot"
-								aria-label="Unsaved draft">●</span
-							>{/if}</a
-					>{/snippet}
+								aria-label="Unsaved draft"
+							>
+								●
+							</span>{/if}
+					</a>{/snippet}
 				{#each fileIndex.folders as folder}<section class="file-group">
 						<h3>{folder.path || 'Configuration'}</h3>
 						{#each folder.files as file}{@render fileLink(file)}{/each}
@@ -577,8 +579,9 @@
 				{#each fileIndex.revisions as group}<details
 						open={group.files.some((file) => file.path === source.path) || !!fileQuery}
 					>
-						<summary>Saved revisions · {group.current} ({group.files.length})</summary
-						>{#each group.files as file}{@render fileLink(file)}{/each}
+						<summary>
+							Saved revisions · {group.current} ({group.files.length})
+						</summary>{#each group.files as file}{@render fileLink(file)}{/each}
 					</details>{/each}
 				{#if !fileIndex.folders.length && !fileIndex.revisions.length}<p>No matching files.</p>{/if}
 			</nav>
@@ -612,18 +615,20 @@
 						<h2>{source.path}</h2>
 					</div>
 					<div class="toolbar">
-						<button disabled={busy || !mounted} onclick={() => refresh()}
-							>Check saved version</button
-						><button disabled={busy || !mounted} onclick={exportDraft}>Export draft</button>
+						<button disabled={busy || !mounted} onclick={() => refresh()}>
+							Check saved version
+						</button><button disabled={busy || !mounted} onclick={exportDraft}>Export draft</button>
 					</div>
 				</header>
 				{#if revisionOf}<p class="notice">
 						Read-only saved revision of <a
 							href={`?file=${encodeURIComponent(revisionOf)}`}
 							data-sveltekit-reload="false"
-							data-sveltekit-reset="false">{revisionOf}</a
-						>. Opening it does not restore or activate it. Export or copy the changes you need into
-						the current file for review.
+							data-sveltekit-reset="false"
+						>
+							{revisionOf}
+						</a>. Opening it does not restore or activate it. Export or copy the changes you need
+						into the current file for review.
 					</p>{:else if source.source === 'moonraker' && !applicationEnabled}<p class="notice">
 						Keep editing or export your draft. Applying changes is currently unavailable.
 					</p>{/if}
@@ -652,21 +657,25 @@
 							<summary>Current saved source</summary>
 							<pre>{current.latest.text}</pre>
 						</details>
-						<button disabled={busy || !mounted} onclick={discard}
-							>Load current saved version…</button
-						>
+						<button disabled={busy || !mounted} onclick={discard}>
+							Load current saved version…
+						</button>
 					</section>{/if}
 				{#if mode === 'guided'}{@render draftActions(true)}{/if}
 				<div class="mode-switch" role="group" aria-label="Editor mode">
 					<button
 						disabled={!mounted || !fields.length || !!revisionOf}
 						aria-pressed={mode === 'guided'}
-						onclick={() => (modes[source.path] = 'guided')}>Explained settings</button
-					><button
+						onclick={() => (modes[source.path] = 'guided')}
+					>
+						Explained settings
+					</button><button
 						disabled={!mounted}
 						aria-pressed={mode === 'raw'}
-						onclick={() => (modes[source.path] = 'raw')}>Raw source</button
+						onclick={() => (modes[source.path] = 'raw')}
 					>
+						Raw source
+					</button>
 				</div>
 				{#if macros.length}<section class="macro-index" aria-label="Macros in this file">
 						<h3>Macros in this file</h3>
@@ -676,19 +685,24 @@
 								onclick={() => {
 									modes[source.path] = 'raw';
 									jump = { line: macro.line, token: Date.now() };
-								}}>Edit {macro.name} · line {macro.line}</button
-							>{/each}
+								}}
+							>
+								Edit {macro.name} · line {macro.line}
+							</button>{/each}
 					</section>{/if}
 				{#if includes.length}<div class="includes">
-						<strong>Includes</strong
-						>{#each includes as include}{#if files.some((file) => file.path === include)}<a
+						<strong>
+							Includes
+						</strong>{#each includes as include}{#if files.some((file) => file.path === include)}<a
 									href={`?file=${encodeURIComponent(include)}`}
 									data-sveltekit-reload="false"
-									data-sveltekit-reset="false">{include} →</a
-								>{:else}<code>{include}</code>{/if}{/each}<span class="muted small"
-							>Resolved by Klipper in source order; wildcard matches and overrides are not expanded
-							here.</span
-						>
+									data-sveltekit-reset="false"
+								>
+									{include} →
+								</a>{:else}<code>{include}</code>{/if}{/each}<span class="muted small">
+							Resolved by Klipper in source order; wildcard matches and overrides are not expanded
+							here.
+						</span>
 					</div>{/if}
 				<details class="upstream-reference">
 					<summary>Klipper reference · Find or add a setting</summary><ConfigurationReference
@@ -707,13 +721,13 @@
 							Showing up to 100 matching settings. Search to narrow the list, or open raw source for
 							the complete file.
 						</p>{/if}
-					<label class="setting-search"
-						>Find a setting<input
+					<label class="setting-search">
+						Find a setting<input
 							type="search"
 							bind:value={settingQuery}
 							placeholder="Name, section or key"
-						/></label
-					>
+						/>
+					</label>
 					{#if !visibleFields.length}<p role="status">
 							No settings match your search. Raw source contains the complete file.
 						</p>{/if}
@@ -739,17 +753,20 @@
 														)}{#if upstream}<details class="field-reference">
 																<summary>Upstream explanation</summary>
 																<p>{upstream.description}</p>
-																<a href={referenceUrl(upstream)} target="_blank" rel="noreferrer"
-																	>Read the full section ↗</a
-																>
+																<a href={referenceUrl(upstream)} target="_blank" rel="noreferrer">
+																	Read the full section ↗
+																</a>
 															</details>{/if}{/if}
 													<div class="source-ref">
-														<code>[{field.section}] {field.key}</code><span>Line {field.line}</span
-														><a
+														<code>[{field.section}] {field.key}</code><span>
+															Line {field.line}
+														</span><a
 															href={`https://www.klipper3d.org/Config_Reference.html#${field.hint.section}`}
 															target="_blank"
-															rel="noreferrer">Klipper reference ↗</a
+															rel="noreferrer"
 														>
+															Klipper reference ↗
+														</a>
 													</div>
 												</details>
 											</div>
@@ -782,9 +799,9 @@
 								</section>{/each}
 						</div>{/if}
 				{:else}<p class="raw-label">
-						Editable source <span class="muted small"
-							>Comments, macros, and formatting are preserved.</span
-						>
+						Editable source <span class="muted small">
+							Comments, macros, and formatting are preserved.
+						</span>
 					</p>
 					{#if historyWarning}<p class="notice" role="status">{historyWarning}</p>{/if}
 					{#key source.path}<ConfigurationSource
@@ -819,10 +836,11 @@
 									)
 										void navigateDefinition(problem);
 								}}
-								><strong>{problem.path} · line {problem.line} · {problem.severity}</strong><span
-									>{problem.message}</span
-								></button
-							>{/each}
+							>
+								<strong>{problem.path} · line {problem.line} · {problem.severity}</strong><span>
+									{problem.message}
+								</span>
+							</button>{/each}
 					</details>{/if}
 				{#if parts.generated || parts.warning}<section class="generated">
 						<h3>Calibration-generated settings</h3>
@@ -836,8 +854,10 @@
 							</details>{/if}<a
 							href="https://www.klipper3d.org/G-Codes.html#save_config"
 							target="_blank"
-							rel="noreferrer">About SAVE_CONFIG ↗</a
+							rel="noreferrer"
 						>
+							About SAVE_CONFIG ↗
+						</a>
 					</section>{/if}
 			</section>
 			{#if source.source === 'simulator'}<section class="panel backups">
@@ -845,23 +865,26 @@
 					<p class="muted">
 						Each save keeps the previous source. The latest 20 backups per file are retained.
 					</p>
-					{#if current.base.backups.length}<label
-							>Backup<select bind:value={selectedBackup}
-								><option value="">Choose a previous version</option
-								>{#each current.base.backups as backup}<option value={backup.id}
-										>{new Date(backup.createdAt).toLocaleString()} · {backup.actor}</option
-									>{/each}</select
-							></label
-						><button
+					{#if current.base.backups.length}<label>
+							Backup<select bind:value={selectedBackup}>
+								<option value="">
+									Choose a previous version
+								</option>{#each current.base.backups as backup}<option value={backup.id}>
+										{new Date(backup.createdAt).toLocaleString()} · {backup.actor}
+									</option>{/each}
+							</select>
+						</label><button
 							disabled={busy || !mounted || !!revisionOf || !selectedBackup}
-							onclick={loadBackup}>Load backup into draft…</button
-						>{:else}<p>No backups yet. The first save will create one.</p>{/if}
+							onclick={loadBackup}
+						>
+							Load backup into draft…
+						</button>{:else}<p>No backups yet. The first save will create one.</p>{/if}
 				</section>{/if}
 		</div>{/if}
 </div>
-<Dialog.Root bind:open={reviewOpen}
-	><Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content
+<Dialog.Root bind:open={reviewOpen}>
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content
 			class="dialog-content config-review"
 			onCloseAutoFocus={(event) => {
 				if (!focusRecovery) return;
@@ -872,14 +895,16 @@
 				target.focus({ preventScroll: true });
 				target.scrollIntoView({ block: 'start' });
 			}}
-			><Dialog.Title class="dialog-title">Review {reviewed?.request.path}</Dialog.Title
-			><Dialog.Description
-				>{source.source === 'simulator'
+		>
+			<Dialog.Title class="dialog-title">
+				Review {reviewed?.request.path}
+			</Dialog.Title><Dialog.Description>
+				{source.source === 'simulator'
 					? 'Save the simulator file with an automatic backup. Running printer settings and hardware are unchanged.'
 					: applyAvailable
 						? 'Apply this one file and restart Klipper. A recovery snapshot is stored first. Includes and Jinja syntax are not fully validated. Unsaved runtime calibration may be lost. Other clients must not edit or operate the printer during this operation.'
-						: 'Review this draft before exporting. No live printer file will be written.'}</Dialog.Description
-			>{#if difference}<p class="muted">
+						: 'Review this draft before exporting. No live printer file will be written.'}
+			</Dialog.Description>{#if difference}<p class="muted">
 					Change begins at line {difference.line}. Whitespace and line endings are part of the
 					source.
 				</p>
@@ -896,38 +921,39 @@
 				{#if difference.truncated}<p class="notice">
 						This preview is limited to 200 lines per side. Close this review and inspect/export the
 						full raw draft before saving.
-					</p>{/if}{/if}<label class="confirmation"
-				><input type="checkbox" bind:checked={confirmed} />I reviewed the source changes.</label
-			>
-			{#if applyAvailable}<label class="confirmation"
-					><input
+					</p>{/if}{/if}<label class="confirmation">
+				<input type="checkbox" bind:checked={confirmed} />I reviewed the source changes.
+			</label>
+			{#if applyAvailable}<label class="confirmation">
+					<input
 						type="checkbox"
 						bind:checked={restartConfirmed}
 						disabled={!reviewIsCurrent}
-					/>Restart Klipper after saving. Unsaved runtime calibration may be lost.</label
-				>{/if}
+					/>Restart Klipper after saving. Unsaved runtime calibration may be lost.
+				</label>{/if}
 			<div class="toolbar">
-				<Dialog.Close class="button secondary" disabled={busy || !mounted}
-					>Keep editing</Dialog.Close
-				><button
+				<Dialog.Close class="button secondary" disabled={busy || !mounted}>
+					Keep editing
+				</Dialog.Close><button
 					class="primary"
 					disabled={busy ||
 						!!revisionOf ||
 						!confirmed ||
 						(applyAvailable && (!reviewIsCurrent || !restartConfirmed))}
 					onclick={source.source === 'simulator' ? save : applyAvailable ? apply : exportReviewed}
-					>{busy
+				>
+					{busy
 						? 'Saving…'
 						: source.source === 'simulator'
 							? 'Save simulator file'
 							: applyAvailable
 								? 'Apply and restart Klipper'
-								: 'Export reviewed draft'}</button
-				>
-			</div></Dialog.Content
-		></Dialog.Portal
-	></Dialog.Root
->
+								: 'Export reviewed draft'}
+				</button>
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
 
 <style>
 	.workspace-problems {

@@ -351,8 +351,10 @@
 								onclick={() => {
 									reply = receipt;
 									finish();
-								}}>I checked the simulator position</button
+								}}
 							>
+								I checked the simulator position
+							</button>
 						{/if}
 					{/if}
 					{#if onCheckReceipt && (receipt?.status !== 'unknown' || snapshot.mode === 'moonraker')}
@@ -372,21 +374,23 @@
 			<div>
 				<h2 id="motion-heading">Position &amp; movement</h2>
 			</div>
-			<span class="motion-tag"
-				>{snapshot.mode === 'simulator'
+			<span class="motion-tag">
+				{snapshot.mode === 'simulator'
 					? 'Simulator'
 					: snapshot.liveControls
 						? 'Live controls'
-						: 'Live · Read-only'}</span
-			>
+						: 'Live · Read-only'}
+			</span>
 		</div>
 
 		<div class="position-strip">
 			{#each ['x', 'y', 'z'] as axis}<div>
-					<span>{axis.toUpperCase()}</span><strong
-						>{snapshot.motion.position[axis as Axis]?.toFixed(2) ?? 'Unknown'}
-						<small>mm</small></strong
-					><small>{snapshot.motion.homed.includes(axis as Axis) ? 'Homed' : 'Not homed'}</small>
+					<span>{axis.toUpperCase()}</span><strong>
+						{snapshot.motion.position[axis as Axis]?.toFixed(2) ?? 'Unknown'}
+						<small>mm</small>
+					</strong><small>
+						{snapshot.motion.homed.includes(axis as Axis) ? 'Homed' : 'Not homed'}
+					</small>
 				</div>{/each}
 		</div>
 		{#if storageError}<p class="warning" role="alert">{storageError}</p>{/if}
@@ -397,11 +401,11 @@
 					<fieldset class="step-switch">
 						<legend>Step</legend>
 						<div class="step-options">
-							{#each [0.1, 1, 10] as amount}<label
-									><input type="radio" name="movement-step" value={amount} bind:group={step} /><span
-										>{amount} mm</span
-									></label
-								>{/each}
+							{#each [0.1, 1, 10] as amount}<label>
+									<input type="radio" name="movement-step" value={amount} bind:group={step} /><span>
+										{amount} mm
+									</span>
+								</label>{/each}
 						</div>
 					</fieldset>
 					<p class="help">Jog steps stop at the configured travel boundary.</p>
@@ -416,8 +420,10 @@
 									jogDestination(snapshot.motion, axis as Axis, Number(direction) * step) ===
 										snapshot.motion.position[axis as Axis]}
 								title={`${Number(direction) > 0 ? 'Increase' : 'Decrease'} ${String(axis).toUpperCase()}${axis === 'z' ? ' height' : ' position'}`}
-								onclick={() => jog(axis as Axis, Number(direction) * step)}>{name}</button
-							>{/each}
+								onclick={() => jog(axis as Axis, Number(direction) * step)}
+							>
+								{name}
+							</button>{/each}
 					</div>
 					{@render movementFeedback('quick')}
 				</div>
@@ -452,8 +458,9 @@
 									!!storageError ||
 									alreadyHomed}
 								title={alreadyHomed ? 'All axes are already homed.' : (homeAllReason ?? undefined)}
-								>Home All</button
 							>
+								Home All
+							</button>
 						</form>
 					</div>
 					<p class="help">
@@ -474,8 +481,10 @@
 							title={releaseReason ?? undefined}
 							onclick={() => {
 								if (feedbackControl === 'release') error = '';
-							}}>Disengage motors</Dialog.Trigger
+							}}
 						>
+							Disengage motors
+						</Dialog.Trigger>
 					</div>
 					<p class="help">
 						Home again before moving after disengaging motors.{releaseReason
@@ -513,16 +522,11 @@
 								onpointerup={() => (dragging = false)}
 								onpointercancel={() => (dragging = false)}
 							>
-								<defs
-									><pattern id="bed-grid" width="26" height="26" patternUnits="userSpaceOnUse"
-										><path
-											d="M 26 0 L 0 0 0 26"
-											fill="none"
-											stroke="currentColor"
-											opacity=".14"
-										/></pattern
-									></defs
-								>
+								<defs>
+									<pattern id="bed-grid" width="26" height="26" patternUnits="userSpaceOnUse">
+										<path d="M 26 0 L 0 0 0 26" fill="none" stroke="currentColor" opacity=".14" />
+									</pattern>
+								</defs>
 								<rect
 									x="20"
 									y="20"
@@ -534,8 +538,10 @@
 								<text x="20" y={mapHeight + 35}>{limits.x.min}</text><text
 									x="280"
 									y={mapHeight + 35}
-									text-anchor="end">X {limits.x.max} mm</text
-								><text x="23" y="14">Y {limits.y.max} mm</text>
+									text-anchor="end"
+								>
+									X {limits.x.max} mm
+								</text><text x="23" y="14">Y {limits.y.max} mm</text>
 								{#if snapshot.motion.position.x !== null && snapshot.motion.position.y !== null}<circle
 										cx={project('x', snapshot.motion.position.x)}
 										cy={20 + mapHeight - (project('y', snapshot.motion.position.y) - 20)}
@@ -565,8 +571,8 @@
 							</div>{/if}
 					</div>
 					<div class="z-area">
-						{#if limits.z}<label class="z-scale-label"
-								>Z height preview <span>{limits.z.max} mm</span><input
+						{#if limits.z}<label class="z-scale-label">
+								Z height preview <span>{limits.z.max} mm</span><input
 									class="z-scale"
 									type="range"
 									min={limits.z.min}
@@ -575,17 +581,21 @@
 									bind:value={z}
 									oninput={begin}
 									aria-label="Z height preview"
-								/><span>{limits.z.min} mm</span></label
-							>{:else}<p class="help">Z travel limits unavailable.</p>{/if}
+								/><span>{limits.z.min} mm</span>
+							</label>{:else}<p class="help">Z travel limits unavailable.</p>{/if}
 					</div>
 				</div>
 			</div>
 			<div class="destination-form">
 				<h3>Destination</h3>
 				<div class="coordinate-fields">
-					<label>X (mm)<input type="number" step="0.01" bind:value={x} oninput={begin} /></label
-					><label>Y (mm)<input type="number" step="0.01" bind:value={y} oninput={begin} /></label
-					><label>Z (mm)<input type="number" step="0.1" bind:value={z} oninput={begin} /></label>
+					<label>
+						X (mm)<input type="number" step="0.01" bind:value={x} oninput={begin} />
+					</label><label>
+						Y (mm)<input type="number" step="0.01" bind:value={y} oninput={begin} />
+					</label><label>
+						Z (mm)<input type="number" step="0.1" bind:value={z} oninput={begin} />
+					</label>
 				</div>
 				{#if base && invalidXY}<p class="warning">
 						{invalidXY} Enter a valid value; typed destinations are never clamped.
@@ -593,9 +603,10 @@
 				{#if base && invalidZ}<p class="warning">
 						{invalidZ} Typed destinations are never clamped.
 					</p>{/if}
-				{#if lowering}<label class="clearance"
-						><input type="checkbox" bind:checked={clearance} /> I checked bed clearance before lowering</label
-					>{/if}
+				{#if lowering}<label class="clearance">
+						<input type="checkbox" bind:checked={clearance} /> I checked bed clearance before
+						lowering
+					</label>{/if}
 
 				{#if stale}<p class="warning" role="status">
 						The printer moved after this preview. Review it using the current position.
@@ -623,8 +634,10 @@
 								},
 								'destination'
 							);
-					}}>{pending ? 'Submitting…' : 'Move here'}</button
+					}}
 				>
+					{pending ? 'Submitting…' : 'Move here'}
+				</button>
 				{@render movementFeedback('destination')}
 			</div>
 		</div>
@@ -632,9 +645,9 @@
 			<section class="recent-movement" aria-label="Recent movement">
 				{#each recent.filter((action) => action.status !== 'completed') as action (action.id)}
 					<div class="movement-result" role="status">
-						<strong>{action.label}</strong><span class="motion-tag"
-							>{actionStatusLabel[action.status]}</span
-						>
+						<strong>{action.label}</strong><span class="motion-tag">
+							{actionStatusLabel[action.status]}
+						</span>
 						{#if action.message}<p class="warning">{action.message}</p>{/if}
 					</div>
 				{/each}
@@ -652,8 +665,8 @@
 			</section>
 		{/if}
 	</section>
-	<Dialog.Portal
-		><Dialog.Overlay class="dialog-overlay" /><Dialog.Content
+	<Dialog.Portal>
+		<Dialog.Overlay class="dialog-overlay" /><Dialog.Content
 			class="dialog-content motor-dialog"
 			onOpenAutoFocus={(event) => {
 				event.preventDefault();
@@ -667,31 +680,31 @@
 			}}
 		>
 			<Dialog.Title class="dialog-title">Disengage all motors?</Dialog.Title>
-			<Dialog.Description class="motor-description"
-				>All motors will stop holding position. Position will become unknown; home the printer again
-				before moving.</Dialog.Description
-			>
+			<Dialog.Description class="motor-description">
+				All motors will stop holding position. Position will become unknown; home the printer again
+				before moving.
+			</Dialog.Description>
 			{#if snapshot.safety?.enabled && canOperate}<SafetyButton {snapshot} />{/if}
 			<p class="motor-consequence">Support the gantry: releasing Z can let it fall.</p>
 			{#if releaseReason}<p role="status" class="warning">{releaseReason}</p>{/if}
 			{@render movementFeedback('release')}
 			<div class="motor-actions">
-				<Dialog.Close bind:ref={keepEngaged} class="button secondary" disabled={pending}
-					>{unconfirmed && feedbackControl === 'release'
-						? 'Close'
-						: 'Keep motors engaged'}</Dialog.Close
-				><button
+				<Dialog.Close bind:ref={keepEngaged} class="button secondary" disabled={pending}>
+					{unconfirmed && feedbackControl === 'release' ? 'Close' : 'Keep motors engaged'}
+				</Dialog.Close><button
 					class="button danger"
 					disabled={!transportConnected || !!releaseReason || blocked}
 					onclick={async () => {
 						if (!transportConnected || releaseReason || blocked) return;
 						if (await submit({ type: 'releaseMotors', axes: 'all', confirmed: true }, 'release'))
 							releaseOpen = false;
-					}}>{pending ? 'Disengaging…' : 'Disengage motors'}</button
+					}}
 				>
+					{pending ? 'Disengaging…' : 'Disengage motors'}
+				</button>
 			</div>
-		</Dialog.Content></Dialog.Portal
-	>
+		</Dialog.Content>
+	</Dialog.Portal>
 </Dialog.Root>
 
 <style>

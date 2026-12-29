@@ -142,7 +142,7 @@ no local dependency patch is needed. Its required Kit peer range is
 `^2.0.0 || ^3.0.0`. Production smoke tests verify hydration and that the stable
 polyfill URL is served without immutable caching.
 
-Oxfmt handles supported files; Prettier with its Svelte plugin handles `.svelte`
+Oxfmt handles supported files. rsvelte handles `.svelte`
 files. Tabs are the default. Effect's language service is enabled in TypeScript
 and patched during prepare so its diagnostics also appear in checks.
 
@@ -1060,7 +1060,7 @@ A separate live-console opt-in delegates scripts to LiveActionService; ConsoleSe
 
 Production deployment now has a Linux loopback-only host-network Compose example and an online SQLite backup helper included in the image. Backups preserve committed WAL data, verify integrity, and prefer an explicitly configured signing secret over a stale adjacent file. See deployment.md for HTTPS, backup and isolated restore requirements.
 
-A pnpm patch for Kit 3.0.1 handles rejected background live-query reconnect promises in server-update/HMR paths. The reconnect state machine and explicit reconnect callers are unchanged. The headless live-action acceptance navigates immediately after enhanced safety review and into console execution, exposing the previously unhandled interruption.
+A dependency patch for Kit 3.7.0 handles rejected background live-query reconnect promises in server-update/HMR paths. The reconnect state machine and explicit reconnect callers are unchanged. The headless live-action acceptance navigates immediately after enhanced safety review and into console execution, exposing the previously unhandled interruption.
 
 Physical failed-startup acceptance surfaced stale pre-restart motion telemetry blocking snapshot revert. Revert admission now ignores cached hardware busy/calibration/job flags only after a fresh Klipper error/shutdown response, while retaining safety, application workflow and unknown-action locks. Exact-version verification and fresh dispatch checks remain. A regression models stale printing/busy/probing telemetry.
 
@@ -1225,7 +1225,7 @@ backup destination remain owner checks in issues #52/#35 and docs/daily-use.md.
 
 ## Validation and CI execution
 
-`pnpm validate` runs formatting, lint, type checks, Vitest, backup and release
+`vp run validate` runs formatting, lint, type checks, Vitest, backup and release
 checks, a static Storybook build with headless interactions, a production app
 build, the [smoke inventory and operator journeys](browser-testing.md).
 `scripts/smoke-suite.mjs` requires every remaining smoke script in exactly one
@@ -1894,7 +1894,7 @@ Push transport migration (unreleased, #91): exact web-push-browser 1.4.2 replace
 web-push without changing raw VAPID scalar/public-point storage or subscriptions.
 A server adapter imports existing keys via JWK, maps HTTP statuses to sanitized
 errors, disposes responses and propagates Effect cancellation with an eight-second
-abort. The pinned pnpm patch preserves HTTPS/mailto subjects, passes AbortSignal,
+abort. The pinned dependency patch preserves HTTPS/mailto subjects, passes AbortSignal,
 disables redirect following and writes the AES128GCM record size in network order.
 Tests independently verify JWT signatures and decrypt wire records with Node crypto;
 actual phone/provider delivery remains coordinated acceptance rather than a mock

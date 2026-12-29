@@ -76,14 +76,14 @@
 				snapshot.safety?.actions.find((a) => a.status === 'unknown' && !a.reviewedAt)?.id ?? ''
 		}}
 	>
-		{#snippet children({ pending, uncertain, name })}<label
-				><input type="checkbox" name={name('confirmed')} value="true" required /> I have inspected the
-				printer and resolved the hazard</label
-			>
+		{#snippet children({ pending, uncertain, name })}<label>
+				<input type="checkbox" name={name('confirmed')} value="true" required /> I have inspected
+				the printer and resolved the hazard
+			</label>
 			<div class="dialog-actions">
-				{@render dismiss?.()}<button class="button primary" disabled={pending || uncertain}
-					>Review safety</button
-				>
+				{@render dismiss?.()}<button class="button primary" disabled={pending || uncertain}>
+					Review safety
+				</button>
 			</div>{/snippet}
 	</ActionForm>
 {:else}
@@ -109,15 +109,16 @@
 		{fields}
 	>
 		{#snippet children({ pending, uncertain, name })}
-			{#if intent === 'restart'}<label
-					><input type="checkbox" name={name('confirmed')} value="true" required /> I have inspected the
-					printer, resolved the hazard, and want to restart firmware</label
-				>{:else}<input type="hidden" name={name('confirmed')} value="true" />{/if}
+			{#if intent === 'restart'}<label>
+					<input type="checkbox" name={name('confirmed')} value="true" required /> I have inspected
+					the printer, resolved the hazard, and want to restart firmware
+				</label>{:else}<input type="hidden" name={name('confirmed')} value="true" />{/if}
 			<div class="dialog-actions">
 				{@render dismiss?.()}<button
 					class={intent === 'emergency' ? 'button danger' : 'button primary'}
 					disabled={pending || uncertain}
-					>{pending
+				>
+					{pending
 						? 'Submitting…'
 						: intent === 'restart'
 							? 'Restart firmware'
@@ -127,11 +128,11 @@
 									? 'Emergency stop'
 									: intent === 'stop'
 										? 'Stop job'
-										: 'Turn off heaters'}</button
-				>
+										: 'Turn off heaters'}
+				</button>
 			</div>
-		{/snippet}</ActionForm
-	>
+		{/snippet}
+	</ActionForm>
 {/if}
 
 <style>

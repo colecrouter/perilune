@@ -27,8 +27,9 @@
 				class="button danger"
 				disabled={disabled || pending || uncertain}
 				title="Immediately stop movement and heating. Motors may release; support the gantry if needed."
-				>{pending ? 'Stopping…' : label}</button
-			>{/snippet}
+			>
+				{pending ? 'Stopping…' : label}
+			</button>{/snippet}
 	</ActionForm>
 {:else}
 	<Dialog.Root bind:open>
@@ -43,10 +44,12 @@
 				if (disabled) return;
 				captured = structuredClone($state.snapshot(snapshot));
 				open = true;
-			}}>{label}</a
+			}}
 		>
-		<Dialog.Portal
-			><Dialog.Overlay class="dialog-overlay" /><Dialog.Content
+			{label}
+		</a>
+		<Dialog.Portal>
+			<Dialog.Overlay class="dialog-overlay" /><Dialog.Content
 				class="dialog-content safety-dialog"
 				onOpenAutoFocus={(event) => {
 					event.preventDefault();
@@ -57,9 +60,9 @@
 					trigger?.focus();
 				}}
 			>
-				<Dialog.Title class="sr-only">{label}</Dialog.Title><Dialog.Description class="sr-only"
-					>Review and explicitly confirm this printer safety action.</Dialog.Description
-				>
+				<Dialog.Title class="sr-only">{label}</Dialog.Title><Dialog.Description class="sr-only">
+					Review and explicitly confirm this printer safety action.
+				</Dialog.Description>
 				{#if captured}<SafetyConfirmation
 						{intent}
 						snapshot={captured}
@@ -67,12 +70,13 @@
 						onAccepted={() => {
 							open = false;
 						}}
-						>{#snippet dismiss()}<Dialog.Close bind:ref={back} class="button secondary"
-								>Back</Dialog.Close
-							>{/snippet}</SafetyConfirmation
-					>{/if}
-			</Dialog.Content></Dialog.Portal
-		>
+					>
+						{#snippet dismiss()}<Dialog.Close bind:ref={back} class="button secondary">
+								Back
+							</Dialog.Close>{/snippet}
+					</SafetyConfirmation>{/if}
+			</Dialog.Content>
+		</Dialog.Portal>
 	</Dialog.Root>
 {/if}
 

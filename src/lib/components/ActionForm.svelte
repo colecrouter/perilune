@@ -184,9 +184,9 @@
 	{#if currentReceipt}<ActionFeedback receipt={currentReceipt} {receiptBase} />{/if}
 	{#if message}<p role="status" class="action-message" use:revealMessage>
 			{message}
-			{#if receipt || uncertain}<a href={`${receiptBase}/${receipt?.id ?? submittedId}`}
-					>View action status</a
-				>{/if}
+			{#if receipt || uncertain}<a href={`${receiptBase}/${receipt?.id ?? submittedId}`}>
+					View action status
+				</a>{/if}
 		</p>{/if}
 </form>
 

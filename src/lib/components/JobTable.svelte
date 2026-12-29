@@ -103,69 +103,73 @@
 </script>
 
 <div class="table-tools">
-	<span class="muted" role="status"
-		>{catalog.matched}
+	<span class="muted" role="status">
+		{catalog.matched}
 		{catalog.matched === 1 ? 'match' : 'matches'}{catalog.query.q || catalog.query.material
 			? ` of ${catalog.total} files`
-			: ''}</span
-	>
+			: ''}
+	</span>
 	<details class="columns">
 		<summary>Columns</summary>
 		<div class="column-options">
-			{#each table.getAllLeafColumns().filter((column) => column.getCanHide()) as column}<label
-					><input
+			{#each table.getAllLeafColumns().filter((column) => column.getCanHide()) as column}<label>
+					<input
 						type="checkbox"
 						checked={column.getIsVisible()}
 						onchange={() => column.toggleVisibility()}
-					/>{labels[column.id as JobSort]}</label
-				>{/each}
+					/>{labels[column.id as JobSort]}
+				</label>{/each}
 		</div>
 	</details>
 </div>
 <div class="desktop-table">
 	<table>
 		<caption class="sr-only">G-code file library</caption>
-		<thead
-			>{#each table.getHeaderGroups() as group}<tr
-					>{#each group.headers as header}<th
+		<thead>
+			{#each table.getHeaderGroups() as group}<tr>
+					{#each group.headers as header}<th
 							scope="col"
 							aria-sort={catalog.query.sort === header.column.id
 								? catalog.query.direction === 'asc'
 									? 'ascending'
 									: 'descending'
 								: 'none'}
-							>{#if sortable(header.column.id)}<a
+						>
+							{#if sortable(header.column.id)}<a
 									data-sveltekit-reset="false"
 									href={sortHref(header.column.id as JobSort)}
-									>{labels[
+								>
+									{labels[
 										header.column.id as JobSort
-									]}{#if catalog.query.sort === header.column.id}<span aria-hidden="true"
-											>{catalog.query.direction === 'asc' ? '↑' : '↓'}</span
-										>{/if}</a
-								>{:else}<span class="unsortable">{labels[header.column.id as JobSort]}</span
-								>{/if}</th
-						>{/each}</tr
-				>{/each}</thead
-		>
-		<tbody
-			>{#each table.getRowModel().rows as row (row.id)}<tr class:selected={row.id === selectedId}
-					>{#each row.getVisibleCells() as cell}<td
-							>{#if cell.column.id === 'name'}<a
+									]}{#if catalog.query.sort === header.column.id}<span aria-hidden="true">
+											{catalog.query.direction === 'asc' ? '↑' : '↓'}
+										</span>{/if}
+								</a>{:else}<span class="unsortable">
+									{labels[header.column.id as JobSort]}
+								</span>{/if}
+						</th>{/each}
+				</tr>{/each}
+		</thead>
+		<tbody>
+			{#each table.getRowModel().rows as row (row.id)}<tr class:selected={row.id === selectedId}>
+					{#each row.getVisibleCells() as cell}<td>
+							{#if cell.column.id === 'name'}<a
 									class="file-link"
 									data-sveltekit-reset="false"
 									href={fileHref(row.id)}
 									aria-current={row.id === selectedId ? 'page' : undefined}
-									><span class="mini-preview"
-										>{#if row.original.metadata?.thumbnail}<img
+								>
+									<span class="mini-preview">
+										{#if row.original.metadata?.thumbnail}<img
 												src={thumbnail(row.original)}
 												alt=""
 												loading="lazy"
-											/>{:else}<Icon name="jobs" size={20} />{/if}</span
-									><span class="filename" title={row.original.name}>{row.original.name}</span></a
-								>{:else}{value(row.original, cell.column.id)}{/if}</td
-						>{/each}</tr
-				>{/each}</tbody
-		>
+											/>{:else}<Icon name="jobs" size={20} />{/if}
+									</span><span class="filename" title={row.original.name}>{row.original.name}</span>
+								</a>{:else}{value(row.original, cell.column.id)}{/if}
+						</td>{/each}
+				</tr>{/each}
+		</tbody>
 	</table>
 </div>
 <div class="mobile-files">
@@ -175,38 +179,39 @@
 			name="material"
 			value={catalog.query.material}
 		/><input type="hidden" name="size" value={catalog.query.pageSize} />
-		<label
-			>Sort files<select name="sort" value={catalog.query.sort}
-				>{#each Object.entries(labels) as [key, label]}<option value={key} disabled={!sortable(key)}
-						>{label}</option
-					>{/each}</select
-			></label
-		>
-		<label
-			>Order<select name="direction" value={catalog.query.direction}
-				><option value="asc">Ascending</option><option value="desc">Descending</option></select
-			></label
-		><button class="button secondary" type="submit">Apply</button>
+		<label>
+			Sort files<select name="sort" value={catalog.query.sort}>
+				{#each Object.entries(labels) as [key, label]}<option value={key} disabled={!sortable(key)}>
+						{label}
+					</option>{/each}
+			</select>
+		</label>
+		<label>
+			Order<select name="direction" value={catalog.query.direction}>
+				<option value="asc">Ascending</option><option value="desc">Descending</option>
+			</select>
+		</label><button class="button secondary" type="submit">Apply</button>
 	</form>
 	{#each catalog.files as file (file.id)}<a
 			class="mobile-file"
 			class:selected={file.id === selectedId}
 			href={fileHref(file.id)}
 			aria-current={file.id === selectedId ? 'page' : undefined}
-			><span class="mini-preview"
-				>{#if file.metadata?.thumbnail}<img
+		>
+			<span class="mini-preview">
+				{#if file.metadata?.thumbnail}<img
 						src={thumbnail(file)}
 						alt=""
 						loading="lazy"
-					/>{:else}<Icon name="jobs" size={22} />{/if}</span
-			><span
-				><strong title={file.name}>{file.name}</strong><small
-					>{file.metadata?.material ?? 'Material not reported'} · {durationLabel(
+					/>{:else}<Icon name="jobs" size={22} />{/if}
+			</span><span>
+				<strong title={file.name}>{file.name}</strong><small>
+					{file.metadata?.material ?? 'Material not reported'} · {durationLabel(
 						file.metadata?.estimatedSeconds ?? null
-					)}<br />{value(file, 'size')} · {value(file, 'uploaded')}</small
-				></span
-			><span aria-hidden="true">↗</span></a
-		>{/each}
+					)}<br />{value(file, 'size')} · {value(file, 'uploaded')}
+				</small>
+			</span><span aria-hidden="true">↗</span>
+		</a>{/each}
 </div>
 {#if !catalog.files.length}<div class="empty">
 		{#if !catalog.query.q && !catalog.query.material}<EmptyLibraryOrbit />{:else}<Icon
@@ -223,29 +228,37 @@
 		</p>
 		{#if catalog.query.q || catalog.query.material}<a
 				data-sveltekit-reset="false"
-				href={href({ q: '', material: '', page: 1 })}>Clear filters</a
-			>{/if}
+				href={href({ q: '', material: '', page: 1 })}
+			>
+				Clear filters
+			</a>{/if}
 	</div>{/if}
 <nav class="pagination" aria-label="Library pages">
 	{#if table.getCanPreviousPage()}<a
 			class="button secondary"
 			data-sveltekit-reset="false"
-			href={href({ page: catalog.query.page - 1 })}>Previous</a
-		>{:else}<span class="button secondary disabled" aria-disabled="true">Previous</span>{/if}
+			href={href({ page: catalog.query.page - 1 })}
+		>
+			Previous
+		</a>{:else}<span class="button secondary disabled" aria-disabled="true">Previous</span>{/if}
 	<span>Page {catalog.query.page} of {catalog.pages}</span>
 	{#if table.getCanNextPage()}<a
 			class="button secondary"
 			data-sveltekit-reset="false"
-			href={href({ page: catalog.query.page + 1 })}>Next</a
-		>{:else}<span class="button secondary disabled" aria-disabled="true">Next</span>{/if}
+			href={href({ page: catalog.query.page + 1 })}
+		>
+			Next
+		</a>{:else}<span class="button secondary disabled" aria-disabled="true">Next</span>{/if}
 </nav>
 <div class="page-sizes">
 	<span>Rows per page</span>{#each [10, 25, 50] as size}<a
 			data-sveltekit-reset="false"
 			href={href({ pageSize: size, page: 1 })}
 			onclick={() => preferences?.update({ jobsPageSize: size as 10 | 25 | 50 })}
-			aria-current={catalog.query.pageSize === size ? 'true' : undefined}>{size}</a
-		>{/each}
+			aria-current={catalog.query.pageSize === size ? 'true' : undefined}
+		>
+			{size}
+		</a>{/each}
 </div>
 
 <style>

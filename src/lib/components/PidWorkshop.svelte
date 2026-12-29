@@ -97,23 +97,28 @@
 							reviewMode = 'save';
 							refreshPendingSettings();
 							reviewOpen = true;
-						}}>Save…</button
+						}}
 					>
+						Save…
+					</button>
 					<button
 						class="button secondary"
 						onclick={() => {
 							reviewMode = 'discard';
 							refreshPendingSettings();
 							reviewOpen = true;
-						}}>Discard…</button
+						}}
 					>
+						Discard…
+					</button>
 				</div>{/if}
 			<p class="muted">
 				These gains are unsaved. Review all pending changes before saving or discarding; either
 				action restarts Klipper.
 			</p>
-		{:else if run.stage === 'interrupted'}<a href="/activity#recovery">Review printer recovery →</a
-			>{/if}
+		{:else if run.stage === 'interrupted'}<a href="/activity#recovery">
+				Review printer recovery →
+			</a>{/if}
 		<a class="details-link" href={`/actions/${run.id}`}>Calibration details</a>
 	</section>{/if}
 
@@ -152,13 +157,13 @@
 		>
 			{#snippet children({ pending, uncertain, name })}
 				<div class="preparation-fields">
-					<label
-						>Heater<select name={name('heater')} bind:value={heater} disabled={pending || running}
-							><option value="nozzle">Nozzle</option><option value="bed">Bed</option></select
-						></label
-					>
-					<label
-						>Calibration target (°C)<input
+					<label>
+						Heater<select name={name('heater')} bind:value={heater} disabled={pending || running}>
+							<option value="nozzle">Nozzle</option><option value="bed">Bed</option>
+						</select>
+					</label>
+					<label>
+						Calibration target (°C)<input
 							type="number"
 							name={name('target')}
 							min="30"
@@ -167,37 +172,40 @@
 							required
 							bind:value={() => targets[heater], (value) => (targets[heater] = value ?? NaN)}
 							disabled={pending || running}
-						/></label
-					>
+						/>
+					</label>
 				</div>
-				<label class="confirmation"
-					><input
+				<label class="confirmation">
+					<input
 						type="checkbox"
 						name={name('confirmed')}
 						value="true"
 						bind:checked={attended}
 						required
 						disabled={pending || running || role !== 'owner'}
-					/> I am attending the printer, have checked the heater and cooling arrangement, and am ready
-					for this temperature test.</label
-				>
+					/> I am attending the printer, have checked the heater and cooling arrangement, and am
+					ready for this temperature test.
+				</label>
 				<button
 					class="button primary"
 					disabled={!connected || !!reason || pending || uncertain || !attended}
-					>{live ? 'Start heater calibration' : 'Run simulator calibration'}</button
 				>
+					{live ? 'Start heater calibration' : 'Run simulator calibration'}
+				</button>
 			{/snippet}
 		</ActionForm>
-		<FeedbackRegion active={!!reason} label="PID readiness"
-			>{#if reason}<p class="readiness" role="status">{reason}</p>{/if}</FeedbackRegion
-		>
+		<FeedbackRegion active={!!reason} label="PID readiness">
+			{#if reason}<p class="readiness" role="status">{reason}</p>{/if}
+		</FeedbackRegion>
 		<p>
 			<a href="/">Printer status and cooldown controls →</a> ·
 			<a
 				href="https://www.klipper3d.org/Config_checks.html#calibrate-pid-settings"
 				target="_blank"
-				rel="noreferrer">Klipper PID guide ↗</a
+				rel="noreferrer"
 			>
+				Klipper PID guide ↗
+			</a>
 		</p>
 	</section>
 {/if}

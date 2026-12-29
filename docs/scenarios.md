@@ -3,7 +3,7 @@
 Storybook renders the actual Overview and Configuration routes with the app shell,
 local fonts and synthetic printer data. It needs no owner login, database, app
 server or printer. Install dependencies as in [Development](development.md), then
-run `pnpm storybook`. Open `http://127.0.0.1:6006` and choose a scenario.
+run `vp run storybook`. Open `http://127.0.0.1:6006` and choose a scenario.
 
 - **Dashboard → Startup Failure** shows a failed Klipper restart. Follow **Open
   configuration recovery** to inspect the recovery options. Confirming a restore
@@ -28,24 +28,24 @@ run `pnpm storybook`. Open `http://127.0.0.1:6006` and choose a scenario.
 
 The Storybook transport keeps these interactions local. Layout changes reset when
 the story reloads. Printer commands are rejected. The remaining navigation links
-point to application routes and require the app. Use `pnpm build` followed by
-`pnpm test:e2e` for real navigation and command handling against the test printer.
+point to application routes and require the app. Use `vp run build` followed by
+`vp run test:e2e` for real navigation and command handling against the test printer.
 
 ## Inspect rendered pages
 
-Install Chromium once with `pnpm exec playwright install chromium`. After each
+Install Chromium once with `vp exec playwright install chromium`. After each
 edit, rebuild the static catalogue before running the headless checks.
 
 ```sh
-pnpm build:storybook
-pnpm test:stories
+vp run build:storybook
+vp run test:stories
 ```
 
-Use `pnpm test:stories --project=phone --grep startup-failure` for a focused
+Use `vp run test:stories --project=phone --grep startup-failure` for a focused
 run. Playwright starts its own loopback server and saves full-page PNGs in
 `test-results/stories/`. The projects cover 1440px desktop, 390px dark phone and
 320px narrow phone with both normal and doubled root text. Use
-`pnpm test:stories --project=enlarged` to check the latter. To inspect a single
+`vp run test:stories --project=enlarged` to check the latter. To inspect a single
 development canvas directly, use
 `http://127.0.0.1:6006/iframe.html?id=dashboard--printing&viewMode=story`. Find
 other IDs in the manager URL after `/story/` or in `/index.json`.

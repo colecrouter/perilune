@@ -7,12 +7,12 @@ file and check the result in the editor and on Overview.
 
 ## A repeatable review
 
-1. Run `pnpm exec playwright install chromium` after installing dependencies.
-   Use `pnpm storybook` to try a [synthetic state](scenarios.md). For repeatable
-   captures use `pnpm build:storybook` and `pnpm test:stories`.
-2. Build the app with `pnpm build`. Run the [production journeys](../e2e/README.md)
-   with `pnpm test:e2e`. To focus on one flow and retain the first run, use
-   `pnpm test:e2e configuration-recovery --output=test-results/before`.
+1. Run `vp exec playwright install chromium` after installing dependencies.
+   Use `vp run storybook` to try a [synthetic state](scenarios.md). For repeatable
+   captures use `vp run build:storybook` and `vp run test:stories`.
+2. Build the app with `vp run build`. Run the [production journeys](../e2e/README.md)
+   with `vp run test:e2e`. To focus on one flow and retain the first run, use
+   `vp run test:e2e configuration-recovery --output=test-results/before`.
 3. **Open the images.** Check desktop, 390px and 320px. Inspect the first screen
    before Playwright scrolls to a control, then the rest of the page. Can you
    identify the printer state, the next action and the consequences of that action?
@@ -26,7 +26,7 @@ file and check the result in the editor and on Overview.
 5. Fix problems and rebuild. Capture the same scenario with
    `--output=test-results/after`. Include comparable images and observed results
    in the review. Separate unresolved physical or device questions from synthetic
-   flows the contributor can verify. Run `pnpm validate` before handoff.
+   flows the contributor can verify. Run `vp run validate` before handoff.
 
 All automation runs headlessly. Use temporary SQLite installations and loopback
 printer or camera fixtures. Never aim a test at an existing installation. Keep
@@ -65,7 +65,7 @@ groups and rejects missing or duplicate entries. To repeat a group after a build
 run e.g. `node scripts/smoke-suite.mjs workspaces`. The inventory below identifies
 the behavior to keep as more journeys move out of those scripts.
 
-| Group       | pnpm script                | Retained coverage                                                                                              |
+| Group       | Vite+ task                 | Retained coverage                                                                                              |
 | ----------- | -------------------------- | -------------------------------------------------------------------------------------------------------------- |
 | Platform    | `test:smoke`               | Built simulator, shared updates, preferences, operator controls, navigation, reconnects and container boot     |
 | Platform    | `test:smoke:live`          | Read-only Moonraker connection, telemetry, privacy and disconnect handling                                     |
@@ -92,6 +92,6 @@ Compose validation and native image rehearsals remain separate CI jobs.
 
 CI saves Storybook evidence with the checks job and app evidence with the smoke
 groups. Local defaults are `test-results/stories/` and `test-results/e2e/`.
-Playwright retains traces on failure. Use `pnpm exec playwright show-trace`
+Playwright retains traces on failure. Use `vp exec playwright show-trace`
 with a local trace file to inspect the failed step. A green run still needs
 a visual review.

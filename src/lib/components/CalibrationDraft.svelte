@@ -134,17 +134,18 @@
 	<p class="eyebrow">Calibration → configuration</p>
 	<h3>Review extrusion distance</h3>
 	<p>
-		{proposal.source === 'simulator' ? 'Simulator example' : 'Manual printer measurement'} · [extruder]
+		{proposal.source === 'simulator' ? 'Simulator example' : 'Manual printer measurement'} ·
+		[extruder]
 		<code>rotation_distance</code>
 	</p>
 	{#if measurement}<p class="values">
-			<span>{measurement.rotationDistance} mm</span><span aria-hidden="true">→</span><strong
-				>{measurement.proposed.toFixed(3)} mm</strong
-			>
+			<span>{measurement.rotationDistance} mm</span><span aria-hidden="true">→</span><strong>
+				{measurement.proposed.toFixed(3)} mm
+			</strong>
 		</p>
 		<p class="muted">
-			{measurement.before} − {measurement.after} = {measurement.actual.toFixed(2)} mm measured for a requested
-			50 mm. Existing <code>gear_ratio</code>, comments and other edits stay in place.
+			{measurement.before} − {measurement.after} = {measurement.actual.toFixed(2)} mm measured for a
+			requested 50 mm. Existing <code>gear_ratio</code>, comments and other edits stay in place.
 		</p>{/if}
 	{#if alreadyAdded}<p role="status">
 			Proposal added to {path}. Review all source changes before saving. Adding a proposal does not
@@ -156,14 +157,16 @@
 			rotation distance from the measurement.
 		</p>
 		{#if onResolveSources}
-			<button type="button" onclick={resolve} disabled={disabled || resolving}
-				>{resolving ? 'Reviewing sources…' : 'Find effective setting'}</button
-			>
+			<button type="button" onclick={resolve} disabled={disabled || resolving}>
+				{resolving ? 'Reviewing sources…' : 'Find effective setting'}
+			</button>
 			{#if origin}<p>
 					Effective setting: <a
 						href={`?file=${encodeURIComponent(origin.path)}`}
-						data-sveltekit-reset="false">{origin.path}:{origin.line}</a
+						data-sveltekit-reset="false"
 					>
+						{origin.path}:{origin.line}
+					</a>
 					· {origin.value}{origin.generated ? ' · protected generated setting' : ''}
 				</p>
 				{#if !sourceReady}<p class="issue">
@@ -175,14 +178,14 @@
 				</p>{/if}
 		{/if}
 		{#if plan.issue}<p class="issue" role="status">{plan.issue}</p>{/if}
-		<label
-			><input type="checkbox" bind:checked={repeated} {disabled} />I repeated the measurement and
-			confirmed this result.</label
-		>
-		{#if includes && !onResolveSources}<label
-				><input type="checkbox" bind:checked={includesReviewed} {disabled} />I reviewed included
-				files and runtime overrides; this is the setting to change.</label
-			>{/if}
+		<label>
+			<input type="checkbox" bind:checked={repeated} {disabled} />I repeated the measurement and
+			confirmed this result.
+		</label>
+		{#if includes && !onResolveSources}<label>
+				<input type="checkbox" bind:checked={includesReviewed} {disabled} />I reviewed included
+				files and runtime overrides; this is the setting to change.
+			</label>{/if}
 		<button
 			class="button primary"
 			onclick={add}
@@ -190,8 +193,10 @@
 				!sourceReady ||
 				!plan.change ||
 				!repeated ||
-				(includes && !includesReviewed && !onResolveSources)}>Add to this draft</button
+				(includes && !includesReviewed && !onResolveSources)}
 		>
+			Add to this draft
+		</button>
 	{/if}
 	<button onclick={onDismiss} {disabled}>Dismiss proposal</button>
 	{#if failure}<p role="alert" class="issue">{failure}</p>{/if}
@@ -202,8 +207,10 @@
 	<a
 		href="https://www.klipper3d.org/Rotation_Distance.html#calibrating-rotation_distance-on-extruders"
 		target="_blank"
-		rel="noreferrer">Extruder rotation-distance guide ↗</a
+		rel="noreferrer"
 	>
+		Extruder rotation-distance guide ↗
+	</a>
 </section>
 
 <style>

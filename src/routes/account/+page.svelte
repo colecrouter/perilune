@@ -149,8 +149,10 @@
 				<a
 					class="account-tab"
 					href={item.id === 'access' ? '/account' : `/account?section=${item.id}`}
-					aria-current={section === item.id ? 'page' : undefined}>{item.label}</a
+					aria-current={section === item.id ? 'page' : undefined}
 				>
+					{item.label}
+				</a>
 			{/each}
 		</nav>
 		{#key section}
@@ -168,11 +170,15 @@
 						<h2 id="secure-access">Secure access</h2>
 						<p>Use your device’s fingerprint, face recognition, or security key to sign in.</p>
 						<div class="actions">
-							<button class="button primary" onclick={addPasskey} disabled={pending.security}
-								>Add a passkey</button
-							><button class="button secondary" onclick={logout} disabled={pending.security}
-								>Sign out</button
+							<button class="button primary" onclick={addPasskey} disabled={pending.security}>
+								Add a passkey
+							</button><button
+								class="button secondary"
+								onclick={logout}
+								disabled={pending.security}
 							>
+								Sign out
+							</button>
 						</div>
 						{#if messages.security}<p class="feedback" role="status">{messages.security}</p>{/if}
 					</section>
@@ -193,14 +199,21 @@
 										class="button primary"
 										disabled={pending.recovery}
 										onclick={() => recoveryAction('request-verification')}
-										>Verify recovery email</button
-									>{/if}{#if data.user?.role === 'owner'}<button
+									>
+										Verify recovery email
+									</button>{/if}{#if data.user?.role === 'owner'}<button
 										class="button secondary"
 										disabled={pending.recovery}
-										onclick={() => recoveryAction('test')}>Send test email</button
-									>{/if}<button class="button secondary" disabled={pending.recovery} onclick={load}
-									>Refresh email status</button
+										onclick={() => recoveryAction('test')}
+									>
+										Send test email
+									</button>{/if}<button
+									class="button secondary"
+									disabled={pending.recovery}
+									onclick={load}
 								>
+									Refresh email status
+								</button>
 							</div>
 							{#each recovery.deliveries as mail}<p class="help">
 									{String(mail.kind)} · {mail.status === 'sent'
@@ -214,9 +227,9 @@
 								signed-in browser to pair. The host can perform emergency recovery from the server.
 							</p>
 							{#if data.user?.role === 'owner'}<p class="help">
-									To enable email, configure SMTP on the server. <a href="/help#account-email"
-										>Email setup instructions</a
-									>
+									To enable email, configure SMTP on the server. <a href="/help#account-email">
+										Email setup instructions
+									</a>
 								</p>{/if}{/if}
 						{#if messages.recovery}<p role="status">{messages.recovery}</p>{/if}
 					</section>
@@ -236,12 +249,13 @@
 										<input type="email" bind:value={inviteEmail} maxlength="254" required />
 									</label>
 								{/if}
-								<label
-									>Access<select bind:value={role} disabled={!hydrated}
-										><option value="viewer">Viewer</option><option value="operator">Operator</option
-										><option value="owner">Owner</option></select
-									></label
-								><button
+								<label>
+									Access<select bind:value={role} disabled={!hydrated}>
+										<option value="viewer">Viewer</option><option value="operator">
+											Operator
+										</option><option value="owner">Owner</option>
+									</select>
+								</label><button
 									class="button primary"
 									disabled={!hydrated ||
 										pending.invite ||
@@ -251,8 +265,10 @@
 											'invite',
 											{ role, email: sendEmail ? inviteEmail : undefined },
 											'invite'
-										)}>{pending.invite ? 'Creating…' : 'Create invitation'}</button
+										)}
 								>
+									{pending.invite ? 'Creating…' : 'Create invitation'}
+								</button>
 							</div>
 							<p class="help">
 								{role === 'viewer'
@@ -262,13 +278,15 @@
 										: 'Owners can also manage accounts and invitations.'}
 							</p>
 							{#if link}<div class="invite-link">
-									<label
-										>Single-use link · expires in 24 hours<input
+									<label>
+										Single-use link · expires in 24 hours<input
 											readonly
 											value={link}
 											onclick={(event) => event.currentTarget.select()}
-										/></label
-									><button class="button secondary" onclick={copyInvitation}>Copy link</button>
+										/>
+									</label><button class="button secondary" onclick={copyInvitation}>
+										Copy link
+									</button>
 								</div>{/if}
 							{#if messages.invite}<p class="feedback" role="status">{messages.invite}</p>{/if}
 						</section>
@@ -284,22 +302,26 @@
 							{#if !loaded && !messages.people}<p role="status">Loading accounts…</p>{/if}
 							{#each accounts as account}<div class="crew-row">
 									<div>
-										<strong>{account.name}</strong><small>{account.email} · {account.role}</small
-										>{#if messages[account.id]}<p class="feedback" role="status">
+										<strong>{account.name}</strong><small>
+											{account.email} · {account.role}
+										</small>{#if messages[account.id]}<p class="feedback" role="status">
 												{messages[account.id]}
 											</p>{/if}
 									</div>
 									{#if account.role !== 'owner'}<button
 											class="button secondary"
 											onclick={() => (resetTarget = account)}
-											aria-label={`Reset password for ${account.name}`}>Reset password…</button
-										>{/if}
+											aria-label={`Reset password for ${account.name}`}
+										>
+											Reset password…
+										</button>{/if}
 									{#if account.id !== data.user.id}<button
 											class="button danger-outline"
 											disabled={pending[account.id]}
 											onclick={() => action('revoke-account', { id: account.id }, account.id)}
-											>Revoke access</button
-										>{/if}
+										>
+											Revoke access
+										</button>{/if}
 								</div>{/each}
 						</section>
 						<OwnerPasswordReset bind:target={resetTarget} />
@@ -310,17 +332,17 @@
 								</p>{/if}
 							{#each invitations as invite}<div class="crew-row">
 									<div>
-										<strong
-											>{invite.role} · {invite.revoked
+										<strong>
+											{invite.role} · {invite.revoked
 												? 'Revoked'
 												: invite.claimed
 													? 'Used'
 													: invite.expires <= Date.now()
 														? 'Expired'
-														: 'Ready'}</strong
-										>{#if invite.email}<small>{invite.email}</small>{/if}<small
-											>Expires {new Date(invite.expires).toLocaleString()}</small
-										>{#if messages[invite.hash]}<p class="feedback" role="status">
+														: 'Ready'}
+										</strong>{#if invite.email}<small>{invite.email}</small>{/if}<small>
+											Expires {new Date(invite.expires).toLocaleString()}
+										</small>{#if messages[invite.hash]}<p class="feedback" role="status">
 												{messages[invite.hash]}
 											</p>{/if}
 									</div>
@@ -331,8 +353,9 @@
 											!!invite.claimed ||
 											invite.expires <= Date.now()}
 										onclick={() => action('revoke-invite', { hash: invite.hash }, invite.hash)}
-										>Revoke invitation</button
 									>
+										Revoke invitation
+									</button>
 								</div>{:else}{#if loaded}<p class="help">No outstanding invitations.</p>{/if}{/each}
 						</section>
 					{/if}

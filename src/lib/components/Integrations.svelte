@@ -109,9 +109,9 @@
 					then upload a file.
 				</li>
 				<li>
-					For an embedded Device tab, open this address and choose <strong
-						>Sign in with another browser</strong
-					>. Upload keys do not sign browsers in.
+					For an embedded Device tab, open this address and choose <strong>
+						Sign in with another browser
+					</strong>. Upload keys do not sign browsers in.
 				</li>
 			</ol>
 		</details>
@@ -121,30 +121,26 @@
 				void action('create');
 			}}
 		>
-			<label
-				>Integration name<input
-					disabled={!hydrated}
-					bind:value={name}
-					maxlength="80"
-					required
-				/></label
-			>
-			<label
-				>Access<select disabled={!hydrated} aria-label="Access" bind:value={permission}
-					><option value="upload">Upload files</option><option value="print"
-						>Upload and start prints</option
-					></select
-				></label
-			>
-			<label
-				>Key expiration<select disabled={!hydrated} aria-label="Key expiration" bind:value={expiry}
-					><option value="never">No expiration</option><option value="90">After 90 days</option
-					><option value="365">After one year</option></select
-				></label
-			>
-			<button class="button primary" disabled={!hydrated || pending.create}
-				>{pending.create ? 'Creating…' : 'Create key'}</button
-			>
+			<label>
+				Integration name<input disabled={!hydrated} bind:value={name} maxlength="80" required />
+			</label>
+			<label>
+				Access<select disabled={!hydrated} aria-label="Access" bind:value={permission}>
+					<option value="upload">Upload files</option><option value="print">
+						Upload and start prints
+					</option>
+				</select>
+			</label>
+			<label>
+				Key expiration<select disabled={!hydrated} aria-label="Key expiration" bind:value={expiry}>
+					<option value="never">No expiration</option><option value="90">
+						After 90 days
+					</option><option value="365">After one year</option>
+				</select>
+			</label>
+			<button class="button primary" disabled={!hydrated || pending.create}>
+				{pending.create ? 'Creating…' : 'Create key'}
+			</button>
 		</form>
 		{#if createMessage}<p class="feedback" role="status">{createMessage}</p>{/if}
 		{#if token}
@@ -164,23 +160,27 @@
 							? `Expires ${new Date(key.expires).toLocaleDateString()}`
 							: 'No expiration'}
 					</p>
-					<small
-						>Created {new Date(key.created).toLocaleDateString()} · {key.lastUsed
+					<small>
+						Created {new Date(key.created).toLocaleDateString()} · {key.lastUsed
 							? `Last used ${new Date(key.lastUsed).toLocaleString()}`
-							: 'Never used'}</small
-					>
+							: 'Never used'}
+					</small>
 					{#if rowMessages[key.id]}<p class="feedback" role="status">{rowMessages[key.id]}</p>{/if}
 				</div>
 				<button
 					class="button danger-outline"
 					disabled={pending[key.id]}
-					onclick={() => action('key', key.id)}>Revoke key</button
+					onclick={() => action('key', key.id)}
 				>
+					Revoke key
+				</button>
 				<button
 					class="button danger-outline"
 					disabled={pending[key.id]}
-					onclick={() => action('disconnect', key.id)}>Disconnect integration</button
+					onclick={() => action('disconnect', key.id)}
 				>
+					Disconnect integration
+				</button>
 			</div>
 		{:else}<p>{loaded ? 'No active slicer keys.' : 'Loading slicer keys…'}</p>{/each}
 	{/if}
@@ -194,11 +194,12 @@
 		{#each browsers as browser (browser.id)}
 			<div class="integration-row">
 				<div>
-					<strong>{browser.name}</strong>{#if browser.current}<small>This browser</small
-						>{/if}{#if browser.integrationId}<small
-							>Linked to {keys.find((key) => key.id === browser.integrationId)?.name ??
-								'a revoked integration'}</small
-						>{/if}
+					<strong>{browser.name}</strong>{#if browser.current}<small>
+							This browser
+						</small>{/if}{#if browser.integrationId}<small>
+							Linked to {keys.find((key) => key.id === browser.integrationId)?.name ??
+								'a revoked integration'}
+						</small>{/if}
 					<p>
 						Paired {new Date(browser.created).toLocaleDateString()} · Expires {new Date(
 							browser.expires
@@ -211,8 +212,10 @@
 				<button
 					class="button secondary"
 					disabled={pending[browser.id]}
-					onclick={() => action('browser', browser.id)}>Sign out browser</button
+					onclick={() => action('browser', browser.id)}
 				>
+					Sign out browser
+				</button>
 			</div>
 		{:else}<p>{loaded ? 'No paired browsers.' : 'Loading paired browsers…'}</p>{/each}
 	</section>

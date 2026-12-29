@@ -32,23 +32,25 @@
 			<strong>{offsetLabel(candidate)}</strong>
 			<small>{offsetLabel(change)} from your starting value</small>
 		</div>
-		<svg viewBox="0 0 320 194" role="img" aria-label="Illustration of relative nozzle clearance"
-			><defs
-				><pattern id="calibration-stars" width="47" height="43" patternUnits="userSpaceOnUse"
-					><circle cx="19" cy="14" r=".7" fill="currentColor" opacity=".18" /></pattern
-				></defs
-			><rect width="320" height="194" rx="16" fill="url(#calibration-stars)" /><g
+		<svg viewBox="0 0 320 194" role="img" aria-label="Illustration of relative nozzle clearance">
+			<defs>
+				<pattern id="calibration-stars" width="47" height="43" patternUnits="userSpaceOnUse">
+					<circle cx="19" cy="14" r=".7" fill="currentColor" opacity=".18" />
+				</pattern>
+			</defs><rect width="320" height="194" rx="16" fill="url(#calibration-stars)" /><g
 				style={`transform: translateY(${Math.max(-28, Math.min(28, -change * 80))}px)`}
-				><path d="M123 36h74v45l-25 31h-24l-25-31z" fill="var(--accent)" /><path
+			>
+				<path d="M123 36h74v45l-25 31h-24l-25-31z" fill="var(--accent)" /><path
 					d="M148 112h24l-12 13z"
 					fill="var(--text)"
-				/></g
-			><path d="M38 167h244" stroke="var(--muted)" stroke-width="6" stroke-linecap="round" /><path
-				d="M38 181h244"
-				stroke="var(--border)"
-				stroke-width="2"
-			/></svg
-		>
+				/>
+			</g><path
+				d="M38 167h244"
+				stroke="var(--muted)"
+				stroke-width="6"
+				stroke-linecap="round"
+			/><path d="M38 181h244" stroke="var(--border)" stroke-width="2" />
+		</svg>
 	</div>
 	<div class="controls">
 		<fieldset class="increments" disabled={blocked}>
@@ -59,8 +61,10 @@
 						class:chosen={step === value}
 						aria-label={`${value} mm`}
 						aria-pressed={step === value}
-						onclick={() => (step = value)}>{value}</button
+						onclick={() => (step = value)}
 					>
+						{value}
+					</button>
 				{/each}
 			</div>
 		</fieldset>
@@ -68,20 +72,24 @@
 			<button
 				class="button secondary"
 				disabled={blocked || candidate + step > 2}
-				onclick={() => onAdjust(step)}>Z + · farther</button
+				onclick={() => onAdjust(step)}
 			>
+				Z + · farther
+			</button>
 			<button
 				class="button secondary"
 				disabled={blocked || candidate - step < -2}
-				onclick={() => onAdjust(-step as Delta)}>Z − · closer</button
+				onclick={() => onAdjust(-step as Delta)}
 			>
+				Z − · closer
+			</button>
 		</div>
 		<p class="fine-hint">Range −2 to +2 mm.</p>
 	</div>
 	<div class="step-actions">
-		<button class="button primary" disabled={blocked} onclick={onContinue}
-			>Explore first-layer examples →</button
-		>
+		<button class="button primary" disabled={blocked} onclick={onContinue}>
+			Explore first-layer examples →
+		</button>
 	</div>
 </section>
 

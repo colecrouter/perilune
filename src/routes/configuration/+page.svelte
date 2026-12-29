@@ -14,7 +14,7 @@
 	import ConfigurationEditor from '#lib/components/ConfigurationEditor.svelte';
 	import type { ConfigApplication } from '#lib/domain/config-application.js';
 	import type { ConfigSources } from '#lib/domain/config-sources.js';
-	import type { ConfigDocument, ConfigSave, ConfigSaved } from '#lib/domain/configuration.js';
+	import type { ConfigSave } from '#lib/domain/configuration.js';
 	let { data } = $props();
 	let dirty = $state(false);
 	let applicationEnabled = $state(false);
@@ -66,8 +66,8 @@
 </script>
 
 <svelte:head><title>Configuration · Perilune</title></svelte:head>
-<AppShell active="Configuration"
-	><div class="config-page page-frame page-frame--wide serif">
+<AppShell active="Configuration">
+	<div class="config-page page-frame page-frame--wide serif">
 		<header>
 			<h1>Configuration</h1>
 		</header>
@@ -117,8 +117,8 @@
 					</p>
 				</section>{/if}
 		</div>
-	</div></AppShell
->
+	</div>
+</AppShell>
 
 <style>
 	.config-page {

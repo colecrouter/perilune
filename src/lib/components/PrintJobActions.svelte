@@ -37,12 +37,16 @@
 		onclick={(event) => {
 			if (reason || onStop) event.preventDefault();
 			if (!reason) onStop?.();
-		}}><Icon name="stop" size={16} />Stop print</a
+		}}
 	>
+		<Icon name="stop" size={16} />Stop print
+	</a>
 	{#if !changingFilament && operator && snapshot.mode === 'moonraker'}<a
 			class="button secondary"
-			href="/filament">{reason ? 'Filament guide →' : 'Change filament…'}</a
-		>{/if}
+			href="/filament"
+		>
+			{reason ? 'Filament guide →' : 'Change filament…'}
+		</a>{/if}
 	{#if job.state === 'paused'}<a class="button secondary" href="/console">Printer messages</a>{/if}
 {/snippet}
 

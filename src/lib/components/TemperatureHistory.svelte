@@ -182,13 +182,13 @@
 <section class="thermal-history" class:compact class:standalone aria-label="Temperature history">
 	<div class="history-heading">
 		<h3>Temperature history</h3>
-		<span class="history-status"
-			>{unavailable
+		<span class="history-status">
+			{unavailable
 				? 'History unavailable · retrying'
 				: connected
 					? 'Live · 5s samples'
-					: 'Disconnected · history retained'}</span
-		>
+					: 'Disconnected · history retained'}
+		</span>
 	</div>
 	{#if compact}
 		<div class="chart-toolbar">
@@ -269,29 +269,30 @@
 							ticks={3}
 							format={(value) => time(new Date(value), end - start < 120_000)}
 						/>
-						<defs
-							><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"
-								><stop offset="0%" stop-color="var(--accent)" stop-opacity=".24" /><stop
+						<defs>
+							<linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+								<stop offset="0%" stop-color="var(--accent)" stop-opacity=".24" /><stop
 									offset="100%"
 									stop-color="var(--accent)"
 									stop-opacity=".015"
-								/></linearGradient
-							></defs
-						>
-						{#if all}<defs
-								>{#each sensors as item, i}<linearGradient
+								/>
+							</linearGradient>
+						</defs>
+						{#if all}<defs>
+								{#each sensors as _item, i}<linearGradient
 										id={`${gradientId}-${i}`}
 										x1="0"
 										y1="0"
 										x2="0"
 										y2="1"
-										><stop offset="0%" stop-color={color(i)} stop-opacity=".2" /><stop
+									>
+										<stop offset="0%" stop-color={color(i)} stop-opacity=".2" /><stop
 											offset="100%"
 											stop-color={color(i)}
 											stop-opacity=".01"
-										/></linearGradient
-									>{/each}</defs
-							>{/if}
+										/>
+									</linearGradient>{/each}
+							</defs>{/if}
 						<ChartClipPath>
 							{#if all}
 								{#each sensors as item, i}
@@ -374,8 +375,10 @@
 					onclick={() => {
 						clearInspection();
 						plot?.focus();
-					}}>Return to latest</button
+					}}
 				>
+					Return to latest
+				</button>
 			{/if}
 		</div>
 		<div class="sample-details">
@@ -418,8 +421,10 @@
 		onclick={() => {
 			selected = '*';
 			clearInspection();
-		}}>All sensors</button
+		}}
 	>
+		All sensors
+	</button>
 {/snippet}
 
 {#snippet sensorControls()}
@@ -458,12 +463,12 @@
 {#snippet sampleValues(sample: Point)}
 	{#if all}
 		{#each sensors as item, i}
-			<span class="sensor-reading" style:--sensor-color={color(i)}
-				>{item.label}
+			<span class="sensor-reading" style:--sensor-color={color(i)}>
+				{item.label}
 				{reading(sample.readings[item.id]?.current)}{item.heater
 					? ` / ${reading(sample.readings[item.id]?.target)} target`
-					: ''}</span
-			>
+					: ''}
+			</span>
 		{/each}
 	{:else}
 		<span>Actual {reading(sample.current)}</span>

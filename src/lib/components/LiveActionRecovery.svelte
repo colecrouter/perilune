@@ -67,17 +67,19 @@
 </script>
 
 {#snippet review()}
-	{#if inline}<h2>Confirm the printer is stopped</h2>{:else}<Dialog.Title
-			>Is the printer stopped?</Dialog.Title
-		><Dialog.Description>Check the printer before restoring controls.</Dialog.Description>{/if}
+	{#if inline}<h2>Confirm the printer is stopped</h2>{:else}<Dialog.Title>
+			Is the printer stopped?
+		</Dialog.Title><Dialog.Description>
+			Check the printer before restoring controls.
+		</Dialog.Description>{/if}
 	<p>
 		Check the printer in person or on camera. Confirm that movement has stopped and the heater
 		targets are appropriate.
 	</p>
-	{#if pausedCandidate}<label class="paused-review"
-			><input type="checkbox" bind:checked={pausedConfirmed} disabled={!printerReady || busy} /> I have
-			verified this is the same paused print and movement has stopped.</label
-		>
+	{#if pausedCandidate}<label class="paused-review">
+			<input type="checkbox" bind:checked={pausedConfirmed} disabled={!printerReady || busy} /> I
+			have verified this is the same paused print and movement has stopped.
+		</label>
 		<p>
 			The previous Resume outcome stays unknown. Unlocking leaves the print paused and does not send
 			another Resume. Check printer messages and any purged material before continuing.
@@ -113,10 +115,12 @@
 				disabled={busy}
 				onclick={() => {
 					open = false;
-				}}>Keep controls locked</button
-			>{/if}<button class="button primary" disabled={busy || !ready} onclick={recover}
-			>{busy ? 'Checking printer…' : 'Printer checked · unlock controls'}</button
-		>
+				}}
+			>
+				Keep controls locked
+			</button>{/if}<button class="button primary" disabled={busy || !ready} onclick={recover}>
+			{busy ? 'Checking printer…' : 'Printer checked · unlock controls'}
+		</button>
 	</div>
 {/snippet}
 
@@ -129,8 +133,8 @@
 		{#if page.data.user?.role === 'owner'}
 			{#if inline}{@render review()}{:else}<Dialog.Root bind:open>
 					<Dialog.Trigger class="button secondary">Review recovery</Dialog.Trigger>
-					<Dialog.Portal
-						><Dialog.Overlay class="recovery-overlay" /><Dialog.Content
+					<Dialog.Portal>
+						<Dialog.Overlay class="recovery-overlay" /><Dialog.Content
 							class="recovery-dialog"
 							onEscapeKeydown={(event) => {
 								if (busy) event.preventDefault();
@@ -140,8 +144,8 @@
 							}}
 						>
 							{@render review()}
-						</Dialog.Content></Dialog.Portal
-					>
+						</Dialog.Content>
+					</Dialog.Portal>
 				</Dialog.Root>{/if}
 		{/if}
 	</aside>
