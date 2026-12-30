@@ -7,6 +7,7 @@ final visual and owner release review. These notes are provisional.
 - Failed Klipper startup now leads to a diagnostic, snapshot exports and a
   confirmed restore. Owners can review an independent repair without repeating
   a write or restart. Disconnecting clears restart confirmation and keeps drafts.
+- The tab icon returns to the crescent when a print completes.
 - Overview and Jobs share one live print summary. Overview adds heater, layer
   and position shortcuts and moves the temperature plot ahead of its sensor
   list. Paused or disconnected jobs hide stale estimates.

@@ -14,8 +14,20 @@ export async function startPrinter() {
 	const mutations: string[] = [];
 	// An omitted assertion grants no mutations. Recheck after the app shuts down.
 	let checked = 0;
+	let printState = {
+		print_stats: { state: 'standby', filename: '' },
+		virtual_sdcard: { progress: 0 }
+	};
+	let eventtime = 1;
 	const printer = {
 		source: previousSource,
+		reportPrint(state: 'printing' | 'complete', progress: number) {
+			printState = {
+				print_stats: { state, filename: 'fixture.gcode' },
+				virtual_sdcard: { progress }
+			};
+			notify('notify_status_update', [printState, ++eventtime]);
+		},
 		uploads: [] as string[],
 		restarts: 0,
 		holdStartup: false,
@@ -124,8 +136,9 @@ export async function startPrinter() {
 	server.listen(0, '127.0.0.1');
 	await once(server, 'listening');
 	const sockets = new WebSocketServer({ server });
-	function notify(method: string) {
-		for (const socket of sockets.clients) socket.send(JSON.stringify({ jsonrpc: '2.0', method }));
+	function notify(method: string, params?: readonly unknown[]) {
+		for (const socket of sockets.clients)
+			socket.send(JSON.stringify({ jsonrpc: '2.0', method, params }));
 	}
 	sockets.on('connection', (socket) => {
 		let identified = false;
@@ -141,8 +154,8 @@ export async function startPrinter() {
 			const results: Record<string, unknown> = {
 				'server.connection.identify': {},
 				'server.info': { klippy_state: state() },
-				'printer.objects.list': { objects: [] },
-				'printer.objects.subscribe': { eventtime: 1, status: {} }
+				'printer.objects.list': { objects: ['print_stats', 'virtual_sdcard'] },
+				'printer.objects.subscribe': { eventtime, status: printState }
 			};
 			if (request.method === 'server.connection.identify')
 				identified = request.params?.api_key === fixtureKey;

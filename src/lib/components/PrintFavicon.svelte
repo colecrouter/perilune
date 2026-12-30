@@ -17,7 +17,6 @@
 	});
 	const progress = $derived.by(() => {
 		if (!printer) return null;
-		if (printer.job.state === 'complete') return 1;
 		if (printer.job.state !== 'printing' && printer.job.state !== 'paused') return null;
 		return printer.job.progress === null ? null : Math.round(printer.job.progress) / 100;
 	});

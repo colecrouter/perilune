@@ -15,8 +15,12 @@ Warm neutrals, teal, midnight blue and lavender remain the established palette.
 
 During printing, the favicon's illuminated area follows rounded percentage
 progress. Paused jobs retain their phase with a pause badge; unavailable telemetry
-retains its reported phase with an amber badge. Completed jobs show a full moon.
-Idle, cancelled, unknown progress and error states return to the crescent logo.
+retains its reported phase with an amber badge. Idle, cancelled, unknown progress
+and error states return to the crescent logo.
+
+**Unreleased** — Completed jobs also return to the crescent logo as soon as
+completion is reported, even if the printer keeps reporting the completed job.
+
 The badge is supplementary; connection and job status remain explicit in the UI.
 Updates happen only when whole-percent progress or status changes, without a timer
 or animation. Authenticated app pages share the existing dashboard live query;
