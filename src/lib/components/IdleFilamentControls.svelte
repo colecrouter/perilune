@@ -132,7 +132,7 @@
 	<ManualExtrusionControls {disabled} onMove={move} />
 	{#if failure}<p role="alert">{failure}</p>{/if}
 	{#if receipt}
-		<p role="status">Filament move: {receipt.status}. {receipt.message ?? ''}</p>
+		<p role="status">Filament move receipt: {receipt.status}. {receipt.message ?? ''}</p>
 	{:else if id}
 		<p role="status">
 			{busy
@@ -140,7 +140,25 @@
 				: 'Submission is unconfirmed. Check the receipt before another move.'}
 		</p>
 	{/if}
-	{#if id && (!receipt || receipt.status === 'unknown')}
+	{#if id && receipt?.status === 'unknown'}
+		{#if snapshot.mode === 'moonraker'}
+			<p>An owner must check the printer before restoring controls.</p>
+			<a href="/recovery">Review printer recovery</a>
+		{:else}
+			<button
+				type="button"
+				class="button secondary"
+				disabled={busy || !connected || snapshot.connection !== 'connected'}
+				onclick={() => {
+					reply = receipt;
+					finish();
+				}}
+			>
+				I checked the simulator state
+			</button>
+		{/if}
+	{/if}
+	{#if id && (receipt?.status !== 'unknown' || snapshot.mode === 'moonraker')}
 		<button
 			type="button"
 			class="button secondary"

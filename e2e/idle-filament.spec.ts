@@ -32,8 +32,10 @@ test('feeds filament from Controls after stopping a job', async ({ owner: page }
 	await expect(feed).toBeEnabled();
 	await feed.click();
 	await expect(feed).toBeDisabled();
-	await expect(page.getByText(/Filament move: completed/)).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByText(/Filament move receipt: completed/)).toBeVisible({ timeout: 20_000 });
 	await expect(confirmation).not.toBeChecked();
+	await confirmation.check();
+	await expect(feed).toBeEnabled({ timeout: 20_000 });
 });
 
 test('an unconfirmed filament move survives reload and can be checked without replay', async ({
