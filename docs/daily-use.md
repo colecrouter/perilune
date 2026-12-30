@@ -17,6 +17,15 @@ should be interpreted as a successful deposited print or actual phone notificati
 - Record failures with the step, visible behavior, and versions. Keep private media,
   hostnames, credentials, and printer configuration out of public reports.
 
+## Feed or retract filament between jobs (unreleased)
+
+Use the nozzle heater controls on **Overview** to set the filament’s printing
+temperature. Once the idle printer’s nozzle is ready, open **Controls → Filament**.
+Confirm that the filament can feed freely and the nozzle has clearance, then feed
+or retract 5, 10, or 25 mm. If submission is unconfirmed, use **Check receipt**
+to check the original move. Live printers require both live controls and live
+filament movement to be enabled.
+
 ## Phone and notifications
 
 Use the existing HTTPS panel; no new backend is needed on the phone.
