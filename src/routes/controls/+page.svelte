@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { liveQuery } from '#lib/client/live-query.js';
 	import AppShell from '#lib/components/AppShell.svelte';
+	import IdleFilamentControls from '#lib/components/IdleFilamentControls.svelte';
 	import MotionControls from '#lib/components/MotionControls.svelte';
 	import { liveConnection } from '#lib/client/live-connection.svelte.js';
 	import { onMount } from 'svelte';
@@ -31,6 +32,16 @@
 				onSubmit={(command, id) => submitAction({ id, command, accountId: data.user!.id })}
 				onCheckReceipt={(id) => reconcilePrinterAction({ id, accountId: data.user!.id })}
 			/>
+			{#if data.user && data.user.role !== 'viewer'}
+				<IdleFilamentControls
+					{snapshot}
+					connected={updates.available}
+					accountId={data.user.id}
+					onSubmit={(command) =>
+						submitAction({ id: command.runId, command, accountId: data.user!.id })}
+					onCheckReceipt={(id) => reconcilePrinterAction({ id, accountId: data.user!.id })}
+				/>
+			{/if}
 		{/key}
 	</div>
 </AppShell>

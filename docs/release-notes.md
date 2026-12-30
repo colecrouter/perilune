@@ -3,6 +3,7 @@
 Proposed target: **0.1.0-beta.1**. Version/tag/publication are deferred until the
 final visual and owner release review. These notes are provisional.
 
+- Controls adds attended 5, 10, and 25 mm filament feed and retract between jobs.
 - Failed Klipper startup now leads to a diagnostic, snapshot exports and a
   confirmed restore. Owners can review an independent repair without repeating
   a write or restart. Disconnecting clears restart confirmation and keeps drafts.
