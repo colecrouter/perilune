@@ -21,7 +21,12 @@
 	<div class="controls-page page-frame serif">
 		<header>
 			<h1>Printer controls</h1>
-			{#if data.user?.role !== 'viewer'}<a href="/filament">Filament-change setup →</a>{/if}
+			{#if data.user && data.user.role !== 'viewer'}
+				<nav class="filament-links" aria-label="Filament controls">
+					<a href="#idle-filament-heading">Feed or retract</a>
+					<a href="/filament">Filament-change setup →</a>
+				</nav>
+			{/if}
 		</header>
 		{#key data.user?.id}
 			<MotionControls
@@ -52,5 +57,10 @@
 	}
 	header {
 		margin-bottom: 1.5rem;
+	}
+	.filament-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
 	}
 </style>

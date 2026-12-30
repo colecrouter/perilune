@@ -123,7 +123,7 @@
 </script>
 
 <section class="panel" aria-labelledby="idle-filament-heading">
-	<h2 id="idle-filament-heading">Filament</h2>
+	<h2 id="idle-filament-heading" tabindex="-1">Filament</h2>
 	{#if reason}<p role="status">{reason}</p>{/if}
 	<label>
 		<input type="checkbox" bind:checked={confirmed} />
@@ -141,7 +141,12 @@
 		</p>
 	{/if}
 	{#if id && (!receipt || receipt.status === 'unknown')}
-		<button class="button secondary" disabled={busy || !connected} onclick={checkReceipt}>
+		<button
+			type="button"
+			class="button secondary"
+			disabled={busy || !connected}
+			onclick={checkReceipt}
+		>
 			Check receipt
 		</button>
 	{/if}
